@@ -5,6 +5,8 @@ from datetime import time, timedelta
 from functools import lru_cache
 from math import ceil
 from pathlib import Path
+from secrets import token_urlsafe
+from time import monotonic, sleep
 from typing import Annotated
 from uuid import UUID
 
@@ -22,8 +24,8 @@ from ..demo import fill
 from ..desk import DeskError, Reaction
 from ..evening import CallState, EveningCall, Step
 from ..providers.base import ProviderDown
-from ..say import Lang, show, show_date
-from ..store.accounts import PhoneTaken
+from ..say import Lang, Spoken, show, show_date
+from ..store.accounts import PhoneTaken, hash_token
 from . import schemas as s
 from . import show as view
 from .session import COOKIE, Services, ServicesDep, Shop, ShopDep, hash_pin, pin_matches, set_session, visitor
@@ -33,6 +35,8 @@ MAX_AUDIO = 2_000_000
 MAX_DAY_AUDIO = 5_000_000  # 5 minutes from a phone is 1 to 3 MB
 MAX_BILL = 10_000_000
 MAX_BILL_PAGES = 5
+PASS_LASTS = timedelta(minutes=10)
+AGENT_WAITS = 8.0  # seconds. Sarvam waits 15
 AUDIO_TYPES = {"audio/webm", "audio/ogg", "audio/mp4", "audio/wav", "audio/x-wav", "audio/mpeg", "audio/aac"}
 WEB = Path(__file__).parents[2] / "web" / "dist"
 STATUS = {
@@ -123,7 +127,8 @@ def me(shop: ShopDep) -> s.Me:
         ring = desks.next_call(store, now)
     return s.Me(
         shop=shop.name, owner=shop.owner, language=Lang(settings["language"]), is_demo=shop.is_demo, voice_ok=voice_ok,
-        mock=shop.services.config.mock_sarvam, rings_in=max(0, ceil((ring - now).total_seconds())) if ring else None,
+        mock=shop.services.config.mock_sarvam,
+        live_calls=shop.services.agent is not None, rings_in=max(0, ceil((ring - now).total_seconds())) if ring else None,
         keep_aside_rupees=settings["keep_aside_paise"] // 100,
     )
 
@@ -443,13 +448,17 @@ def _evening(shop: Shop) -> EveningCall:
     return EveningCall(shop.desk(), current_plan, shop.services.now, shop.owner, tip)
 
 
+def _galla(spoken: Spoken) -> dict[str, str]:
+    return {"who": "galla", "text": spoken.text, "speech": spoken.speech}
+
+
 @post("/api/calls")
 def start_call(shop: ShopDep) -> s.CallTurn:
     state, said = _evening(shop).hello()
     spoken = view.spoken(said, shop.lang)
     with shop.open() as store:
         call_id = store.add_call(state.model_dump_json(), shop.services.now())
-        store.save_call(call_id, state.model_dump_json(), [{"who": "galla", "text": spoken.text}], None)
+        store.save_call(call_id, state.model_dump_json(), [_galla(spoken)], None)
     return s.CallTurn(id=call_id, say=spoken, ended=False)
 
 
@@ -465,10 +474,58 @@ def call_turn(call_id: UUID, body: s.CallWords, shop: ShopDep) -> s.CallTurn:
         raise DeskError("call_ended")
     spoken = view.spoken(_evening(shop).turn(state, body.words), shop.lang)
     ended = state.step is Step.ENDED
-    turns = [*row["turns"], {"who": "shopkeeper", "text": body.words}, {"who": "galla", "text": spoken.text}]
+    turns = [*row["turns"], {"who": "shopkeeper", "text": body.words}, _galla(spoken)]
     with shop.open() as store:
         store.save_call(call_id, state.model_dump_json(), turns, shop.services.now() if ended else None)
     return s.CallTurn(id=call_id, say=spoken, ended=ended)
+
+
+@post("/api/calls/{call_id}/live")
+def go_live(call_id: UUID, shop: ShopDep) -> s.LiveCall:
+    """Hands a new call to Sarvam's voice agent. The app sends every sentence it hears to call_turn, as before."""
+    shop.services.voice.check(str(shop.id))
+    call_pass = token_urlsafe(32)
+    with shop.open() as store:
+        row = store.call(call_id)
+        if row is None:
+            raise DeskError("not_found")
+        if not store.has_consent("voice_recording"):
+            raise DeskError("no_voice_consent")
+        if row["ended_at"]:
+            raise DeskError("call_ended")
+        if shop.services.agent is None:
+            raise DeskError("voice_down")
+        store.give_call_to_agent(call_id, hash_token(call_pass))
+    try:
+        url = shop.services.agent.open()
+    except ProviderDown as error:
+        raise DeskError("voice_down") from error
+    return s.LiveCall(url=url, call_pass=call_pass, language=shop.lang.spoken_name, greeting=row["turns"][-1]["speech"])
+
+
+@post("/api/agent/turn")
+def agent_turn(body: s.AgentTurn, use: ServicesDep) -> s.AgentSays:
+    """The voice agent asks what to say. It gets Galla's sentences and can send no words or amounts of its own.
+
+    The app and the agent hear the shopkeeper at the same moment, so the answer may still be on its way.
+    """
+    with use.db.accounts() as accounts:
+        call = accounts.call_by_pass(body.call_pass, use.now() - PASS_LASTS)
+    if call is None:
+        raise DeskError("not_found")
+    give_up = monotonic() + AGENT_WAITS
+    while True:
+        with use.db.shop(call["shop_id"]) as store:
+            row = store.call(call["id"])
+            assert row
+            fresh = [turn["speech"] for turn in row["turns"][row["agent_heard"]:] if turn["who"] == "galla"]
+            if fresh:
+                store.agent_has(call["id"], len(row["turns"]))
+        if fresh or monotonic() > give_up:
+            break
+        sleep(0.2)
+    # Nothing new was heard: ask the same thing again.
+    return s.AgentSays(say=" ".join(fresh) or row["turns"][-1]["speech"], ended=row["ended_at"] is not None)
 
 
 @get("/api/calls")

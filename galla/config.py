@@ -7,12 +7,24 @@ LOCAL_DATABASE = "postgresql://postgres:postgres@127.0.0.1:54329/galla"
 
 
 @dataclass(frozen=True)
+class LiveCalls:
+    """Sarvam Voice Agents. Its key is not the one the other Sarvam APIs use."""
+
+    api_key: str
+    org: str
+    workspace: str
+    agent: str
+    version: int
+
+
+@dataclass(frozen=True)
 class Config:
     database_url: str
     mock_sarvam: bool
     sarvam_api_key: str
     daily_spend_limit_paise: int
     secure_cookies: bool
+    live_calls: LiveCalls | None = None
 
 
 def _read_env_file(path: Path) -> None:
@@ -22,6 +34,12 @@ def _read_env_file(path: Path) -> None:
         name, found, value = line.partition("=")
         if found and not name.lstrip().startswith("#") and value.strip():
             os.environ.setdefault(name.strip(), value.strip())
+
+
+def _live_calls() -> LiveCalls | None:
+    names = ("API_KEY", "ORG_ID", "WORKSPACE_ID", "AGENT_ID", "VERSION")
+    key, org, workspace, agent, version = (os.environ.get(f"VOICE_AGENTS_{name}", "") for name in names)
+    return LiveCalls(key, org, workspace, agent, int(version)) if key and org and workspace and agent and version else None
 
 
 def load() -> Config:
@@ -36,4 +54,5 @@ def load() -> Config:
         sarvam_api_key=key,
         daily_spend_limit_paise=int(os.environ.get("DAILY_SPEND_LIMIT_RUPEES") or 100) * 100,
         secure_cookies=os.environ.get("COOKIE_SECURE", "").lower() == "true",
+        live_calls=None if mock else _live_calls(),
     )

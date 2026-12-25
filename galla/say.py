@@ -35,6 +35,11 @@ class Lang(StrEnum):
         """What Sarvam calls the language, such as ta-IN."""
         return f"{self.value.split('-')[0]}-IN"
 
+    @property
+    def spoken_name(self) -> str:
+        """What Sarvam's voice agent calls the language."""
+        return "Hindi" if self is Lang.HINGLISH else self.name.capitalize()
+
 
 class Spoken(BaseModel):
     """What to show, and what to send to the voice."""

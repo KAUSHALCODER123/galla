@@ -53,7 +53,7 @@ def test_no_voice_without_permission(visit: Visit) -> None:
     assert say(client, "hello")["reply"]
 
 
-OPEN_TO_ALL = {"/api/shops", "/api/demo", "/api/login", "/api/logout", "/api/health"}
+OPEN_TO_ALL = {"/api/agent/turn", "/api/shops", "/api/demo", "/api/login", "/api/logout", "/api/health"}
 
 
 def test_every_other_route_needs_a_session(visit: Visit) -> None:
@@ -96,6 +96,7 @@ def test_shop_b_cannot_touch_shop_a(visit: Visit) -> None:
         ("POST", f"/api/dues/{page['dues'][0]['id']}/done", None),
         ("POST", f"/api/orders/{order}", {"status": "removed"}),
         ("POST", f"/api/calls/{call}/turn", {"words": "haan"}),
+        ("POST", f"/api/calls/{call}/live", None),
     ]
     with_id = {p for p in app_routes.openapi()["paths"] if "{" in p}
     assert len({url.replace(url.split("/")[3], "{}") for _, url, _ in tries}) == len(with_id), "add the new route to tries"

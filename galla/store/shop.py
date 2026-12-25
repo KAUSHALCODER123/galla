@@ -476,7 +476,8 @@ class ShopStore:
 
     def call(self, call_id: UUID) -> Row | None:
         return self._one(
-            "SELECT id, state, turns, started_at, ended_at FROM calls WHERE shop_id = %(shop)s AND id = %(id)s FOR UPDATE",
+            """SELECT id, state, turns, started_at, ended_at, agent_heard FROM calls
+               WHERE shop_id = %(shop)s AND id = %(id)s FOR UPDATE""",
             id=call_id,
         )
 
@@ -485,6 +486,17 @@ class ShopStore:
             "UPDATE calls SET state = %(state)s, turns = %(turns)s, ended_at = %(end)s WHERE shop_id = %(shop)s AND id = %(id)s",
             id=call_id, state=Jsonb(json.loads(state)), turns=Jsonb(turns), end=ended_at,
         )
+
+    def give_call_to_agent(self, call_id: UUID, pass_hash: bytes) -> None:
+        """The agent opens with the last thing Galla said, so it has everything up to now."""
+        self._run(
+            """UPDATE calls SET agent_pass = %(pass_hash)s, agent_heard = jsonb_array_length(turns)
+               WHERE shop_id = %(shop)s AND id = %(id)s""",
+            id=call_id, pass_hash=pass_hash,
+        )
+
+    def agent_has(self, call_id: UUID, turns: int) -> None:
+        self._run("UPDATE calls SET agent_heard = %(turns)s WHERE shop_id = %(shop)s AND id = %(id)s", id=call_id, turns=turns)
 
     def past_calls(self) -> list[Row]:
         """Without the ones opened and left before a word was said."""

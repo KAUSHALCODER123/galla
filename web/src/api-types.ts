@@ -496,6 +496,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/calls/{call_id}/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Go Live
+         * @description Hands a new call to Sarvam's voice agent. The app sends every sentence it hears to call_turn, as before.
+         */
+        post: operations["go_live_api_calls__call_id__live_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent/turn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Agent Turn
+         * @description The voice agent asks what to say. It gets Galla's sentences and can send no words or amounts of its own.
+         *
+         *     The app and the agent hear the shopkeeper at the same moment, so the answer may still be on its way.
+         */
+        post: operations["agent_turn_api_agent_turn_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/calls/daily": {
         parameters: {
             query?: never;
@@ -605,6 +647,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AgentSays */
+        AgentSays: {
+            /** Say */
+            say: string;
+            /** Ended */
+            ended: boolean;
+        };
+        /** AgentTurn */
+        AgentTurn: {
+            /** Call Pass */
+            call_pass: string;
+        };
         /** Answer */
         Answer: {
             /** Version */
@@ -873,6 +927,20 @@ export interface components {
             /** After */
             after: string | null;
         };
+        /**
+         * LiveCall
+         * @description Everything the phone needs to open the call with Sarvam's voice agent. There is no key in it.
+         */
+        LiveCall: {
+            /** Url */
+            url: string;
+            /** Call Pass */
+            call_pass: string;
+            /** Language */
+            language: string;
+            /** Greeting */
+            greeting: string;
+        };
         /** Login */
         Login: {
             /** Phone */
@@ -893,6 +961,8 @@ export interface components {
             voice_ok: boolean;
             /** Mock */
             mock: boolean;
+            /** Live Calls */
+            live_calls: boolean;
             /** Rings In */
             rings_in: number | null;
             /** Keep Aside Rupees */
@@ -2125,6 +2195,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CallTurn"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    go_live_api_calls__call_id__live_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: {
+                galla_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveCall"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    agent_turn_api_agent_turn_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentTurn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSays"];
                 };
             };
             /** @description Validation Error */

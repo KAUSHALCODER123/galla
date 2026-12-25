@@ -18,7 +18,7 @@ class PhoneTaken(Exception):
     pass
 
 
-def _hash(token: str) -> bytes:
+def hash_token(token: str) -> bytes:
     return hashlib.sha256(token.encode()).digest()
 
 
@@ -65,7 +65,7 @@ class Accounts:
         self._conn.execute("DELETE FROM sessions WHERE expires_at < %s", (now,))
         self._conn.execute(
             "INSERT INTO sessions (token_hash, shop_id, user_id, expires_at) VALUES (%s, %s, %s, %s)",
-            (_hash(token), shop_id, user_id, now + SESSION_LENGTH),
+            (hash_token(token), shop_id, user_id, now + SESSION_LENGTH),
         )
         return token
 
@@ -74,7 +74,13 @@ class Accounts:
             """SELECT s.shop_id, s.user_id, u.name AS owner, h.name AS shop, h.language, h.is_demo
                FROM sessions s JOIN users u ON u.id = s.user_id JOIN shops h ON h.id = s.shop_id
                WHERE s.token_hash = %s AND s.expires_at > %s""",
-            (_hash(token), now),
+            (hash_token(token), now),
+        ).fetchone()
+
+    def call_by_pass(self, call_pass: str, since: datetime) -> dict[str, Any] | None:
+        """The one call this pass was made for. The voice agent has no session, only this."""
+        return self._conn.execute(
+            "SELECT id, shop_id FROM calls WHERE agent_pass = %s AND started_at > %s", (hash_token(call_pass), since)
         ).fetchone()
 
     def shop_of(self, user_id: UUID) -> dict[str, Any]:
@@ -90,7 +96,7 @@ class Accounts:
         self._conn.execute("SELECT 1")
 
     def end_session(self, token: str) -> None:
-        self._conn.execute("DELETE FROM sessions WHERE token_hash = %s", (_hash(token),))
+        self._conn.execute("DELETE FROM sessions WHERE token_hash = %s", (hash_token(token),))
 
     def spend(self, day: date, paise: int, limit: int) -> bool:
         """Count an API cost against today's limit. False means the limit would be crossed."""

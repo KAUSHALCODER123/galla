@@ -100,6 +100,24 @@ class CallWords(_In):
     words: Words
 
 
+class AgentTurn(_In):
+    call_pass: Annotated[str, StringConstraints(min_length=20, max_length=100)]
+
+
+class AgentSays(BaseModel):
+    say: str
+    ended: bool
+
+
+class LiveCall(BaseModel):
+    """Everything the phone needs to open the call with Sarvam's voice agent. There is no key in it."""
+
+    url: str
+    call_pass: str
+    language: str
+    greeting: str
+
+
 class Me(BaseModel):
     shop: str
     owner: str
@@ -107,6 +125,7 @@ class Me(BaseModel):
     is_demo: bool
     voice_ok: bool
     mock: bool
+    live_calls: bool
     rings_in: int | None  # seconds until Galla calls, so a wrong clock on the phone does not matter
     keep_aside_rupees: int
 

@@ -10,6 +10,12 @@ class ProviderDown(Exception):
     """Slow, down, out of credits, or over our own daily limit. The caller must have a way to carry on."""
 
 
+class LiveLine(Protocol):
+    def open(self) -> str:
+        """The address of a new live call."""
+        ...
+
+
 class Provider(Protocol):
     def transcribe(self, audio: bytes, mime: str, names: list[str], language: str | None) -> str:
         """`language` is a hint such as ta-IN. Without it a short "yes" can be heard as another language."""

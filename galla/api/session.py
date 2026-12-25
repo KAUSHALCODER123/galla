@@ -16,7 +16,7 @@ from fastapi import Cookie, Depends, Request, Response
 
 from ..config import Config
 from ..desk import Desk, DeskError
-from ..providers.base import Provider
+from ..providers.base import LiveLine, Provider
 from ..say import Lang
 from ..store.db import Database
 from ..store.shop import ShopStore
@@ -56,6 +56,7 @@ class Services:
     db: Database
     provider: Provider
     now: Callable[[], datetime] = utc_now
+    agent: LiveLine | None = None  # without it, the evening check runs in the app
     new_shops: RateLimit = field(default_factory=lambda: RateLimit(20, 3600))
     bills: RateLimit = field(default_factory=lambda: RateLimit(20, 3600))
     voice: RateLimit = field(default_factory=lambda: RateLimit(30, 60))
