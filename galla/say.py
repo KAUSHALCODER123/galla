@@ -300,6 +300,10 @@ def show_date(day: date, lang: Lang) -> str:
     return f"{_WEEKDAYS[day.weekday()][_COLUMN[lang]]} {day.day} {month}"
 
 
+def weekday(number: int, lang: Lang) -> str:
+    return _CALENDAR[lang][0].split()[number] if lang in _CALENDAR else _WEEKDAYS[number][_COLUMN[lang]]
+
+
 def _value(value: Value, lang: Lang, aloud: bool) -> str:
     if isinstance(value, Phrase):
         return _fill(value, lang, aloud)

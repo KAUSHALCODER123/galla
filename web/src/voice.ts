@@ -5,6 +5,35 @@ import { webCode } from "./words";
 const LONGEST_MS = 28_000; // Sarvam's quick speech API takes up to 30 seconds
 const FORMATS = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"];
 
+let open = 0;
+/** True while the shopkeeper is speaking, so nothing should make a noise. */
+export const micOpen = (): boolean => open > 0;
+
+/** Rings until the returned function is called. The screen shows the call even when the browser allows no sound. */
+export function ringtone(): () => void {
+  const sound = new AudioContext();
+  const beep = () => {
+    navigator.vibrate?.([400, 200, 400]);
+    for (const [after, pitch] of [[0, 660], [0.25, 880], [0.5, 660], [0.75, 880]] as const) {
+      const tone = sound.createOscillator();
+      const volume = sound.createGain();
+      tone.frequency.value = pitch;
+      volume.gain.setValueAtTime(0.25, sound.currentTime + after);
+      volume.gain.exponentialRampToValueAtTime(0.001, sound.currentTime + after + 0.24);
+      tone.connect(volume).connect(sound.destination);
+      tone.start(sound.currentTime + after);
+      tone.stop(sound.currentTime + after + 0.25);
+    }
+  };
+  beep();
+  const timer = setInterval(beep, 2500);
+  return () => {
+    clearInterval(timer);
+    navigator.vibrate?.(0);
+    void sound.close();
+  };
+}
+
 /** Starts recording. `finished` resolves with the audio after stop(), or by itself at `longest`. */
 export async function record(longest = LONGEST_MS): Promise<{ stop: () => void; finished: Promise<Blob> }> {
   hush();
@@ -23,6 +52,7 @@ export async function record(longest = LONGEST_MS): Promise<{ stop: () => void; 
   const timer = setTimeout(stop, longest);
   const finished = new Promise<Blob>((resolve) => {
     recorder.onstop = () => {
+      open -= 1;
       clearTimeout(timer);
       void awake?.release();
       mic.getTracks().forEach((track) => track.stop());
@@ -30,6 +60,7 @@ export async function record(longest = LONGEST_MS): Promise<{ stop: () => void; 
     };
   });
   recorder.start();
+  open += 1;
   return { stop, finished };
 }
 

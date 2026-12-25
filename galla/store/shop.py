@@ -2,7 +2,7 @@
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, time
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -10,6 +10,7 @@ from psycopg import Connection
 from psycopg.rows import DictRow
 from psycopg.types.json import Jsonb
 
+from ..core.calls import PastCall
 from ..core.entries import Effect, EntryType
 from ..core.plan import CashCount, Due
 
@@ -47,14 +48,14 @@ class ShopStore:
         self._one("SELECT id FROM shops WHERE id = %(shop)s FOR UPDATE")
 
     def settings(self) -> Row:
-        row = self._one("SELECT name, language, call_time, keep_aside_paise, is_demo FROM shops WHERE id = %(shop)s")
+        row = self._one("SELECT name, language, keep_aside_paise, is_demo FROM shops WHERE id = %(shop)s")
         assert row
         return row
 
-    def change_settings(self, *, language: str, call_time: str, keep_aside: int) -> None:
+    def change_settings(self, *, language: str, keep_aside: int) -> None:
         self._run(
-            "UPDATE shops SET language = %(lang)s, call_time = %(at)s, keep_aside_paise = %(keep)s WHERE id = %(shop)s",
-            lang=language, at=call_time, keep=keep_aside,
+            "UPDATE shops SET language = %(lang)s, keep_aside_paise = %(keep)s WHERE id = %(shop)s",
+            lang=language, keep=keep_aside,
         )
 
     def add_consent(self, user_id: UUID, kind: str, version: str) -> None:
@@ -436,13 +437,40 @@ class ShopStore:
 
     # --- calls and questions ---
 
-    def add_call(self, state: str) -> UUID:
+    def daily_call(self) -> Row:
+        row = self._one("SELECT call_mode, call_time, call_days, call_set_at FROM shops WHERE id = %(shop)s")
+        assert row
+        return row
+
+    def set_daily_call(self, mode: str, at: time, days: list[int], now: datetime) -> None:
+        self._run(
+            """UPDATE shops SET call_mode = %(mode)s, call_time = %(at)s, call_days = %(days)s::smallint[], call_set_at = %(now)s
+               WHERE id = %(shop)s""",
+            mode=mode, at=at, days=days, now=now,
+        )
+
+    def calls_since(self, since: datetime) -> list[PastCall]:
+        rows = self._all(
+            """SELECT started_at, answered, jsonb_array_length(turns) > 1 AS talked FROM calls
+               WHERE shop_id = %(shop)s AND started_at >= %(since)s""",
+            since=since,
+        )
+        return [PastCall(r["started_at"], r["answered"], r["talked"]) for r in rows]
+
+    def add_call(self, state: str, at: datetime) -> UUID:
         call_id = uuid4()
         self._run(
-            "INSERT INTO calls (id, shop_id, state) VALUES (%(id)s, %(shop)s, %(state)s)",
-            id=call_id, state=Jsonb(json.loads(state)),
+            "INSERT INTO calls (id, shop_id, state, started_at) VALUES (%(id)s, %(shop)s, %(state)s, %(at)s)",
+            id=call_id, state=Jsonb(json.loads(state)), at=at,
         )
         return call_id
+
+    def add_missed_call(self, at: datetime) -> None:
+        self._run(
+            """INSERT INTO calls (id, shop_id, state, started_at, ended_at, answered)
+               VALUES (%(id)s, %(shop)s, '{}', %(at)s, %(at)s, FALSE)""",
+            id=uuid4(), at=at,
+        )
 
     def call(self, call_id: UUID) -> Row | None:
         return self._one(
@@ -456,9 +484,12 @@ class ShopStore:
             id=call_id, state=Jsonb(json.loads(state)), turns=Jsonb(turns), end=ended_at,
         )
 
-    def calls(self) -> list[Row]:
+    def past_calls(self) -> list[Row]:
+        """Without the ones opened and left before a word was said."""
         return self._all(
-            "SELECT id, turns, started_at, ended_at FROM calls WHERE shop_id = %(shop)s ORDER BY started_at DESC LIMIT 30"
+            """SELECT id, state, started_at, answered FROM calls
+               WHERE shop_id = %(shop)s AND (NOT answered OR jsonb_array_length(turns) > 1)
+               ORDER BY started_at DESC LIMIT 30"""
         )
 
     def add_unanswered(self, words: str) -> None:

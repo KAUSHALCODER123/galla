@@ -3,6 +3,7 @@ import { Route, Switch, useLocation } from "wouter";
 import { api, ApiError, type Lang, type Me } from "./api";
 import { BillScreen } from "./screens/bill";
 import { Call } from "./screens/call";
+import { DailyScreen } from "./screens/daily";
 import { DayScreen } from "./screens/day";
 import { firstTime } from "./howto";
 import { HomeScreen } from "./screens/home";
@@ -13,6 +14,7 @@ import { PersonScreen } from "./screens/person";
 import { SettingsScreen } from "./screens/settings";
 import { Start } from "./screens/start";
 import { Stock } from "./screens/stock";
+import { Ring } from "./ring";
 import { Failed, Loading } from "./ui";
 import { problem, rupees, speak, webCode, type Say } from "./words";
 
@@ -82,6 +84,7 @@ export function Root() {
       <Switch>
         <Route path="/call"><Call /></Route>
         <Route path="/bill"><BillScreen /></Route>
+        <Route path="/daily"><DailyScreen /></Route>
         <Route path="/day"><DayScreen /></Route>
         <Route path="/khata"><Khata /></Route>
         <Route path="/khata/:id">{({ id }) => <PersonScreen key={id} id={id} />}</Route>
@@ -91,6 +94,7 @@ export function Root() {
         <Route path="/settings"><SettingsScreen /></Route>
         <Route><HomeScreen /></Route>
       </Switch>
+      <Ring me={me} say={say} refresh={refresh} />
     </AppContext>
   );
 }

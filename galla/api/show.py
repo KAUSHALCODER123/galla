@@ -1,11 +1,14 @@
 """Desk results to API shapes, in the shop's language."""
 from collections.abc import Iterable
+from datetime import datetime
+from uuid import UUID
 
+from ..core.dates import INDIA
 from ..core.entries import moves_money
 from ..core.phrase import Phrase, phrase
 from ..core.plan import Ask, Pay, Plan
 from ..desk import Card, plan_phrases, todo_phrases, why
-from ..say import Lang, Spoken, say, show, show_date
+from ..say import Lang, Spoken, say, show, show_date, weekday
 from ..store.shop import Row
 from ..understand.lines import EntryLine
 from . import schemas as s
@@ -72,4 +75,26 @@ def entry(row: Row, lang: Lang) -> s.EntryOut:
         id=row["id"], title=show(phrase(f"did_{row['type']}", name=row["name"] or ""), lang), amount=row["amount"],
         balance_change=row["balance"], day=show_date(row["shop_day"], lang), is_undo=row["reverses"] is not None,
         undone=row["reversed_by"] is not None,
+    )
+
+
+def daily_call(
+    daily: Row, ring: datetime | None, past: list[Row], written: dict[UUID, list[UUID]], cards: dict[UUID, Card], lang: Lang
+) -> s.DailyCall:
+    def changes(call: UUID) -> list[s.ChangeOut]:
+        lines = [v for draft in written[call] if draft in cards for v in cards[draft].lines]
+        return [s.ChangeOut(title=show(v.title, lang), amount=v.amount) for v in lines]
+
+    return s.DailyCall(
+        mode=daily["call_mode"], time=daily["call_time"].strftime("%H:%M"),
+        days=[s.DayOut(number=n, name=weekday(n, lang), on=n in daily["call_days"]) for n in range(7)],
+        next=s.RingOut(at=ring.astimezone(INDIA), day=show_date(ring.astimezone(INDIA).date(), lang)) if ring else None,
+        past=[
+            s.CallOut(
+                id=c["id"], at=c["started_at"], answered=c["answered"],
+                day=show_date(c["started_at"].astimezone(INDIA).date(), lang),
+                changes=changes(c["id"]),
+            )
+            for c in past
+        ],
     )

@@ -496,6 +496,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/calls/daily": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Daily Call */
+        put: operations["set_daily_call_api_calls_daily_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/calls/missed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Missed Call
+         * @description The app rang and nobody picked up. A second tab ringing at the same time counts once.
+         */
+        post: operations["missed_call_api_calls_missed_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings": {
         parameters: {
             query?: never;
@@ -643,12 +680,16 @@ export interface components {
              */
             id: string;
             /**
-             * Started At
+             * At
              * Format: date-time
              */
-            started_at: string;
-            /** Turns */
-            turns: components["schemas"]["TurnOut"][];
+            at: string;
+            /** Day */
+            day: string;
+            /** Answered */
+            answered: boolean;
+            /** Changes */
+            changes: components["schemas"]["ChangeOut"][];
         };
         /** CallTurn */
         CallTurn: {
@@ -685,6 +726,49 @@ export interface components {
             /** Goods */
             goods: string[];
             say: components["schemas"]["Spoken"];
+        };
+        /** ChangeOut */
+        ChangeOut: {
+            /** Title */
+            title: string;
+            /** Amount */
+            amount: number | null;
+        };
+        /** DailyCall */
+        DailyCall: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "off" | "on" | "paused";
+            /** Time */
+            time: string;
+            /** Days */
+            days: components["schemas"]["DayOut"][];
+            next: components["schemas"]["RingOut"] | null;
+            /** Past */
+            past: components["schemas"]["CallOut"][];
+        };
+        /** DailyCallChange */
+        DailyCallChange: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "off" | "on" | "paused";
+            /** Time */
+            time: string;
+            /** Days */
+            days: number[];
+        };
+        /** DayOut */
+        DayOut: {
+            /** Number */
+            number: number;
+            /** Name */
+            name: string;
+            /** On */
+            on: boolean;
         };
         /** DemoStart */
         DemoStart: {
@@ -809,8 +893,8 @@ export interface components {
             voice_ok: boolean;
             /** Mock */
             mock: boolean;
-            /** Call Time */
-            call_time: string;
+            /** Rings In */
+            rings_in: number | null;
             /** Keep Aside Rupees */
             keep_aside_rupees: number;
         };
@@ -938,6 +1022,16 @@ export interface components {
             /** Options */
             options: components["schemas"]["OptionOut"][];
         };
+        /** RingOut */
+        RingOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Day */
+            day: string;
+        };
         /** Say */
         Say: {
             /** Words */
@@ -953,8 +1047,6 @@ export interface components {
         /** Settings */
         Settings: {
             language: components["schemas"]["Lang"];
-            /** Call Time */
-            call_time: string;
             /** Keep Aside Rupees */
             keep_aside_rupees: number;
         };
@@ -1004,16 +1096,6 @@ export interface components {
             quantity: string | null;
             /** Why */
             why: string;
-        };
-        /** TurnOut */
-        TurnOut: {
-            /**
-             * Who
-             * @enum {string}
-             */
-            who: "galla" | "shopkeeper";
-            /** Text */
-            text: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -1974,7 +2056,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CallOut"][];
+                    "application/json": components["schemas"]["DailyCall"];
                 };
             };
             /** @description Validation Error */
@@ -2044,6 +2126,70 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CallTurn"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_daily_call_api_calls_daily_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                galla_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DailyCallChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyCall"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    missed_call_api_calls_missed_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                galla_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

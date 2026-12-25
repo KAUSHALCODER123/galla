@@ -67,8 +67,16 @@ class PotChoice(_In):
 
 class Settings(_In):
     language: Lang
-    call_time: Annotated[str, StringConstraints(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
     keep_aside_rupees: Annotated[int, Field(ge=0, le=1_000_000)]
+
+
+CallMode = Literal["off", "on", "paused"]
+
+
+class DailyCallChange(_In):
+    mode: CallMode
+    time: Annotated[str, StringConstraints(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
+    days: Annotated[list[Annotated[int, Field(ge=0, le=6)]], Field(min_length=1, max_length=7)]
 
 
 class PersonChange(_In):
@@ -99,7 +107,7 @@ class Me(BaseModel):
     is_demo: bool
     voice_ok: bool
     mock: bool
-    call_time: str
+    rings_in: int | None  # seconds until Galla calls, so a wrong clock on the phone does not matter
     keep_aside_rupees: int
 
 
@@ -259,15 +267,36 @@ class CallTurn(BaseModel):
     ended: bool
 
 
-class TurnOut(BaseModel):
-    who: Literal["galla", "shopkeeper"]
-    text: str
+class ChangeOut(BaseModel):
+    title: str
+    amount: int | None
 
 
 class CallOut(BaseModel):
     id: UUID
-    started_at: datetime
-    turns: list[TurnOut]
+    at: datetime
+    day: str
+    answered: bool
+    changes: list[ChangeOut]
+
+
+class RingOut(BaseModel):
+    at: datetime
+    day: str
+
+
+class DayOut(BaseModel):
+    number: int
+    name: str
+    on: bool
+
+
+class DailyCall(BaseModel):
+    mode: CallMode
+    time: str
+    days: list[DayOut]
+    next: RingOut | None
+    past: list[CallOut]
 
 
 class Problem(BaseModel):

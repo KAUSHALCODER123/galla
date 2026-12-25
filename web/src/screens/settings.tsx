@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useLocation } from "wouter";
 import { api, type Lang } from "../api";
 import { useApp } from "../app";
+import { Icon } from "../icons";
 import { forgetAll } from "../outbox";
 import { Page, Problem, useAction } from "../ui";
 import { LANGUAGES, webCode } from "../words";
@@ -11,7 +12,6 @@ export function SettingsScreen() {
   const [, go] = useLocation();
   const { busy, error, run } = useAction();
   const [language, setLanguage] = useState(me.language);
-  const [time, setTime] = useState(me.call_time);
   const [aside, setAside] = useState(String(me.keep_aside_rupees || ""));
   const [saved, setSaved] = useState(false);
   const [erasing, setErasing] = useState(false);
@@ -20,7 +20,7 @@ export function SettingsScreen() {
   const save = (event: FormEvent) => {
     event.preventDefault();
     void run(async () => {
-      await api.settings({ language, call_time: time, keep_aside_rupees: Number(aside) });
+      await api.settings({ language, keep_aside_rupees: Number(aside) });
       await refresh();
       setSaved(true);
     });
@@ -34,13 +34,13 @@ export function SettingsScreen() {
         <label>{say("language")}<select value={language} onChange={(e) => setLanguage(e.target.value as Lang)}>
           {LANGUAGES.map(([code, name]) => <option key={code} value={code} lang={webCode(code)}>{name}</option>)}
         </select></label>
-        <label>{say("call_time")}<input type="time" required value={time} onChange={(e) => setTime(e.target.value)} /></label>
         <label>{say("keep_aside")}<small>{say("keep_help")}</small>
           <input inputMode="numeric" value={aside} placeholder="₹" onChange={(e) => setAside(e.target.value.replace(/\D/g, "").slice(0, 6))} /></label>
         <Problem code={error} />
         <button className="button main" disabled={busy}>{say(saved ? "saved" : "save")}</button>
       </form>
       <div className="stack">
+        <Link className="button wide" href="/daily"><Icon name="clock" />{say("daily")}</Link>
         <Link className="button wide" href="/howto">{say("howto")}</Link>
         <a className="button wide" href="/api/export" download>{say("export")}</a>
         <button className="button wide" disabled={busy} onClick={() => leave(api.logout)}>{say("sign_out")}</button>

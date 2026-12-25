@@ -150,6 +150,22 @@ const WORDS = {
   see_plan: ["Kal ka plan dekhein", "कल का प्लान देखें", "See tomorrow's plan"],
 
   call_time: ["Shaam ka hisaab kis time", "शाम का हिसाब किस समय", "Evening check time"],
+  daily: ["Roz call karo", "रोज़ कॉल करो", "Call me daily"],
+  daily_help: ["Yeh phone call nahi hai. Galla app ke andar bajega, jab app khula ho.", "यह फ़ोन कॉल नहीं है। गल्ला ऐप के अंदर बजेगा, जब ऐप खुला हो।", "This is not a phone call. Galla rings inside the app, while the app is open."],
+  daily_next: ["Agli call", "अगली कॉल", "Next call"],
+  daily_days: ["Kin dinon", "किन दिनों", "On which days"],
+  daily_start: ["Roz call shuru karein", "रोज़ कॉल शुरू करें", "Start the daily call"],
+  daily_pause: ["Abhi rok dein", "अभी रोक दें", "Pause"],
+  daily_paused: ["Call abhi ruki hui hai.", "कॉल अभी रुकी हुई है।", "The daily call is paused."],
+  daily_stop: ["Band karein", "बंद करें", "Stop"],
+  daily_past: ["Pichli calls", "पिछली कॉल", "Past calls"],
+  daily_none: ["Abhi koi call nahi hui.", "अभी कोई कॉल नहीं हुई।", "No calls yet."],
+  daily_missed: ["Uthayi nahi gayi.", "उठाई नहीं गई।", "Not picked up."],
+  daily_nothing: ["Is call mein kuch nahi likha gaya.", "इस कॉल में कुछ नहीं लिखा गया।", "Nothing was written in this call."],
+  ring_title: ["Shaam ke hisaab ki call", "शाम के हिसाब की कॉल", "Your evening check is calling"],
+  ring_help: ["App ke andar ki call hai, phone call nahi.", "ऐप के अंदर की कॉल है, फ़ोन कॉल नहीं।", "This call is inside the app, not a phone call."],
+  ring_yes: ["Baat karein", "बात करें", "Pick up"],
+  ring_no: ["Abhi nahi", "अभी नहीं", "Not now"],
   keep_aside: ["Har din alag rakhna hai", "हर दिन अलग रखना है", "Keep aside each day"],
   keep_help: ["Ghar kharch ya bachat. Kal ke plan mein juda rahega.", "घर ख़र्च या बचत। कल के प्लान में जुड़ा रहेगा।", "For home or savings. Added to tomorrow's plan."],
   export: ["Khata download karein", "खाता डाउनलोड करें", "Download my khata"],
@@ -194,5 +210,9 @@ export const problem = (say: Say, code: string): string =>
   say((`err_${code}` in WORDS ? `err_${code}` : "err_error") as Word);
 
 const inr = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
+const clockFace = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true });
+/** "9:00 pm" in India, wherever the phone thinks it is. */
+export const clock = (at: string): string => clockFace.format(new Date(at));
+
 /** Paise to "₹4,000". Amounts arrive as whole paise and are only formatted here. */
 export const rupees = (paise: number): string => `₹${inr.format(paise / 100)}`;

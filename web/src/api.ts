@@ -16,6 +16,7 @@ export type StockPage = S["StockPage"];
 export type WeekPage = S["WeekPage"];
 export type Insight = S["ItemInsight"];
 export type CallTurn = S["CallTurn"];
+export type DailyCall = S["DailyCall"];
 
 /** `code` is one of the server's codes, or "offline" when it could not be reached. */
 export class ApiError extends Error {
@@ -104,6 +105,9 @@ export const api = {
   stock: () => json<StockPage>("GET", "/stock"),
   order: (id: string, status: "ordered" | "removed") => done("POST", `/orders/${id}`, { status }),
 
+  calls: () => json<DailyCall>("GET", "/calls"),
+  setDailyCall: (change: S["DailyCallChange"]) => done("PUT", "/calls/daily", change),
+  missedCall: () => done("POST", "/calls/missed"),
   startCall: () => json<CallTurn>("POST", "/calls"),
   callTurn: (id: string, words: string) => json<CallTurn>("POST", `/calls/${id}/turn`, { words }),
 };

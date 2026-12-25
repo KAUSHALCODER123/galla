@@ -1,8 +1,9 @@
 """The web server: API routes, and the built web app from the same address."""
 import csv
 import io
-from datetime import timedelta
+from datetime import time, timedelta
 from functools import lru_cache
+from math import ceil
 from pathlib import Path
 from typing import Annotated
 from uuid import UUID
@@ -118,9 +119,11 @@ def logout(request: Request, response: Response, use: ServicesDep) -> None:
 def me(shop: ShopDep) -> s.Me:
     with shop.open() as store:
         settings, voice_ok = store.settings(), store.has_consent("voice_recording")
+        now = shop.services.now()
+        ring = desks.next_call(store, now)
     return s.Me(
         shop=shop.name, owner=shop.owner, language=Lang(settings["language"]), is_demo=shop.is_demo, voice_ok=voice_ok,
-        mock=shop.services.config.mock_sarvam, call_time=settings["call_time"].strftime("%H:%M"),
+        mock=shop.services.config.mock_sarvam, rings_in=max(0, ceil((ring - now).total_seconds())) if ring else None,
         keep_aside_rupees=settings["keep_aside_paise"] // 100,
     )
 
@@ -445,7 +448,7 @@ def start_call(shop: ShopDep) -> s.CallTurn:
     state, said = _evening(shop).hello()
     spoken = view.spoken(said, shop.lang)
     with shop.open() as store:
-        call_id = store.add_call(state.model_dump_json())
+        call_id = store.add_call(state.model_dump_json(), shop.services.now())
         store.save_call(call_id, state.model_dump_json(), [{"who": "galla", "text": spoken.text}], None)
     return s.CallTurn(id=call_id, say=spoken, ended=False)
 
@@ -469,9 +472,29 @@ def call_turn(call_id: UUID, body: s.CallWords, shop: ShopDep) -> s.CallTurn:
 
 
 @get("/api/calls")
-def calls(shop: ShopDep) -> list[s.CallOut]:
+def calls(shop: ShopDep) -> s.DailyCall:
     with shop.open() as store:
-        return [s.CallOut(id=c["id"], started_at=c["started_at"], turns=c["turns"]) for c in store.calls()]
+        daily, past, ring = store.daily_call(), store.past_calls(), desks.next_call(store, shop.services.now())
+    written = {c["id"]: CallState.model_validate(c["state"]).written for c in past}
+    return view.daily_call(daily, ring, past, written, shop.desk().cards([d for ids in written.values() for d in ids]), shop.lang)
+
+
+@put("/api/calls/daily")
+def set_daily_call(body: s.DailyCallChange, shop: ShopDep) -> s.DailyCall:
+    with shop.open() as store:
+        store.set_daily_call(body.mode, time.fromisoformat(body.time), sorted(set(body.days)), shop.services.now())
+    return calls(shop)
+
+
+@post("/api/calls/missed", status_code=204)
+def missed_call(shop: ShopDep) -> None:
+    """The app rang and nobody picked up. A second tab ringing at the same time counts once."""
+    with shop.open() as store:
+        store.lock()
+        now = shop.services.now()
+        ring = desks.next_call(store, now)
+        if ring and ring <= now:
+            store.add_missed_call(now)
 
 
 # --- settings and data ----------------------------------------------------------------------
@@ -480,7 +503,7 @@ def calls(shop: ShopDep) -> list[s.CallOut]:
 @put("/api/settings", status_code=204)
 def settings(body: s.Settings, shop: ShopDep) -> None:
     with shop.open() as store:
-        store.change_settings(language=body.language, call_time=body.call_time, keep_aside=body.keep_aside_rupees * 100)
+        store.change_settings(language=body.language, keep_aside=body.keep_aside_rupees * 100)
 
 
 def _safe_cell(value: str) -> str:

@@ -11,6 +11,7 @@ Being built for the Sarvam Year-End Hackathon 2026, "Save More Money" track.
 ![The khata, one person's history, and undo](docs/screens/khata.png)
 ![A card in Bengali, a khata in Tamil, a saved entry in Marathi and a parchi in Punjabi](docs/screens/languages.png)
 ![The example inbox, an EMI message as a card, and an OTP that was not read](docs/screens/message.png)
+![The daily call: choosing time and days, and the call ringing inside the app](docs/screens/daily.png)
 ![The how-to video in Hindi, Tamil, Malayalam and Kannada, and where to open it again](docs/screens/howto.png)
 
 These are screenshots of the running app with made-up names and money.
@@ -30,7 +31,8 @@ These are screenshots of the running app with made-up names and money.
 - One tip a day from the shop's own khata, on that screen and at the end of the evening check. If nothing in the khata supports a tip, there is none
 - Questions such as "Ramesh ka kitna baaki hai?"
 - Order list the shopkeeper can send on WhatsApp, and what sells fast, is stuck, or customers ask for
-- The evening check, inside the app with our own voice loop. It does not ring a phone yet
+- The evening check, inside the app with our own voice loop
+- "Roz call karo": pick the time and days, pause or stop. Galla rings inside the open app and tries once more after 20 minutes. Past calls show what each one wrote. It does not ring a phone yet, and the screen says so
 - Notes taken without network are kept on the phone and sent later
 - Download or delete everything
 

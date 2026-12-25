@@ -36,6 +36,7 @@ class CallState(BaseModel):
     waiting: list[UUID] = []
     unclear: int = 0
     cash_counted: bool = False
+    written: list[UUID] = []  # cards that got a yes in this call
 
 
 _BUSY = {key(w) for w in "baad customer grahak busy ruko later".split()}
@@ -148,6 +149,7 @@ class EveningCall:
         reply = read_reply(words)
         if card.question is None and reply is Reply.YES:
             said = self._desk.confirm(card.id, card.version, "browser_call")
+            state.written.append(card.id)
             state.card, state.unclear = None, 0
             return (*said, *self._after_card(state))
         if card.question is None and reply is Reply.NO:

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from uuid import UUID
 
+from .core.calls import Schedule, next_ring
 from .core.dates import When, parse_date, shop_day
 from .core.entries import NEEDS_PARTY, ROLE_FOR, Effect, EntryType, Pot, effect, moves_money
 from .core.names import Known, find, normal
@@ -175,6 +176,14 @@ def tip_today(store: ShopStore, now: datetime) -> Tip | None:
 
 
 # --- what to say ----------------------------------------------------------------------------
+
+
+def next_call(store: ShopStore, now: datetime) -> datetime | None:
+    row = store.daily_call()
+    if row["call_mode"] != "on":
+        return None
+    schedule = Schedule(row["call_time"], frozenset(row["call_days"]), row["call_set_at"])
+    return next_ring(schedule, store.calls_since(now - timedelta(days=2)), now)
 
 
 def balance_phrase(name: str, balance: int, *, now: bool = True) -> Phrase:
@@ -530,6 +539,13 @@ class Desk:
     def open_cards(self) -> list[Card]:
         with self._open() as store:
             return [self._card(store, row) for row in store.open_drafts()]
+
+    def cards(self, draft_ids: list[UUID]) -> dict[UUID, Card]:
+        """Cards as they were written, for looking back at a call."""
+        with self._open() as store:
+            facts = _facts(store, self._now()) if draft_ids else None
+            rows = [row for draft_id in draft_ids if (row := store.draft(draft_id))]
+            return {row["id"]: self._card(store, row, facts) for row in rows}
 
     def _open_draft(self, store: ShopStore, draft_id: UUID, version: int) -> Row:
         row = store.draft(draft_id, lock=True)

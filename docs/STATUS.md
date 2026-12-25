@@ -14,7 +14,7 @@ Updated with every feature commit. "Done" means it works in the running app and 
 | Ask a question | Partly | Last buying price |
 | Payment dates and promises | Partly | Loan instalments, end date for "mat yaad dilao" |
 | Tomorrow's plan and shortfall | Partly | Names behind "Aane wala" and "Dene wala", usual daily takings after 7 day closes |
-| Evening call | Partly | Works inside the app with our own voice loop. No phone call, no Voice Agents, no schedule |
+| Evening call | Partly | Works inside the app with our own voice loop. No phone call, no Voice Agents |
 | Order list by voice | Done | |
 | Fast, stuck and asked-for list | Partly | "Itna mangwa lo", festival note |
 | Test report page | Not started | |
@@ -32,7 +32,7 @@ Updated with every feature commit. "Done" means it works in the running app and 
 | Weak connection | Done | |
 | Shopkeeper calls Galla | Not started | Needs a phone number |
 | Order list on WhatsApp | Done | Opens WhatsApp with the list filled in. Not tried on a real phone |
-| "Roz call karo": time, days, pause, stop, past calls | Not started | |
+| "Roz call karo": time, days, pause, stop, past calls | Done | Rings only while the app is open. Tested in Chrome on a laptop, not on a phone |
 | Play the original voice note | Not started | |
 | Parchi: a receipt picture to share | Done | Not tried on a real phone's share menu |
 

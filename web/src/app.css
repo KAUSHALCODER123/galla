@@ -104,6 +104,10 @@ summary { min-height: 48px; display: flex; align-items: center; color: var(--blu
 
 .howto { display: block; width: auto; max-width: 100%; height: max(320px, calc(100dvh - 190px)); max-height: 960px; aspect-ratio: 9 / 16; margin: 0 auto; border-radius: 24px; background: var(--pear); }
 
+.days { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; } .days legend { padding: 0 0 6px; font-weight: 600; }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); } .chip[aria-pressed="true"]:hover:not(:disabled) { background: var(--ink); }
+.ring { position: fixed; z-index: 2; inset: 0; display: grid; align-content: center; gap: 18px; padding: 24px max(var(--space), calc(50% - 264px)); background: var(--pear); overflow-y: auto; } .ring .stack { margin-top: 24px; } .ring .button.main { background: var(--ink); color: var(--paper); border-color: var(--ink); box-shadow: 0 5px 0 var(--muted); } .ring .button.main:hover { background: var(--ink); }
+
 .start { padding-top: 20px; } .brand { font-size: var(--gap-size); line-height: 1; margin-top: 28px; } .pitch { font-size: var(--title); line-height: 1.35; margin-bottom: 8px; }
 .loading { display: grid; gap: 14px; padding: 12px 0; } .loading i { height: 72px; border-radius: var(--radius); background: var(--paper-2); } .loading i:first-child { height: 180px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none; } }
