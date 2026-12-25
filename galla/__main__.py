@@ -19,7 +19,7 @@ from .config import load
 from .core.dates import shop_day
 from .providers.base import ProviderDown
 from .providers.mock import SAMPLE_BILL
-from .providers.sarvam import Sarvam
+from .providers.sarvam import BACKUP_MODEL, Sarvam
 from .say import Lang, show
 from .understand.lines import to_drafts
 from .understand.rules import understand
@@ -55,6 +55,9 @@ def live() -> None:
     heard = step("Sarvam 105B, words to a draft", lambda: sarvam.understand(words))
     if [(e.type, e.amount_rupees) for e in heard.entries] != [("credit_sale", 2500)]:
         raise SystemExit("FAIL Sarvam 105B read the sentence wrongly")
+    backup = step("Token Factory, the backup model", lambda: sarvam._read(BACKUP_MODEL, words))
+    if [(e.type, e.amount_rupees) for e in backup.entries] != [("credit_sale", 2500)]:
+        raise SystemExit("FAIL the backup model read the sentence wrongly")
     [opinion] = step("Prism, which way the money went", lambda: sarvam.movements([words]))
     if opinion is None or opinion[0] != "goods_went_out":
         raise SystemExit("FAIL Prism read the sentence wrongly")

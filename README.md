@@ -36,6 +36,7 @@ These are screenshots of the running app with made-up names and money.
 |---|---|
 | Saaras v4 | Turns speech into words, in 11 languages |
 | Sarvam 105B | Turns the words into a draft entry. It also wrote the first draft of the app's text in nine languages |
+| Token Factory (Gemma 4) | Reads the words only when Sarvam 105B fails or takes over 8 seconds |
 | Sarvam Prism | Second opinion on whether money came in or went out |
 | Bulbul v4 Flash | Reads cards and answers aloud, with a voice for each language |
 | Dictate | Splits a recording of the whole day into one line for each thing that happened |

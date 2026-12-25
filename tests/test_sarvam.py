@@ -41,6 +41,23 @@ def test_a_reply_we_cannot_read_is_never_guessed_at(content: str) -> None:
         sarvam(chat(content)).understand("x")
 
 
+@pytest.mark.parametrize("trouble", ["slow", "down", "busy", "unreadable"])
+def test_the_backup_model_reads_when_sarvam_105b_cannot(trouble: str) -> None:
+    asked = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        model = json.loads(request.read())["model"]
+        asked.append(model)
+        if model != "sarvam-105b":
+            return chat(json.dumps({"intent": "confirm"}))(request)
+        if trouble == "slow":
+            raise httpx.ReadTimeout("slow", request=request)
+        return chat("{")(request) if trouble == "unreadable" else httpx.Response({"down": 503, "busy": 429}[trouble])
+
+    assert sarvam(answer).understand("haan").intent == "confirm"
+    assert asked == ["sarvam-105b", "gemma4"]
+
+
 @pytest.mark.parametrize("status, calls", [(429, 3), (503, 3), (402, 1), (403, 1), (400, 1)])
 def test_only_passing_problems_are_retried(status: int, calls: int) -> None:
     seen = []
@@ -50,7 +67,7 @@ def test_only_passing_problems_are_retried(status: int, calls: int) -> None:
         return httpx.Response(status, text="test-key")
 
     with pytest.raises(ProviderDown) as problem:
-        sarvam(answer).understand("x")
+        sarvam(answer).movements(["x"])
     assert len(seen) == calls and "test-key" not in str(problem.value)
 
 

@@ -338,8 +338,11 @@ class Desk:
         with ThreadPoolExecutor(3) as pool:
             understood = list(pool.map(lambda line: self._understand(line, spoken_at), heard))
         reactions = [
-            self._write_down(line, found[0], [d for d in found[1] if not _is_talk(d)], client_id=f"{client_id}-{n}", channel="app_voice", spoken_at=spoken_at)
-            for n, (line, found) in enumerate(zip(heard, understood, strict=True))
+            self._write_down(
+                line, meaning, [d for d in drafts if not _is_talk(d)],
+                client_id=f"{client_id}-{n}", channel="app_voice", spoken_at=spoken_at,
+            )
+            for n, (line, (meaning, drafts)) in enumerate(zip(heard, understood, strict=True))
         ]
         return self._whole_day(reactions, lines[MAX_DAY_LINES:])
 

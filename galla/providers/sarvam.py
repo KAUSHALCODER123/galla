@@ -124,6 +124,9 @@ BILL_SCHEMA = {"type": "object", "properties": {
 }}
 # Most replies take under a second, but on 26 Dec 2026 one in sixteen took 18. Asking again is quicker.
 HEARING = 7
+# A reply takes about half a second. The backup read the same 30 test sentences right on 26 Dec 2026,
+# and it was the quickest of four Token Factory models. Its amounts go through the same checks.
+MODEL, BACKUP_MODEL, READING = "sarvam-105b", "gemma4", 8
 VOICES = {
     "bn-IN": "arnab_bn_conversation", "gu-IN": "bhavik_gu_conversation", "kn-IN": "chetan_kn_conversation",
     "ml-IN": "sreejith_ml_customer", "mr-IN": "nilesh_mr_conversation", "od-IN": "manas_or_customer",
@@ -217,11 +220,18 @@ class Sarvam:
         return [line for line in lines if line], raw
 
     def understand(self, words: str) -> Heard:
+        try:
+            return self._read(MODEL, words)
+        except ProviderDown as problem:
+            log.warning("%s: %s. Asking %s", MODEL, problem, BACKUP_MODEL)
+            return self._read(BACKUP_MODEL, words)
+
+    def _read(self, model: str, words: str) -> Heard:
         self._charge(4)
-        body = self._post(
-            "/v2/chat/completions",
+        body = self._ask(
+            "POST", "/v2/chat/completions", timeout=READING, tries=1,
             json={
-                "model": "sarvam-105b",
+                "model": model,
                 "temperature": 0.1,
                 "max_tokens": 1500,
                 "reasoning_effort": None,  # thinking off: the card must be quick
