@@ -92,6 +92,10 @@ class Accounts:
         assert row
         return row
 
+    def delete_old_voice(self, now: datetime) -> None:
+        """Every shop's recordings that are past their 30 days."""
+        self._conn.execute("DELETE FROM voice_notes WHERE delete_after <= %s", (now,))
+
     def ping(self) -> None:
         self._conn.execute("SELECT 1")
 

@@ -74,7 +74,7 @@ def entry(row: Row, lang: Lang) -> s.EntryOut:
     return s.EntryOut(
         id=row["id"], title=show(phrase(f"did_{row['type']}", name=row["name"] or ""), lang), amount=row["amount"],
         balance_change=row["balance"], day=show_date(row["shop_day"], lang), is_undo=row["reverses"] is not None,
-        undone=row["reversed_by"] is not None,
+        undone=row["reversed_by"] is not None, voice=row["voice"],
     )
 
 

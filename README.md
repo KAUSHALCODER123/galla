@@ -25,6 +25,7 @@ These are screenshots of the running app with made-up names and money.
 - If a name, amount, direction or date is unclear, it asks one short question
 - Paste or share an SMS, bank alert, statement or email, and get a card for each bill or payment in it. A message with an OTP is never read. Links are cut out and the card warns about them
 - Photo or PDF of a bill, EMI or loan paper becomes a card with the name, amount and last date
+- Hear your own words again beside a saved entry. This is off until the shopkeeper turns it on, only their shop can play it, and each recording is deleted after 30 days
 - Tomorrow's plan: money needed, money in hand, the shortfall, and up to 3 people to ask
 - Saved entries are never changed. A mistake is undone by a new entry
 - "Paisa kahan gaya?" shows what came in and went out over the last 7 days. It says so when a day's sales are missing, and it never calls the result profit

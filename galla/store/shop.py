@@ -71,12 +71,18 @@ class ShopStore:
             kind=kind,
         ) is not None
 
+    def withdraw_consent(self, kind: str, now: datetime) -> None:
+        self._run(
+            "UPDATE consents SET withdrawn_at = %(now)s WHERE shop_id = %(shop)s AND kind = %(kind)s AND withdrawn_at IS NULL",
+            kind=kind, now=now,
+        )
+
     def erase(self) -> None:
         """Delete everything about this shop. The only path that may delete entries."""
         self._one("SELECT set_config('galla.erase_shop', %(id)s, true)", id=str(self.shop_id))
         for table in (
             "tips_put_away", "calls", "unanswered_questions", "order_items",
-            "stock_events", "items", "cash_counts", "asks", "dues",
+            "stock_events", "items", "cash_counts", "asks", "dues", "voice_notes",
         ):
             self._run(f"DELETE FROM {table} WHERE shop_id = %(shop)s")
         self._run("DELETE FROM entries WHERE shop_id = %(shop)s AND reverses_entry_id IS NOT NULL")
@@ -175,6 +181,44 @@ class ShopStore:
         )
         return utterance_id if added else None
 
+    # --- the shopkeeper's own voice ---
+
+    def keep_voice(self, client_id: str, mime: str, audio: bytes, delete_after: datetime) -> None:
+        self._run(
+            """INSERT INTO voice_notes (utterance_id, shop_id, mime, audio, delete_after)
+               SELECT id, shop_id, %(mime)s, %(audio)s, %(until)s FROM utterances
+               WHERE shop_id = %(shop)s AND client_id = %(client)s ON CONFLICT DO NOTHING""",
+            client=client_id, mime=mime, audio=audio, until=delete_after,
+        )
+
+    _OF_ENTRY = """v.utterance_id = d.utterance_id AND d.shop_id = v.shop_id
+                         AND e.shop_id = d.shop_id AND e.draft_id = d.id AND e.id = %(entry)s"""
+
+    def voice(self, entry_id: UUID, now: datetime) -> Row | None:
+        return self._one(
+            f"""SELECT v.mime, v.audio FROM voice_notes v, drafts d, entries e
+                WHERE v.shop_id = %(shop)s AND {self._OF_ENTRY} AND v.delete_after > %(now)s""",
+            entry=entry_id, now=now,
+        )
+
+    def delete_voice(self, entry_id: UUID) -> bool:
+        return self._run(
+            f"DELETE FROM voice_notes v USING drafts d, entries e WHERE v.shop_id = %(shop)s AND {self._OF_ENTRY}", entry=entry_id
+        ) == 1
+
+    def delete_voice_of_rejected(self, draft_id: UUID) -> None:
+        """One recording can make several cards, so it goes when all of them were turned down."""
+        self._run(
+            """DELETE FROM voice_notes v USING drafts d
+               WHERE v.shop_id = %(shop)s AND d.shop_id = v.shop_id AND d.id = %(id)s AND v.utterance_id = d.utterance_id
+                 AND NOT EXISTS (SELECT 1 FROM drafts o WHERE o.shop_id = d.shop_id AND o.utterance_id = d.utterance_id
+                                 AND o.status <> 'rejected')""",
+            id=draft_id,
+        )
+
+    def delete_all_voice(self) -> None:
+        self._run("DELETE FROM voice_notes WHERE shop_id = %(shop)s")
+
     def add_draft(self, utterance_id: UUID, position: int, payload: str) -> UUID:
         draft_id = uuid4()
         self._run(
@@ -247,7 +291,9 @@ class ShopStore:
 
     _ENTRY = """SELECT e.id, e.draft_id, e.type, e.party_id, p.name, e.amount_paise AS amount, e.cash_change_paise AS cash,
                   e.bank_change_paise AS bank, e.balance_change_paise AS balance, e.happened_at, e.shop_day,
-                  e.reverses_entry_id AS reverses, r.id AS reversed_by, e.created_at
+                  e.reverses_entry_id AS reverses, r.id AS reversed_by, e.created_at,
+                  EXISTS (SELECT 1 FROM drafts d JOIN voice_notes v ON v.shop_id = d.shop_id AND v.utterance_id = d.utterance_id
+                          WHERE d.shop_id = e.shop_id AND d.id = e.draft_id) AS voice
                 FROM entries e LEFT JOIN parties p ON p.shop_id = e.shop_id AND p.id = e.party_id
                 LEFT JOIN entries r ON r.shop_id = e.shop_id AND r.reverses_entry_id = e.id
                 WHERE e.shop_id = %(shop)s"""

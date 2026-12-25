@@ -15,6 +15,8 @@ from .store.db import Database
 def build(config: Config) -> FastAPI:
     db = Database(config.database_url)
     db.migrate()
+    with db.accounts() as accounts:
+        accounts.delete_old_voice(utc_now())
 
     def charge(paise: int, limit: int = config.daily_spend_limit_paise) -> None:
         with db.accounts() as accounts:

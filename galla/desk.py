@@ -735,6 +735,7 @@ class Desk:
             if row["status"] == "confirmed":
                 raise DeskError("already_closed")
             store.close_draft(draft_id, "rejected")
+            store.delete_voice_of_rejected(draft_id)
         return (phrase("rejected"),)
 
     def reverse(self, entry_id: UUID, via: str) -> tuple[Phrase, ...]:

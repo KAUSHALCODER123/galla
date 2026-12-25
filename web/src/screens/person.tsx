@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useLocation } from "wouter";
 import { api, type Person, type PersonPage } from "../api";
 import { useApp } from "../app";
 import { Icon } from "../icons";
 import { shareParchi, slip } from "../parchi";
+import { hush, playBack } from "../voice";
 import { Balance, Loaded, Page, Problem, useAction, useLoad } from "../ui";
 
 export function PersonScreen({ id }: { id: string }) {
@@ -44,6 +45,7 @@ export function PersonScreen({ id }: { id: string }) {
             <ul className="list">
               {entries.map((entry) => (
                 <EntryRow key={entry.id} entry={entry} busy={busy}
+                  onDeleteVoice={() => void run(async () => { await api.deleteVoice(entry.id); await page.reload(); })}
                   onUndo={() => void run(async () => { await api.undo(entry.id); await page.reload(); })} />
               ))}
             </ul>
@@ -55,7 +57,9 @@ export function PersonScreen({ id }: { id: string }) {
   );
 }
 
-function EntryRow({ entry, busy, onUndo }: { entry: PersonPage["entries"][number]; busy: boolean; onUndo: () => void }) {
+type RowProps = { entry: PersonPage["entries"][number]; busy: boolean; onUndo: () => void; onDeleteVoice: () => void };
+
+function EntryRow({ entry, busy, onUndo, onDeleteVoice }: RowProps) {
   const { say, money } = useApp();
   const [asking, setAsking] = useState(false);
   const closed = entry.undone || entry.is_undo;
@@ -66,6 +70,7 @@ function EntryRow({ entry, busy, onUndo }: { entry: PersonPage["entries"][number
         <b>{money(entry.amount)}</b>
         {!closed && !asking && <button className="chip" onClick={() => setAsking(true)}>{say("undo")}</button>}
       </span>
+      {entry.voice && <OwnVoice id={entry.id} busy={busy} onDelete={onDeleteVoice} />}
       {asking && !closed && (
         <div className="sure">
           <p>{say("undo_sure")}</p>
@@ -74,6 +79,31 @@ function EntryRow({ entry, busy, onUndo }: { entry: PersonPage["entries"][number
         </div>
       )}
     </li>
+  );
+}
+
+/** What the shopkeeper really said, for settling "I never said that". */
+function OwnVoice({ id, busy, onDelete }: { id: string; busy: boolean; onDelete: () => void }) {
+  const { say } = useApp();
+  const { error, run } = useAction();
+  const [playing, setPlaying] = useState(false);
+  const [heard, setHeard] = useState(false);
+  useEffect(() => hush, []);
+  const play = () => {
+    if (playing) return hush();
+    void run(async () => {
+      const audio = await api.voiceOf(id);
+      setPlaying(true);
+      setHeard(true);
+      await playBack(audio).finally(() => setPlaying(false));
+    });
+  };
+  return (
+    <div className="own-voice">
+      <button className="chip" onClick={play} aria-pressed={playing}><Icon name={playing ? "stop" : "sound"} />{say("own_voice")}</button>
+      {heard && <button className="plain danger" disabled={busy} onClick={onDelete}>{say("own_voice_delete")}</button>}
+      <Problem code={error} />
+    </div>
   );
 }
 

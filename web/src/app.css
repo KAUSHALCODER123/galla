@@ -70,6 +70,7 @@ dl { display: grid; gap: 6px; } dl > div { display: flex; justify-content: space
 .end { display: grid; justify-items: end; gap: 6px; } .end > b, .balance b { font-size: var(--title); font-weight: 800; font-variant-numeric: tabular-nums; } .end.pair { justify-items: stretch; gap: 8px; }
 .balance { display: grid; justify-items: end; line-height: 1.2; } .balance small { color: inherit; }
 .big .balance { justify-items: start; } .big b { font-size: var(--gap-size); line-height: 1; }
+.own-voice { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; } .own-voice .chip { display: inline-flex; align-items: center; gap: 8px; } .own-voice .icon { width: 22px; height: 22px; } .tick small { display: block; }
 .undone > span b { text-decoration: line-through; } .sure { grid-column: 1 / -1; display: grid; gap: 8px; }
 
 .card { scroll-margin-bottom: 120px; display: grid; gap: 14px; padding: 16px; border-radius: 24px; background: var(--card); border: 2px solid var(--ink); }

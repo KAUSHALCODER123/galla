@@ -70,6 +70,10 @@ class Settings(_In):
     keep_aside_rupees: Annotated[int, Field(ge=0, le=1_000_000)]
 
 
+class KeepVoice(_In):
+    keep: bool
+
+
 CallMode = Literal["off", "on", "paused"]
 
 
@@ -124,6 +128,7 @@ class Me(BaseModel):
     language: Lang
     is_demo: bool
     voice_ok: bool
+    keep_voice: bool
     mock: bool
     live_calls: bool
     rings_in: int | None  # seconds until Galla calls, so a wrong clock on the phone does not matter
@@ -233,6 +238,7 @@ class EntryOut(BaseModel):
     day: str
     is_undo: bool
     undone: bool
+    voice: bool  # the shopkeeper's recording of it can be played
 
 
 class DueOut(BaseModel):

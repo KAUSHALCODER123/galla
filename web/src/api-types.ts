@@ -307,6 +307,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/entries/{entry_id}/voice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Play Voice */
+        get: operations["play_voice_api_entries__entry_id__voice_get"];
+        put?: never;
+        post?: never;
+        /** Delete Voice */
+        delete: operations["delete_voice_api_entries__entry_id__voice_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/home": {
         parameters: {
             query?: never;
@@ -585,6 +603,26 @@ export interface paths {
         get?: never;
         /** Settings */
         put: operations["settings_api_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/voice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Keep Voice
+         * @description A separate permission. Taking it back deletes every recording at once.
+         */
+        put: operations["keep_voice_api_settings_voice_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -872,6 +910,8 @@ export interface components {
             is_undo: boolean;
             /** Undone */
             undone: boolean;
+            /** Voice */
+            voice: boolean;
         };
         /** Erase */
         Erase: {
@@ -903,6 +943,11 @@ export interface components {
             name: string;
             /** Say */
             say: string;
+        };
+        /** KeepVoice */
+        KeepVoice: {
+            /** Keep */
+            keep: boolean;
         };
         /**
          * Lang
@@ -959,6 +1004,8 @@ export interface components {
             is_demo: boolean;
             /** Voice Ok */
             voice_ok: boolean;
+            /** Keep Voice */
+            keep_voice: boolean;
             /** Mock */
             mock: boolean;
             /** Live Calls */
@@ -1791,6 +1838,68 @@ export interface operations {
             };
         };
     };
+    play_voice_api_entries__entry_id__voice_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: {
+                galla_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_voice_api_entries__entry_id__voice_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: {
+                galla_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     home_api_home_get: {
         parameters: {
             query?: never;
@@ -2350,6 +2459,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["Settings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_voice_api_settings_voice_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                galla_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeepVoice"];
             };
         };
         responses: {

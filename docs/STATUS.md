@@ -33,7 +33,7 @@ Updated with every feature commit. "Done" means it works in the running app and 
 | Shopkeeper calls Galla | Not started | Needs a phone number |
 | Order list on WhatsApp | Done | Opens WhatsApp with the list filled in. Not tried on a real phone |
 | "Roz call karo": time, days, pause, stop, past calls | Done | Rings only while the app is open. Tested in Chrome on a laptop, not on a phone |
-| Play the original voice note | Not started | |
+| Play the original voice note | Done | Off until turned on in Settings. Whole-day recordings and spoken answers to questions are not kept. It plays from a person's page, so an expense or a sale with no name can't be played back |
 | Parchi: a receipt picture to share | Done | Not tried on a real phone's share menu |
 
 ## Asked for on top of the PRD

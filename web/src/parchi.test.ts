@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { slip } from "./parchi";
 
 const entry = (balance_change: number, more = {}) =>
-  ({ id: `${Math.random()}`, title: "", amount: Math.abs(balance_change), balance_change, day: "", is_undo: false, undone: false, ...more });
+  ({ id: `${Math.random()}`, title: "", amount: Math.abs(balance_change), balance_change, day: "", is_undo: false, undone: false, voice: false, ...more });
 
 test("a parchi adds up, oldest first, whatever was left out", () => {
   const all = [entry(-20000), entry(50000), entry(10000), entry(10000), entry(10000), entry(10000), entry(30000)];

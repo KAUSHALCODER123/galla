@@ -39,6 +39,15 @@ export function SettingsScreen() {
         <Problem code={error} />
         <button className="button main" disabled={busy}>{say(saved ? "saved" : "save")}</button>
       </form>
+      {me.voice_ok && (
+        <form className="fields">
+          <label className="tick">
+            <input type="checkbox" checked={me.keep_voice} disabled={busy}
+              onChange={(e) => { const keep = e.target.checked; void run(async () => { await api.keepVoice(keep); await refresh(); }); }} />
+            <span>{say("keep_voice")}<small>{say("keep_voice_help")}</small></span>
+          </label>
+        </form>
+      )}
       <div className="stack">
         <Link className="button wide" href="/daily"><Icon name="clock" />{say("daily")}</Link>
         <Link className="button wide" href="/howto">{say("howto")}</Link>

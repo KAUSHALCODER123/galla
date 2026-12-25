@@ -93,6 +93,8 @@ def test_shop_b_cannot_touch_shop_a(visit: Visit) -> None:
         ("POST", f"/api/drafts/{card['id']}/pot", {**version, "bank": True}),
         ("POST", f"/api/drafts/{card['id']}/reject", None),
         ("POST", f"/api/entries/{page['entries'][0]['id']}/reverse", None),
+        ("GET", f"/api/entries/{page['entries'][0]['id']}/voice", None),
+        ("DELETE", f"/api/entries/{page['entries'][0]['id']}/voice", None),
         ("POST", f"/api/dues/{page['dues'][0]['id']}/done", None),
         ("POST", f"/api/orders/{order}", {"status": "removed"}),
         ("POST", f"/api/calls/{call}/turn", {"words": "haan"}),

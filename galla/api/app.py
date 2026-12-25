@@ -35,6 +35,7 @@ MAX_AUDIO = 2_000_000
 MAX_DAY_AUDIO = 5_000_000  # 5 minutes from a phone is 1 to 3 MB
 MAX_BILL = 10_000_000
 MAX_BILL_PAGES = 5
+KEEP_VOICE = timedelta(days=30)
 PASS_LASTS = timedelta(minutes=10)
 AGENT_WAITS = 8.0  # seconds. Sarvam waits 15
 AUDIO_TYPES = {"audio/webm", "audio/ogg", "audio/mp4", "audio/wav", "audio/x-wav", "audio/mpeg", "audio/aac"}
@@ -121,13 +122,16 @@ def logout(request: Request, response: Response, use: ServicesDep) -> None:
 
 @get("/api/me")
 def me(shop: ShopDep) -> s.Me:
+    with shop.services.db.accounts() as accounts:
+        accounts.delete_old_voice(shop.services.now())
     with shop.open() as store:
         settings, voice_ok = store.settings(), store.has_consent("voice_recording")
+        keep_voice = store.has_consent("keep_voice")
         now = shop.services.now()
         ring = desks.next_call(store, now)
     return s.Me(
         shop=shop.name, owner=shop.owner, language=Lang(settings["language"]), is_demo=shop.is_demo, voice_ok=voice_ok,
-        mock=shop.services.config.mock_sarvam,
+        keep_voice=keep_voice, mock=shop.services.config.mock_sarvam,
         live_calls=shop.services.agent is not None, rings_in=max(0, ceil((ring - now).total_seconds())) if ring else None,
         keep_aside_rupees=settings["keep_aside_paise"] // 100,
     )
@@ -169,9 +173,12 @@ def _recording(shop: Shop, audio: UploadFile, longest: int) -> tuple[bytes, str]
 
 
 def _listen(shop: Shop, audio: UploadFile) -> str:
-    """Speech to text. The audio is never stored."""
+    """Speech to text, for words that are not kept with their sound."""
+    return _words(shop, *_recording(shop, audio, MAX_AUDIO))
+
+
+def _words(shop: Shop, data: bytes, mime: str) -> str:
     shop.services.voice.check(str(shop.id))
-    data, mime = _recording(shop, audio, MAX_AUDIO)
     try:
         return shop.services.provider.transcribe(data, mime, shop.desk().names(), _hint(shop.lang))
     except ProviderDown as error:
@@ -189,8 +196,13 @@ def say_voice(
     if repeat := desk.already_heard(client_id):
         return _heard(repeat, shop.lang)
     spoken_at = shop.services.now() - timedelta(seconds=age_seconds)
-    words = _listen(shop, audio)
-    return _heard(desk.hear(words, client_id=client_id, channel="app_voice", spoken_at=spoken_at), shop.lang)
+    data, mime = _recording(shop, audio, MAX_AUDIO)
+    reaction = desk.hear(_words(shop, data, mime), client_id=client_id, channel="app_voice", spoken_at=spoken_at)
+    if reaction.cards:
+        with shop.open() as store:
+            if store.has_consent("keep_voice"):
+                store.keep_voice(client_id, mime, data, shop.services.now() + KEEP_VOICE)
+    return _heard(reaction, shop.lang)
 
 
 @post("/api/day")
@@ -323,6 +335,22 @@ def reject(draft_id: UUID, shop: ShopDep) -> s.Done:
 @post("/api/entries/{entry_id}/reverse")
 def reverse(entry_id: UUID, shop: ShopDep) -> s.Done:
     return s.Done(say=view.spoken(shop.desk().reverse(entry_id, "app"), shop.lang))
+
+
+@get("/api/entries/{entry_id}/voice", response_class=Response)
+def play_voice(entry_id: UUID, shop: ShopDep) -> Response:
+    with shop.open() as store:
+        note = store.voice(entry_id, shop.services.now())
+    if note is None:
+        raise DeskError("not_found")
+    return Response(note["audio"], media_type=note["mime"])
+
+
+@delete("/api/entries/{entry_id}/voice", status_code=204)
+def delete_voice(entry_id: UUID, shop: ShopDep) -> None:
+    with shop.open() as store:
+        if not store.delete_voice(entry_id):
+            raise DeskError("not_found")
 
 
 # --- screens --------------------------------------------------------------------------------
@@ -566,6 +594,19 @@ def missed_call(shop: ShopDep) -> None:
 def settings(body: s.Settings, shop: ShopDep) -> None:
     with shop.open() as store:
         store.change_settings(language=body.language, keep_aside=body.keep_aside_rupees * 100)
+
+
+@put("/api/settings/voice", status_code=204)
+def keep_voice(body: s.KeepVoice, shop: ShopDep) -> None:
+    """A separate permission. Taking it back deletes every recording at once."""
+    with shop.open() as store:
+        if not body.keep:
+            store.withdraw_consent("keep_voice", shop.services.now())
+            store.delete_all_voice()
+        elif not store.has_consent("voice_recording"):
+            raise DeskError("no_voice_consent")
+        elif not store.has_consent("keep_voice"):
+            store.add_consent(shop.user_id, "keep_voice", CONSENT_VERSION)
 
 
 def _safe_cell(value: str) -> str:

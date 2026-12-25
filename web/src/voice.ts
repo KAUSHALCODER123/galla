@@ -74,6 +74,22 @@ export function hush(): void {
   window.speechSynthesis?.cancel();
 }
 
+/** Plays a recording. Resolves when it is over or something else is played. */
+export async function playBack(audio: Blob): Promise<void> {
+  hush();
+  const url = URL.createObjectURL(audio);
+  const sound = (playing = new Audio(url));
+  const over = new Promise<void>((resolve) => {
+    sound.onended = sound.onpause = sound.onerror = () => resolve();
+  });
+  try {
+    await sound.play();
+    await over;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 /** Says a sentence in Sarvam's voice, or the phone's own when that is not available. */
 export async function sayAloud(spoken: Spoken, lang: Lang): Promise<void> {
   hush();
