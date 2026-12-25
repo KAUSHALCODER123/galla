@@ -28,7 +28,7 @@ sys.path.insert(0, str(ROOT))
 import psycopg  # noqa: E402
 
 from galla.config import LOCAL_DATABASE, load  # noqa: E402
-from galla.core.dates import IST  # noqa: E402
+from galla.core.dates import INDIA  # noqa: E402
 from galla.core.script import keys  # noqa: E402
 from galla.demo import fill  # noqa: E402
 from galla.desk import Card, Desk, Reaction, plan  # noqa: E402
@@ -304,7 +304,7 @@ def main() -> None:
     talks = calls(db, sarvam)
     db.close()
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "web/src/report.json"
-    out.write_text(json.dumps({"day": datetime.now(IST).date().isoformat(), "rows": rows, "yes": yes, "calls": talks},
+    out.write_text(json.dumps({"day": datetime.now(INDIA).date().isoformat(), "rows": rows, "yes": yes, "calls": talks},
                               ensure_ascii=False, indent=1) + "\n", "utf-8")
     for row in rows:
         if row["result"] != "right":
