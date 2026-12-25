@@ -93,6 +93,8 @@ dl { display: grid; gap: 6px; } dl > div { display: flex; justify-content: space
 .pick { position: relative; } .pick input { position: absolute; inset: 0; min-height: 0; opacity: 0; cursor: pointer; } .pick:focus-within { outline: 3px solid var(--blue); outline-offset: 2px; }
 summary { min-height: 48px; display: flex; align-items: center; color: var(--blue); font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
 
+.howto { display: block; width: auto; max-width: 100%; height: max(320px, calc(100dvh - 190px)); max-height: 960px; aspect-ratio: 9 / 16; margin: 0 auto; border-radius: 24px; background: var(--pear); }
+
 .start { padding-top: 20px; } .brand { font-size: var(--gap-size); line-height: 1; margin-top: 28px; } .pitch { font-size: var(--title); line-height: 1.35; margin-bottom: 8px; }
 .loading { display: grid; gap: 14px; padding: 12px 0; } .loading i { height: 72px; border-radius: var(--radius); background: var(--paper-2); } .loading i:first-child { height: 180px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none; } }

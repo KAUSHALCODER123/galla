@@ -5,6 +5,7 @@ from uuid import uuid4
 import pytest
 
 from galla.core.entries import EntryType
+from galla.understand.heard import Heard, HeardEntry, Intent
 from galla.understand.lines import CountLine, DueLine, EntryLine, Line, StockLine, to_drafts
 from galla.understand.rules import understand
 from galla.understand.settle import Facts, Person, Question, answer, fix, settle
@@ -202,3 +203,15 @@ def test_a_lost_debt_is_heard_and_checked() -> None:
     [(line, question)] = hear("Ramesh ka paisa ab nahi aayega")
     assert isinstance(line, EntryLine) and line.type is E.WRITE_OFF
     assert question and question.id == "write_off"
+
+
+@pytest.mark.parametrize("copied, words, name", [
+    ("मोहन को", "मोहन को 350 का सामान उधार दिया", "मोहन"),
+    ("Sunita ne", "Sunita ne 200 wapas diye", "Sunita"),
+    ("Gupta Traders se", "Gupta Traders se 5000 ka maal aaya", "Gupta Traders"),
+])
+def test_to_and_from_are_not_part_of_a_name(copied: str, words: str, name: str) -> None:
+    heard = Heard(intent=Intent.RECORD, entries=[HeardEntry(type=E.CREDIT_SALE, party_text=copied)])
+    [draft] = to_drafts(heard, words, NOW)
+    [line] = draft.lines
+    assert isinstance(line, EntryLine) and line.party and line.party.text == name

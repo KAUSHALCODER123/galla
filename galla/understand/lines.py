@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from ..core.entries import EntryType, Pot
 from ..core.native import number_alone, without_ending
-from ..core.script import keys
+from ..core.script import key, keys
 from .heard import Heard, HeardEntry, StockType
 
 
@@ -102,6 +102,9 @@ class Draft(BaseModel):
     bill: BillFacts | None = None
 
 
+_AFTER_A_NAME = {key(w) for w in "ko ne se".split()}
+
+
 def _spoken(text: str | None, transcript: str) -> str | None:
     """The model must copy words, so drop any it did not hear. Dropped means we ask."""
     said = set(keys(transcript))
@@ -110,7 +113,10 @@ def _spoken(text: str | None, transcript: str) -> str | None:
 
 def _spoken_name(text: str | None, transcript: str) -> str | None:
     """Southern languages join "to" and "from" to the name: ரமேஷ் is heard as ரமேஷுக்கு."""
-    if not text or not (name := without_ending(text)):
+    words = (text or "").split()
+    while len(words) > 1 and key(words[-1]) in _AFTER_A_NAME:  # the model copied "Mohan ko"
+        words.pop()
+    if not (name := without_ending(" ".join(words))):
         return None
     said = keys(transcript)
     if _spoken(name, transcript):

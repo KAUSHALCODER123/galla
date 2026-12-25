@@ -1,10 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { Route, Switch } from "wouter";
+import { Route, Switch, useLocation } from "wouter";
 import { api, ApiError, type Lang, type Me } from "./api";
 import { BillScreen } from "./screens/bill";
 import { Call } from "./screens/call";
 import { DayScreen } from "./screens/day";
+import { firstTime } from "./howto";
 import { HomeScreen } from "./screens/home";
+import { HowToScreen } from "./screens/howto";
 import { Khata } from "./screens/khata";
 import { PersonScreen } from "./screens/person";
 import { SettingsScreen } from "./screens/settings";
@@ -37,6 +39,7 @@ export function Root() {
   const [lang, setLang] = useState<Lang>((read("lang") as Lang | null) ?? "hi-Latn");
   const [hidden, setHiddenState] = useState(read("hidden") === "yes");
   const say = speak(lang);
+  const [, go] = useLocation();
 
   const enter = useCallback((next: Me) => {
     setMe(next);
@@ -66,7 +69,7 @@ export function Root() {
 
   if (failed && !me) return <main className="page"><Failed text={problem(say, failed)} again={say("retry")} onAgain={() => void refresh()} /></main>;
   if (me === undefined) return <main className="page"><Loading /></main>;
-  if (me === null) return <Start lang={lang} setLang={setLang} onEnter={enter} />;
+  if (me === null) return <Start lang={lang} setLang={setLang} onEnter={(next) => { enter(next); if (firstTime.yes()) go("/howto"); }} />;
 
   const setHidden = (next: boolean) => {
     localStorage.setItem("hidden", next ? "yes" : "no");
@@ -82,6 +85,7 @@ export function Root() {
         <Route path="/khata"><Khata /></Route>
         <Route path="/khata/:id">{({ id }) => <PersonScreen key={id} id={id} />}</Route>
         <Route path="/stock"><Stock /></Route>
+        <Route path="/howto"><HowToScreen /></Route>
         <Route path="/settings"><SettingsScreen /></Route>
         <Route><HomeScreen /></Route>
       </Switch>

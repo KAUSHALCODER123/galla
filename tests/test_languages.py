@@ -122,3 +122,10 @@ def test_a_question_with_a_name_is_about_that_person(
 
 def test_a_gujarati_yes_as_saaras_wrote_it() -> None:
     assert read_reply("હા, લખી દઉં.") is Reply.YES
+
+
+@pytest.mark.parametrize("lang", [lang for lang in Lang if lang != "hi-Latn"])  # Hinglish speakers hear the Hindi one
+def test_every_language_has_its_own_how_to_video(lang: Lang) -> None:
+    video = ROOT / "web/public/howto" / f"{lang}.mp4"
+    assert video.stat().st_size < 500_000  # a shopkeeper pays for this data
+    assert video.with_suffix(".jpg").exists()

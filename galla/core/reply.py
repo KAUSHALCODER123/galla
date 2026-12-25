@@ -12,11 +12,15 @@ class Reply(StrEnum):
 
 _YES = {key(w) for w in "haan han ha haa ho hoy yes ok okay sahi theek thik bilkul pakka done correct".split()}
 _NO = {key(w) for w in "nahi nahin nai na nako no mat galat cancel rehne chhodo".split()}
+# "Hmm" as speech to text writes it. Its sound is one letter from "han", so it is named here.
+_HUMMED = {"हं", "હં"}
 # Words that may sit beside a yes or no without changing it.
 _POLITE = {key(w) for w in "ji hai he bhai bhaiya beta likho likh do dijiye de lijiye kar karo save please abhi".split()}
 
 
 def read_reply(text: str) -> Reply:
+    if _HUMMED & set(text.split()):
+        return Reply.UNCLEAR
     words = [w for w in keys(text) if w not in ".,!;"]  # a number counts as extra: "500 nahi 600" is a correction, not a no
     yes = any(w in _YES for w in words)
     no = any(w in _NO for w in words)

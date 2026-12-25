@@ -9,6 +9,7 @@ Being built for the Sarvam Year-End Hackathon 2026, "Save More Money" track.
 ![Speak, check the card, see tomorrow's money](docs/screens/speak-check-plan.png)
 ![The khata, one person's history, and undo](docs/screens/khata.png)
 ![A card in Bengali, a khata in Tamil, a saved entry in Marathi and a parchi in Punjabi](docs/screens/languages.png)
+![The how-to video in Hindi, Tamil, Malayalam and Kannada, and where to open it again](docs/screens/howto.png)
 
 These are screenshots of the running app with made-up names and money.
 
@@ -37,6 +38,7 @@ These are screenshots of the running app with made-up names and money.
 | Saaras v4 | Turns speech into words, in 11 languages |
 | Sarvam 105B | Turns the words into a draft entry. It also wrote the first draft of the app's text in nine languages |
 | Token Factory (Gemma 4) | Reads the words only when Sarvam 105B fails or takes over 8 seconds |
+| Content Studio dubbing | The 20-second how-to video, dubbed from Hindi and shown once in the shopkeeper's language. Settings opens it again |
 | Sarvam Prism | Second opinion on whether money came in or went out |
 | Bulbul v4 Flash | Reads cards and answers aloud, with a voice for each language |
 | Dictate | Splits a recording of the whole day into one line for each thing that happened |

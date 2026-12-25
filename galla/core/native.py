@@ -42,7 +42,7 @@ kn | hazaar: ಸಾವಿರ | sau: ನೂರು | lakh: ಲಕ್ಷ
  | se: ಹತ್ತಿರ | unhone diya: ಕೊಟ್ಟರು ಕೊಟ್ರು ಕೊಟ್ಟ ಕೊಟ್ಟಳು | diya: ಕೊಟ್ಟೆ | wapas: ವಾಪಸ್ ವಾಪಾಸ್ | saman: ಸಾಮಾನು ಮಾಲು
  | udhaar: ಸಾಲ ಸಾಲದಲ್ಲಿ ಬಾಕಿ ಉದ್ರಿ | nakad: ನಗದು ಕ್ಯಾಶ್ | galle mein: ಗಲ್ಲಾದಲ್ಲಿ ಗಲ್ಲೆಯಲ್ಲಿ ಪೆಟ್ಟಿಗೆಯಲ್ಲಿ | hai: ಇದೆ
  | khatam: ಖಾಲಿ | ho raha: ಆಗ್ತಾ ಆಗುತ್ತಾ | dena: ಕೊಡಬೇಕು | dega: ಕೊಡ್ತಾರೆ ಕೊಡುತ್ತಾರೆ | kitna: ಎಷ್ಟು | aaj: ಇವತ್ತು ಇಂದು
- | tomorrow: ನಾಳೆ | yesterday: ನಿನ್ನೆ | parso: ನಾಡಿದ್ದು | haan: ಹೌದು ಹೂಂ | theek: ಸರಿ | nahi: ಇಲ್ಲ ಬೇಡ | rehne: ಬಿಡಿ ಬಿಡು
+ | tomorrow: ನಾಳೆ | yesterday: ನಿನ್ನೆ | parso: ನಾಡಿದ್ದು | haan: ಹೌದು | theek: ಸರಿ | nahi: ಇಲ್ಲ ಬೇಡ | rehne: ಬಿಡಿ ಬಿಡು
  | likho: ಬರೆಯಿರಿ ಬರೆ ಬರೀರಿ | rupaye: ರೂಪಾಯಿ ರೂಪಾಯಿಯ | abhi: ಈಗ | aaya: ಬಂತು | liya: ತಗೊಂಡೆ
  | suicide: ಆತ್ಮಹತ್ಯೆ ಸಾಯಬೇಕು ಸಾಯ್ತೀನಿ | pata: ಗೊತ್ತಿಲ್ಲ
  | somvar: ಸೋಮವಾರ | mangalvar: ಮಂಗಳವಾರ | budhvar: ಬುಧವಾರ | guruvar: ಗುರುವಾರ | shukravar: ಶುಕ್ರವಾರ | shanivar: ಶನಿವಾರ

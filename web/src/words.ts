@@ -34,6 +34,7 @@ const WORDS = {
   data_ok: ["Galla mera khata sambhal kar rakhe. Main ise kabhi bhi mita sakta hoon.", "गल्ला मेरा खाता सँभाल कर रखे। मैं इसे कभी भी मिटा सकता हूँ।", "Galla may keep my khata. I can delete it at any time."],
   voice_ok: ["Meri awaaz Sarvam AI ko bheji ja sakti hai, shabd likhne ke liye. Galla recording nahi rakhta.", "मेरी आवाज़ शब्द लिखने के लिए Sarvam AI को भेजी जा सकती है। गल्ला रिकॉर्डिंग नहीं रखता।", "My voice may be sent to Sarvam AI to turn it into words. Galla doesn't keep the recording."],
   optional: ["Zaroori nahi", "ज़रूरी नहीं", "Optional"],
+  howto: ["Galla kaise chalta hai", "गल्ला कैसे चलता है", "How Galla works"],
   start: ["Shuru karein", "शुरू करें", "Start"],
   sign_in: ["Andar jaayein", "अंदर जाएँ", "Sign in"],
 

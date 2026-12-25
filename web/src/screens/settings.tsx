@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import { api, type Lang } from "../api";
 import { useApp } from "../app";
 import { forgetAll } from "../outbox";
@@ -41,6 +41,7 @@ export function SettingsScreen() {
         <button className="button main" disabled={busy}>{say(saved ? "saved" : "save")}</button>
       </form>
       <div className="stack">
+        <Link className="button wide" href="/howto">{say("howto")}</Link>
         <a className="button wide" href="/api/export" download>{say("export")}</a>
         <button className="button wide" disabled={busy} onClick={() => leave(api.logout)}>{say("sign_out")}</button>
         {!erasing ? <button className="plain danger" onClick={() => setErasing(true)}>{say("erase")}</button> : (
