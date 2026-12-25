@@ -38,6 +38,7 @@ class EntryLine(BaseModel):
     due_day: date | None = None
     due_checked: bool = False
     ask_due: bool = False
+    due_maybe: date | None = None  # a last date the reader was not sure of
     happened_text: str | None = None
     day: date | None = None  # None: today
     in_last_count: bool | None = None
@@ -58,6 +59,7 @@ class DueLine(BaseModel):
     due_day: date | None = None
     due_checked: bool = False
     ask_due: bool = False
+    due_maybe: date | None = None  # a last date the reader was not sure of
     add_to_khata: bool | None = None  # the khata does not show this debt yet: add it?
     source_words: str = ""
 
@@ -92,6 +94,7 @@ class BillFacts(BaseModel):
     issuer: str
     number: str | None = None
     items: list[BoughtItem] = []
+    linked: bool = False  # the message had a link in it
 
 
 class Draft(BaseModel):

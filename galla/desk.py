@@ -11,7 +11,7 @@ from datetime import date, datetime, timedelta
 from uuid import UUID
 
 from .core.dates import When, parse_date, shop_day
-from .core.entries import NEEDS_PARTY, ROLE_FOR, Effect, EntryType, Pot, effect
+from .core.entries import NEEDS_PARTY, ROLE_FOR, Effect, EntryType, Pot, effect, moves_money
 from .core.names import Known, find, normal
 from .core.phrase import Phrase, Rupees, phrase
 from .core.plan import Ask, Debtor, Due, Order, Plan, Reason, make_plan, rank, still_open
@@ -22,6 +22,7 @@ from .core.tips import Tip, tip
 from .core.week import Moved, Week, first_day, week
 from .providers.base import Provider, ProviderDown
 from .store.shop import NewEntry, Row, ShopStore
+from .understand import message as messages
 from .understand import rules, settle
 from .understand.bill import to_draft
 from .understand.heard import Heard, HeardQuestion, Intent, QuestionKind
@@ -418,6 +419,48 @@ class Desk:
             assert row
             return Reaction(words, Intent.RECORD, (self._card(store, row, facts),))
 
+    def read_message(self, text: str, *, client_id: str, shop: str, owner: str) -> Reaction:
+        """A pasted message. The message itself is not kept, only the cards made from it."""
+        if repeat := self.already_heard(client_id):
+            return repeat
+        if messages.is_secret(text):
+            return Reaction("", Intent.UNCLEAR, (), (phrase("msg_otp"),))
+        safe, linked = messages.clean(text)
+        found = self._provider.read_message(safe).papers[:messages.MOST]
+        now = self._now()
+        drafts = [
+            (p, d) for p in found
+            if (d := messages.to_card(p, safe, shop=shop, owner=owner, today=shop_day(now), read_at=now, linked=linked))
+        ]
+        with self._open() as store:
+            facts = _facts(store, now)
+            known = [Known(p.id, p.name) for p in facts.people]
+            cards, strangers, summary = [], [], []
+            for paper, draft in drafts:
+                line = draft.lines[0]
+                assert isinstance(line, EntryLine | DueLine) and line.party
+                summary.append(f"{line.party.text} {paper.amount_text}")
+                if paper.kind in (messages.PaperKind.RECEIVED, messages.PaperKind.PAID) and not find(line.party.text, known).same:
+                    # A name the khata doesn't have is most likely a sale or an expense, so nothing is guessed.
+                    strangers.append(phrase("msg_not_in_khata", name=line.party.text, amount=Rupees(line.amount_paise or 0)))
+                else:
+                    cards.append(draft)
+            words = ", ".join(summary)[:200] or "?"
+            utterance = store.add_utterance(client_id, "message", now, words, "{}")
+            if utterance is None:
+                row = store.utterance(client_id)
+                assert row
+                return self._repeat(store, row)
+            shown = []
+            for position, draft in enumerate(cards):
+                for line in draft.lines:
+                    settle.settle(line, facts)
+                row = store.draft(store.add_draft(utterance, position, draft.model_dump_json()))
+                assert row
+                shown.append(self._card(store, row, facts))
+        reply = tuple(strangers) or (() if shown else (phrase("msg_nothing"),))
+        return Reaction(words, Intent.RECORD, tuple(shown), reply)
+
     def _understand(self, words: str, spoken_at: datetime) -> tuple[Heard, list[Draft]]:
         try:
             heard = self._provider.understand(words)
@@ -444,7 +487,10 @@ class Desk:
         question = self._first_question(draft, facts) if row["status"] == "open" else None
         balances: dict[str, int] = {}
         views = [_view(line, facts, balances, question is None) for line in draft.lines]
-        warnings = self._warnings(store, draft) if question is None and row["status"] == "open" else ()
+        warnings: tuple[Phrase, ...] = ()
+        if row["status"] == "open":
+            fake = (phrase("warn_link"),) if draft.bill and draft.bill.linked else ()  # said before any question
+            warnings = (*fake, *(self._warnings(store, draft) if question is None else ()))
         return Card(
             id=row["id"], version=row["version"], status=row["status"], words=row["words"], lines=tuple(views),
             question=question, warnings=warnings, read_aloud=(*warnings, *_read_aloud(views, question)),
@@ -460,6 +506,9 @@ class Desk:
         window = SAME_BILL_WINDOW if draft.bill else SAME_ENTRY_WINDOW
         if draft.bill and draft.bill.number and store.bill_saved(draft.bill.issuer, draft.bill.number):
             return (phrase("warn_same_bill"),)
+        amount = draft.lines[0].amount_paise if isinstance(draft.lines[0], EntryLine | DueLine) else None
+        if draft.bill and amount and (last := store.last_bill(draft.bill.issuer)) and abs(amount - last) * 2 > last:
+            found.append(phrase("warn_bill_differs", amount=Rupees(last)))
         for line in draft.lines:
             if draft.bill and isinstance(line, EntryLine | DueLine) and line.due_day and line.due_day < shop_day(self._now()):
                 found.append(phrase("warn_old_due"))
@@ -468,7 +517,11 @@ class Desk:
                 new = line.party is not None and party is None
                 if not new and store.written_since(line.type, party, line.amount_paise, self._now() - window):
                     person = store.person(party) if party else None
-                    same = phrase("warn_bill_said", name=person["name"]) if draft.bill and person else phrase("warn_twice")
+                    same = phrase("warn_twice")
+                    if draft.bill and person:
+                        money = moves_money(line.type)
+                        same = phrase("warn_money_said" if money else "warn_bill_said", name=person["name"],
+                                      amount=Rupees(line.amount_paise))
                     found.append(same)
                 if line.type is E.DAILY_SALES:
                     found.append(phrase("warn_sales"))

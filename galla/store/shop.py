@@ -215,6 +215,17 @@ class ShopStore:
             issuer=issuer, number=number,
         ) is not None
 
+    def last_bill(self, issuer: str) -> int | None:
+        """What the last saved bill or due from this sender came to. Money that moved is not a bill."""
+        row = self._one(
+            """SELECT (payload -> 'lines' -> 0 ->> 'amount_paise')::bigint AS paise FROM drafts
+               WHERE shop_id = %(shop)s AND status = 'confirmed' AND payload -> 'bill' ->> 'issuer' = %(issuer)s
+                 AND COALESCE(payload -> 'lines' -> 0 ->> 'type', '') NOT IN ('payment_received', 'supplier_paid', 'loan_repaid')
+               ORDER BY created_at DESC LIMIT 1""",
+            issuer=issuer,
+        )
+        return row["paise"] if row else None
+
     # --- entries ---
 
     def add_entry(

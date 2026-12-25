@@ -25,7 +25,7 @@ Updated with every feature commit. "Done" means it works in the running app and 
 | Feature | State | What is missing |
 |---|---|---|
 | Photo of a bill or loan paper | Done | Read live by Document AI. Not tried on a crumpled, handwritten or real bill |
-| Bill aur message (example inbox, "Galla ko bhejo") | Not started | |
+| Bill aur message (example inbox, "Galla ko bhejo") | Partly | A bank statement works as pasted text, not as a PDF. Sharing from another app was tested in Chrome on a laptop, not on an Android phone. The shopkeeper can't choose to keep the original |
 | "Paisa kahan gaya?" | Done | |
 | One daily tip | Partly | Four of the five rules. "Buying price rose" needs item prices, which we don't save yet |
 | Export | Done | CSV |

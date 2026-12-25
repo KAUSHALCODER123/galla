@@ -1,17 +1,19 @@
-// A photo or PDF of a bill or loan paper, read by Sarvam, shown beside the card it became.
-import { useEffect, useState, type ChangeEvent } from "react";
+// A photo or PDF of a bill or loan paper, or a pasted message, read by Sarvam and turned into cards.
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { useLocation } from "wouter";
 import { useAnswer } from "../answer";
 import { api, type Card, type Spoken } from "../api";
 import { useApp } from "../app";
 import { ConfirmCard } from "../confirm-card";
 import { Icon } from "../icons";
+import { inbox } from "../inbox";
 import { shrink } from "../photo";
+import { takeShared } from "../shared";
 import { TalkBar } from "../talk";
 import { Page, Problem, useAction } from "../ui";
 import { sayAloud } from "../voice";
 
-type Paper = { id: string; file: Blob; url: string | null };
+type Paper = { id: string; url: string | null } & ({ file: Blob } | { text: string });
 
 export function BillScreen() {
   const { say, me } = useApp();
@@ -26,7 +28,8 @@ export function BillScreen() {
   useEffect(() => { if (card) document.querySelector(".card")?.scrollIntoView({ block: "end" }); }, [card]);
 
   const read = (from: Paper) => void reading.run(async () => {
-    const { cards, reply } = await api.bill(from.file, from.id);
+    const { cards, reply } = "text" in from ? await api.message(from.text, from.id) : await api.bill(from.file, from.id);
+    if (cards.length > 1) return go("/", { state: { said: reply } }); // the cards wait there, one at a time
     setCard(cards[0]);
     setSaid(reply);
     const first = reply ?? cards[0]?.say;
@@ -40,6 +43,20 @@ export function BillScreen() {
     setPaper(next);
     read(next);
   };
+  const paste = (text: string) => {
+    if (!text.trim()) return;
+    setCard(undefined);
+    setSaid(null);
+    const next = { id: crypto.randomUUID(), text: text.trim(), url: null };
+    setPaper(next);
+    read(next);
+  };
+  const send = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    paste(String(new FormData(event.currentTarget).get("message") ?? ""));
+  };
+  // Something shared to Galla from another app.
+  useEffect(() => void takeShared().then((got) => (typeof got === "string" ? paste(got) : got && take(got))), []); // eslint-disable-line react-hooks/exhaustive-deps
   const picked = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = ""; // so the same photo can be picked again
@@ -57,7 +74,7 @@ export function BillScreen() {
     <Page title={say("bill")} back={() => go("/")}>
       {paper && (paper.url
         ? <img className="paper" src={paper.url} alt={say("bill")} />
-        : <p className="note">{say("bill_pdf")}</p>)}
+        : <p className="note heard-text">{"text" in paper ? paper.text : say("bill_pdf")}</p>)}
       {reading.busy && <p className="note" role="status">{say("bill_reading")}</p>}
       <Problem code={reading.error} />
       {reading.error && paper && <button className="button main wide" onClick={() => read(paper)}>{say("retry")}</button>}
@@ -71,10 +88,25 @@ export function BillScreen() {
             <input type="file" accept="image/*" capture="environment" onChange={picked} /></label>
           <label className="button wide pick"><Icon name="file" />{say("bill_file")}
             <input type="file" accept="image/jpeg,image/png,application/pdf" onChange={picked} /></label>
+          <form className="fields" onSubmit={send}>
+            <label>{say("message")}<textarea name="message" rows={3} maxLength={20000} required /></label>
+            <button className="button">{say("message_go")}</button>
+          </form>
           {me.is_demo && (
-            <button className="button wide" onClick={() => void fetch("/samples/bill.jpg").then((r) => r.blob()).then(take)}>{say("bill_sample")}</button>
+            <details open={!paper}>
+              <summary>{say("inbox")}</summary>
+              <ul className="list">
+                {inbox().map((item) => (
+                  <li key={item.from + item.about}>
+                    <span><b>{item.from}</b><small>{item.about}</small></span>
+                    <button className="chip" onClick={() => ("text" in item ? paste(item.text) : void fetch(item.file).then((r) => r.blob()).then(take))}>{say("message_go")}</button>
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
           <p className="small">{say("bill_privacy")}</p>
+          <p className="small">{say("message_privacy")}</p>
         </section>
       )}
       {card && <TalkBar busy={bar.busy} hint="reply_here" onWords={bar.onWords} onAudio={bar.onAudio} />}

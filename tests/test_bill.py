@@ -228,3 +228,15 @@ def test_a_document_that_cannot_be_read(status: str, results: dict[str, Any]) ->
 
 def test_the_sample_matches_what_the_live_reader_returned() -> None:
     assert json.loads(SAMPLE_BILL.model_dump_json())["bill_number"] == "GT/1187"
+
+
+@pytest.mark.parametrize("words", ["haan", "02/01/2027"])
+def test_a_last_date_that_was_hard_to_read_is_offered(
+    demo: TestClient, services: Services, monkeypatch: pytest.MonkeyPatch, words: str
+) -> None:
+    card = card_for(demo, services, monkeypatch, unsure=["due_date"])
+    question = card["question"]
+    assert question["id"] == "due" and "2 Jan" in question["options"][0]["label"]
+    picked = question["options"][0]["value"] if "/" in words else words
+    done = answer(demo, card, picked)["card"]
+    assert done["question"] is None and any("2 Jan" in note for note in done["lines"][0]["notes"])

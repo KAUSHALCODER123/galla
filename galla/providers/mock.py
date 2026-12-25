@@ -1,10 +1,12 @@
 """Stands in for Sarvam so the whole app runs without keys. It proves our code, not Sarvam's."""
+import re
 from decimal import Decimal
 from itertools import cycle
 
 from ..understand import rules
 from ..understand.bill import Bill, BillItem, BillKind
 from ..understand.heard import Heard
+from ..understand.message import Message, Paper, PaperKind
 
 SAMPLES = (
     "Ramesh ko dhai hazaar ka saman udhaar diya, kal dega",
@@ -43,6 +45,24 @@ class MockSarvam:
 
     def read_bill(self, file: bytes, mime: str, pages: int, once: str) -> Bill:
         return SAMPLE_BILL
+
+    def read_message(self, text: str) -> Message:
+        """Good enough for the example inbox: one item for each line with an amount in it."""
+        found = []
+        for line in text.splitlines():
+            amount = re.search(r"Rs\.? ?([\d,]+(?:\.\d\d)?)", line)
+            who = re.search(r"/(?:CR|DR)/([A-Z ]+)/|from ([A-Z]+)\b|your (\w+ \w+) loan|to (\w+ \w+) now", line)
+            due = re.search(r"due on ([\d/]+)", line)
+            if not amount or not who:
+                continue
+            kind = PaperKind.LOAN if due else PaperKind.PAID if "/DR/" in line else PaperKind.RECEIVED
+            kind = PaperKind.UTILITY if "electricity" in line else kind
+            day = re.search(r"\d\d/\d\d/\d{4}", line)
+            found.append(Paper(
+                kind=kind, name=next(g for g in who.groups() if g), amount_text=amount[1],
+                due_text=due[1] if due else None, date_text=day[0] if day else None,
+            ))
+        return Message(papers=found)
 
     def speak(self, speech: str, language: str) -> bytes | None:
         return None

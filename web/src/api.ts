@@ -72,6 +72,7 @@ export const api = {
     json<Heard>("POST", "/voice", audioForm(audio, { client_id: clientId, age_seconds: String(ageSeconds) })),
   day: (audio: Blob, clientId: string, ageSeconds: number) =>
     json<Heard>("POST", "/day", audioForm(audio, { client_id: clientId, age_seconds: String(ageSeconds) })),
+  message: (text: string, clientId: string) => json<Heard>("POST", "/messages", { text, client_id: clientId }),
   bill: (file: Blob, clientId: string) => {
     const form = new FormData();
     form.append("file", file, "bill");

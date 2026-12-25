@@ -225,6 +225,9 @@ def _happened(line: EntryLine, facts: Facts) -> Question | None:
 def _due(line: EntryLine | DueLine, facts: Facts) -> Question | None:
     if line.due_checked:
         return None
+    if line.ask_due and line.due_maybe and line.due_maybe >= facts.today:
+        options = (*_day_options([line.due_maybe]), Option(LATER, phrase("no_day")))
+        return Question("due", phrase("ask_pay_by_maybe"), options)
     if line.ask_due:  # a bill with no last date on it
         return Question("due", phrase("ask_pay_by"), (Option(LATER, phrase("no_day")),))
     if not line.due_text and isinstance(line, EntryLine):
@@ -415,6 +418,8 @@ def answer(line: Line, question: Question, words: str, facts: Facts) -> bool:
         case "due", EntryLine() | DueLine():
             if picked != LATER:
                 day = parse_date(picked or words, facts.today, When.FUTURE).day
+                if day is None and line.due_maybe and read_reply(words) is Reply.YES:
+                    day = line.due_maybe
                 if day is None or day < facts.today:
                     return False
                 line.due_day = day

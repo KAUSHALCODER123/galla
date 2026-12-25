@@ -94,14 +94,15 @@ def to_draft(bill: Bill, *, shop: str, owner: str, today: date, read_at: datetim
 
     party = PartyRef(text=other.strip()[:60], printed="from_name" not in bill.unsure)
     written = parse_printed_date(bill.bill_date or "")
-    due = parse_printed_date(bill.due_date or "") if "due_date" not in bill.unsure else None
+    seen = parse_printed_date(bill.due_date or "")
+    due, maybe = (None, seen) if "due_date" in bill.unsure else (seen, None)
     facts = BillFacts(issuer=normal(bill.from_name or ""), number=(bill.bill_number or "").strip()[:40] or None)
     line: EntryLine | DueLine
     if bill.kind is BillKind.LOAN or (bill.kind is BillKind.UTILITY and bill.payment != "paid"):
         loan = bill.kind is BillKind.LOAN
         line = DueLine(
             to_pay=not ours_to_collect, party=party, amount_paise=amount, amount_choices=choices,
-            due_day=due, due_checked=due is not None, ask_due=due is None,
+            due_day=due, due_checked=due is not None, ask_due=due is None, due_maybe=maybe,
             ask_side=loan and not ours_to_collect and not _same(bill.to_name, [shop, owner]),
             add_to_khata=None if loan else False,  # a light bill is a reminder, not a debt in the khata
         )
@@ -119,5 +120,5 @@ def to_draft(bill: Bill, *, shop: str, owner: str, today: date, read_at: datetim
         amount_paise=amount, amount_choices=choices, day=written if written and written < today else None,
     )
     if kind not in (E.EXPENSE, E.PURCHASE_CASH):
-        line.due_day, line.due_checked, line.ask_due = due, due is not None, due is None
+        line.due_day, line.due_checked, line.ask_due, line.due_maybe = due, due is not None, due is None, maybe
     return Draft(lines=[line], spoken_at=read_at, bill=facts)

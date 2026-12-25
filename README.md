@@ -10,6 +10,7 @@ Being built for the Sarvam Year-End Hackathon 2026, "Save More Money" track.
 ![Where the last 7 days' money went, and a tip, in Hinglish, Tamil and Kannada](docs/screens/money.png)
 ![The khata, one person's history, and undo](docs/screens/khata.png)
 ![A card in Bengali, a khata in Tamil, a saved entry in Marathi and a parchi in Punjabi](docs/screens/languages.png)
+![The example inbox, an EMI message as a card, and an OTP that was not read](docs/screens/message.png)
 ![The how-to video in Hindi, Tamil, Malayalam and Kannada, and where to open it again](docs/screens/howto.png)
 
 These are screenshots of the running app with made-up names and money.
@@ -21,6 +22,7 @@ These are screenshots of the running app with made-up names and money.
 - Say the whole day in one go, up to 5 minutes, and get a separate card for each thing
 - Nothing is written without a clear "haan", spoken or tapped
 - If a name, amount, direction or date is unclear, it asks one short question
+- Paste or share an SMS, bank alert, statement or email, and get a card for each bill or payment in it. A message with an OTP is never read. Links are cut out and the card warns about them
 - Photo or PDF of a bill, EMI or loan paper becomes a card with the name, amount and last date
 - Tomorrow's plan: money needed, money in hand, the shortfall, and up to 3 people to ask
 - Saved entries are never changed. A mistake is undone by a new entry
@@ -39,7 +41,7 @@ These are screenshots of the running app with made-up names and money.
 | Product | Its job in Galla |
 |---|---|
 | Saaras v4 | Turns speech into words, in 11 languages |
-| Sarvam 105B | Turns the words into a draft entry. It also wrote the first draft of the app's text in nine languages |
+| Sarvam 105B | Turns the words into a draft entry, and reads pasted messages. It also wrote the first draft of the app's text in nine languages |
 | Token Factory (Gemma 4) | Reads the words only when Sarvam 105B fails or takes over 8 seconds |
 | Content Studio dubbing | The 20-second how-to video, dubbed from Hindi and shown once in the shopkeeper's language. Settings opens it again |
 | Sarvam Prism | Second opinion on whether money came in or went out |

@@ -19,7 +19,7 @@ ul, ol { list-style: none; }
 h1, h2, h3 { font-weight: 800; line-height: 1.2; overflow-wrap: break-word; min-width: 0; }
 h1 { font-size: var(--head); } h2 { font-size: var(--title); } h3 { font-size: var(--title); }
 b { font-weight: 600; } small, .small { font-size: var(--small); color: var(--muted); }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 button:disabled { cursor: default; opacity: 0.55; }
@@ -41,7 +41,7 @@ button:disabled { cursor: default; opacity: 0.55; }
 .button:hover:not(:disabled), .chip:hover:not(:disabled), .square:hover { background-color: var(--paper-2); } .button.main:hover:not(:disabled) { background-color: var(--pear); }
 .icon { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-input:not([type="checkbox"]), select { width: 100%; min-height: 54px; padding: 8px 14px; border: 1px solid var(--field); border-radius: 14px; background: var(--card); }
+input:not([type="checkbox"]), select, textarea { width: 100%; min-height: 54px; padding: 8px 14px; border: 1px solid var(--field); border-radius: 14px; background: var(--card); }
 input::placeholder { color: var(--muted); opacity: 1; }
 .fields label { display: grid; gap: 6px; font-weight: 600; } .fields label small { font-weight: 400; }
 .fields .tick { grid-template-columns: 28px minmax(0, 1fr); gap: 12px; align-items: start; min-height: 48px; font-weight: 400; }
@@ -99,6 +99,8 @@ summary { min-height: 48px; display: flex; align-items: center; color: var(--blu
 .flow meter::-webkit-meter-inner-element, .flow meter::-webkit-meter-bar { height: 10px; border: 0; border-radius: 5px; background: var(--paper-2); }
 .flow meter::-webkit-meter-optimum-value { border-radius: 5px; background: var(--dena); } .flow meter.in::-webkit-meter-optimum-value { background: var(--lena); }
 .flow meter::-moz-meter-bar { border-radius: 5px; background: var(--dena); } .flow meter.in::-moz-meter-bar { background: var(--lena); }
+
+.heard-text { white-space: pre-line; overflow-wrap: anywhere; max-height: 210px; overflow-y: auto; font-size: var(--small); }
 
 .howto { display: block; width: auto; max-width: 100%; height: max(320px, calc(100dvh - 190px)); max-height: 960px; aspect-ratio: 9 / 16; margin: 0 auto; border-radius: 24px; background: var(--pear); }
 

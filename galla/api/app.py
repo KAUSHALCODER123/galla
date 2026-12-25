@@ -242,6 +242,17 @@ def read_bill(
     return _heard(read, shop.lang)
 
 
+@post("/api/messages")
+def read_message(body: s.MessageIn, shop: ShopDep, request: Request) -> s.Heard:
+    """A pasted SMS, email or statement. It is read by Sarvam and not kept here."""
+    shop.services.bills.check(visitor(request))
+    try:
+        read = shop.desk().read_message(body.text, client_id=body.client_id, shop=shop.name, owner=shop.owner)
+    except ProviderDown as error:
+        raise DeskError("bill_down") from error
+    return _heard(read, shop.lang)
+
+
 @post("/api/transcripts")
 def transcribe(audio: Annotated[UploadFile, File()], shop: ShopDep) -> s.CallWords:
     """Words only, for answering a card or the evening call by voice."""

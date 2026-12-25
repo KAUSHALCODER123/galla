@@ -46,6 +46,11 @@ class Say(_In):
     age_seconds: Age = 0
 
 
+class MessageIn(_In):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20_000)]
+    client_id: ClientId
+
+
 class Answer(_In):
     version: int
     words: Words

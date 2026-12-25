@@ -3,6 +3,7 @@ from typing import Protocol
 
 from ..understand.bill import Bill
 from ..understand.heard import Heard
+from ..understand.message import Message
 
 
 class ProviderDown(Exception):
@@ -26,6 +27,10 @@ class Provider(Protocol):
 
     def read_bill(self, file: bytes, mime: str, pages: int, once: str) -> Bill:
         """`once` is the same for a file that is sent again, so it is read and paid for once."""
+        ...
+
+    def read_message(self, text: str) -> Message:
+        """A pasted SMS, email or statement, already cleaned of links and long numbers."""
         ...
 
     def speak(self, speech: str, language: str) -> bytes | None:
