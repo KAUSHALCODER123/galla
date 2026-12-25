@@ -5,7 +5,9 @@
   python -m galla live
 """
 import argparse
+import io
 import json
+import sys
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -57,6 +59,8 @@ def live() -> None:
 
 
 def main() -> None:
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")  # Windows pipes default to cp1252, which has no Hindi
     parser = argparse.ArgumentParser(prog="galla", description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     say = commands.add_parser("say", help="show how a sentence is understood, without a model or database")
