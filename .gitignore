@@ -221,3 +221,14 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Galla
+node_modules/
+.pgdata/
+web/dist/
+docs/PRD.md
+.agents/
+.claude/*
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/galla-*/
