@@ -1,18 +1,17 @@
 // The card a shopkeeper checks before anything is written.
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { api, ApiError, type Card, type Spoken } from "./api";
 import { useApp } from "./app";
 import { Icon } from "./icons";
 import { Problem, useAction } from "./ui";
 import { sayAloud } from "./voice";
 
-type Props = { card: Card; aloud: boolean; onChange: (card: Card) => void; onClosed: (said: Spoken | null) => void; onStale: () => void };
+type Props = { card: Card; aloud: boolean; missed: boolean; onChange: (card: Card) => void; onClosed: (said: Spoken | null) => void; onStale: () => void };
 
-export function ConfirmCard({ card, aloud, onChange, onClosed, onStale }: Props) {
+export function ConfirmCard({ card, aloud, missed, onChange, onClosed, onStale }: Props) {
   const { say, money, me } = useApp();
   const { busy, error, run } = useAction();
-  const [typed, setTyped] = useState("");
-  const [missed, setMissed] = useState(false);
+  const [lost, setLost] = useState(false);
 
   const act = (action: () => Promise<void>) => run(async () => {
     try {
@@ -24,16 +23,11 @@ export function ConfirmCard({ card, aloud, onChange, onClosed, onStale }: Props)
   });
   const answer = (words: string) => act(async () => {
     const { card: next, understood, done } = await api.answer(card, words);
-    setMissed(!understood);
-    if (understood) setTyped("");
+    setLost(!understood);
     if (!next) return onClosed(done);
     onChange(next);
     if (aloud) void sayAloud(next.say, me.language);
   });
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (typed.trim()) void answer(typed.trim());
-  };
 
   const question = card.question;
   const pot = card.lines.find((line) => line.pot)?.pot;
@@ -50,6 +44,9 @@ export function ConfirmCard({ card, aloud, onChange, onClosed, onStale }: Props)
           {line.after && <p className="after">{line.after}</p>}
         </div>
       ))}
+      {card.goods.length > 0 && (
+        <details><summary>{say("bill_goods")} ({card.goods.length})</summary><ul>{card.goods.map((g, i) => <li key={i}>{g}</li>)}</ul></details>
+      )}
       {card.warnings.map((warning) => <p className="note warn" key={warning}>{warning}</p>)}
 
       {question ? (
@@ -73,13 +70,8 @@ export function ConfirmCard({ card, aloud, onChange, onClosed, onStale }: Props)
             onClick={() => void act(async () => onClosed((await api.confirm(card)).say))}>{say("yes")}</button>
         </>
       )}
-      {missed && <p className="note warn" role="status">{say("not_got")}</p>}
+      {(lost || missed) && <p className="note warn" role="status">{say("not_got")}</p>}
       <Problem code={error} />
-      <form className="row" onSubmit={submit}>
-        <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={say(question ? "answer" : "fix")}
-          aria-label={say(question ? "answer" : "fix")} maxLength={600} />
-        <button className="button" disabled={busy || !typed.trim()}>{say(question ? "send" : "fix_go")}</button>
-      </form>
       <button className="plain" disabled={busy} onClick={() => void act(async () => { await api.reject(card); onClosed(null); })}>{say("no")}</button>
     </article>
   );

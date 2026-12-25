@@ -36,6 +36,13 @@ def test_a_made_up_address_does_not_get_round_the_limit(services: Services) -> N
     assert demo(services, "3.3.3.3", sender=("203.0.113.9", 1)) == 429  # not through Google at all
 
 
+def test_one_ipv6_phone_is_one_visitor(services: Services) -> None:
+    services.new_shops = RateLimit(1, 60)
+    assert demo(services, "2001:db8:1:2::5") == 200
+    assert demo(services, "2001:db8:1:2:ffff::9") == 429
+    assert demo(services, "2001:db8:1:3::5") == 200
+
+
 @pytest.mark.parametrize("name", [".dockerignore", ".gcloudignore"])
 def test_uploads_are_an_allow_list(name: str) -> None:
     lines = (ROOT / name).read_text().split()

@@ -4,7 +4,7 @@ from collections.abc import Iterable
 from ..core.entries import moves_money
 from ..core.phrase import Phrase, phrase
 from ..core.plan import Ask, Pay, Plan
-from ..desk import Card, plan_phrases, why
+from ..desk import Card, plan_phrases, todo_phrases, why
 from ..say import Lang, Spoken, say, show, show_date
 from ..store.shop import Row
 from ..understand.lines import EntryLine
@@ -36,7 +36,7 @@ def card(c: Card, lang: Lang) -> s.CardOut:
         )
     return s.CardOut(
         id=c.id, version=c.version, words=c.words, lines=lines, question=question,
-        warnings=[show(w, lang) for w in c.warnings], say=spoken(c.read_aloud, lang),
+        warnings=[show(w, lang) for w in c.warnings], goods=list(c.goods), say=spoken(c.read_aloud, lang),
     )
 
 
@@ -56,7 +56,8 @@ def plan(p: Plan, lang: Lang) -> s.PlanOut:
             )
     return s.PlanOut(
         for_day=show_date(p.for_day, lang), will_get=p.will_get, to_pay=p.to_pay, keep_aside=p.keep_aside,
-        in_hand=p.in_hand, gap=p.gap, covered=p.covered, bank_known=p.bank_known, say=spoken(plan_phrases(p), lang), tasks=tasks,
+        in_hand=p.in_hand, gap=p.gap, covered=p.covered, bank_known=p.bank_known, say=spoken(plan_phrases(p), lang),
+        todo=spoken(todo_phrases(p), lang).text, tasks=tasks,
     )
 
 

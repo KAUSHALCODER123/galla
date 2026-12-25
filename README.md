@@ -2,6 +2,8 @@
 
 A voice helper for small Indian shopkeepers. (A galla is a shop's cash box.) They tell it what happened, and it tells them how much money they need tomorrow, how much they have, and who to ask first.
 
+**Try it: https://galla-oht34plyjq-el.a.run.app** No login. Tap "Chalti dukaan dekhein" for a shop with made-up data.
+
 Being built for the Sarvam Year-End Hackathon 2026, "Save More Money" track.
 
 ![Speak, check the card, see tomorrow's money](docs/screens/speak-check-plan.png)
@@ -14,6 +16,7 @@ These are screenshots of the running app with made-up names and money.
 - Speak or type in Hindi, Hinglish or English, and get a card to check
 - Nothing is written without a clear "haan", spoken or tapped
 - If a name, amount, direction or date is unclear, it asks one short question
+- Photo or PDF of a bill, EMI or loan paper becomes a card with the name, amount and last date
 - Tomorrow's plan: money needed, money in hand, the shortfall, and up to 3 people to ask
 - Saved entries are never changed. A mistake is undone by a new entry
 - Questions such as "Ramesh ka kitna baaki hai?"
@@ -32,6 +35,7 @@ These are screenshots of the running app with made-up names and money.
 | Sarvam 105B | Turns the words into a draft entry |
 | Sarvam Prism | Second opinion on whether money came in or went out |
 | Bulbul v4 Flash | Reads cards and answers aloud |
+| Document AI Extract | Reads a photo or PDF of a bill or loan paper into a draft entry |
 
 The model never decides an amount. Our own code reads every amount again from the shopkeeper's words, and asks if the two differ.
 
@@ -58,7 +62,7 @@ See how a sentence is understood, without a key:
 .venv/Scripts/python -m galla say "Ramesh ko dhai hazaar ka saman udhaar diya, Friday ko dega"
 ```
 
-Try every Sarvam call once with your key. It costs under ₹1:
+Try every Sarvam call once with your key. It costs about ₹2:
 
 ```bash
 .venv/Scripts/python -m galla live
@@ -84,3 +88,4 @@ Then, in a second terminal:
 
 - Real shopkeepers' voices, noisy shops and Marathi. Live voice was tested with computer-made Hindi speech
 - A real Android phone
+- Handwritten, crumpled or badly lit bills. Document AI was tested live on one clean, computer-made bill

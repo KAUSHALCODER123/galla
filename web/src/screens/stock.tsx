@@ -1,3 +1,4 @@
+import { useLocation } from "wouter";
 import { api, type Insight } from "../api";
 import { useApp } from "../app";
 import { Loaded, Page, Problem, useAction, useLoad } from "../ui";
@@ -5,12 +6,13 @@ import type { Word } from "../words";
 
 export function Stock() {
   const { say } = useApp();
+  const [, go] = useLocation();
   const stock = useLoad(api.stock);
   const { busy, error, run } = useAction();
   const change = (id: string, status: "ordered" | "removed") =>
     void run(async () => { await api.order(id, status); await stock.reload(); });
   return (
-    <Page title={say("stock")}>
+    <Page title={say("stock")} back={() => go("/")}>
       <Problem code={error} />
       <Loaded from={stock}>{({ orders, fast, stuck, wanted }) => {
         const groups: [Word, Insight[]][] = [["fast", fast], ["stuck", stuck], ["wanted", wanted]];

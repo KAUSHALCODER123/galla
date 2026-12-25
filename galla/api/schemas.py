@@ -37,6 +37,7 @@ class Login(_In):
 
 class DemoStart(_In):
     language: Lang
+    empty: bool = False
 
 
 class Say(_In):
@@ -124,6 +125,7 @@ class CardOut(BaseModel):
     lines: list[LineOut]
     question: QuestionOut | None
     warnings: list[str]
+    goods: list[str]
     say: Spoken
 
 
@@ -172,6 +174,7 @@ class PlanOut(BaseModel):
     covered: bool
     bank_known: bool
     say: Spoken
+    todo: str
     tasks: list[TaskOut]
 
 

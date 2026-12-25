@@ -11,12 +11,14 @@ import sys
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
+from pathlib import Path
 from uuid import uuid4
 
 from .api.app import app_routes
 from .config import load
 from .core.dates import shop_day
 from .providers.base import ProviderDown
+from .providers.mock import SAMPLE_BILL
 from .providers.sarvam import Sarvam
 from .say import Lang, show
 from .understand.lines import to_drafts
@@ -56,6 +58,10 @@ def live() -> None:
     [opinion] = step("Prism, which way the money went", lambda: sarvam.movements([words]))
     if opinion is None or opinion[0] != "goods_went_out":
         raise SystemExit("FAIL Prism read the sentence wrongly")
+    photo = Path("web/public/samples/bill.jpg").read_bytes()
+    bill = step("Document AI, bill photo to a draft", lambda: sarvam.read_bill(photo, "image/jpeg", 1, str(uuid4())))
+    if bill.model_copy(update={"unsure": []}) != SAMPLE_BILL:
+        raise SystemExit("FAIL Document AI read the bill wrongly")
 
 
 def main() -> None:
@@ -67,7 +73,7 @@ def main() -> None:
     say.add_argument("words")
     say.add_argument("--party", action="append", default=[], help="a known person, as Name:rupees they owe")
     commands.add_parser("openapi", help="print the API description")
-    commands.add_parser("live", help="run every Sarvam call once with the key in .env (costs under Rs 1)")
+    commands.add_parser("live", help="run every Sarvam call once with the key in .env (costs about Rs 2)")
     args = parser.parse_args()
 
     if args.command == "openapi":

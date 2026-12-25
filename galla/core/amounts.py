@@ -2,6 +2,7 @@
 
 Returns whole rupees, or None when unsure. None means: ask the shopkeeper.
 """
+import re
 from fractions import Fraction
 
 from .script import key, keys
@@ -168,6 +169,18 @@ def parse_amount(text: str) -> int | None:
     if total.denominator != 1 or not 0 < total <= MAX_RUPEES:
         return None
     return int(total)
+
+
+_PRINTED = re.compile(r"\d{1,3}(?:,\d{2,3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?")
+
+
+def parse_printed_amount(text: str) -> int | None:
+    """Paise from a figure printed on a bill: "₹6,840.00", "Rs. 1,25,000/-". Devanagari digits too."""
+    figure = re.sub(r"(?i)rs\.?|inr|₹|रु\.?|/-|\s|only", "", text)
+    if not _PRINTED.fullmatch(figure):
+        return None
+    paise = Fraction(figure.replace(",", "")) * 100
+    return int(paise) if 0 < paise <= MAX_RUPEES * 100 else None
 
 
 def in_words(paise: int) -> str:

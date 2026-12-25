@@ -53,7 +53,7 @@ def clock() -> Clock:
 def services(database: Database, clock: Clock) -> Services:
     config = Config(database_url="", mock_sarvam=True, sarvam_api_key="", daily_spend_limit_paise=10000, secure_cookies=False)
     lots = RateLimit(10_000, 60)
-    return Services(config, database, MockSarvam(), clock, new_shops=lots, voice=lots)
+    return Services(config, database, MockSarvam(), clock, new_shops=lots, voice=lots, bills=lots)
 
 
 @pytest.fixture

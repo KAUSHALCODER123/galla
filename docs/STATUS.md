@@ -7,7 +7,7 @@ Updated with every feature commit. "Done" means it works in the running app and 
 
 | Feature | State | What is missing |
 |---|---|---|
-| Set up a shop, demo shop | Partly | Call permission, days off, opening cash and first names in setup; Marathi |
+| Set up a shop, demo shop, two ways to start without login | Partly | Call permission, days off, opening cash and first names in setup; Marathi |
 | Speak or type an entry | Partly | Hold to talk, "continue" after 25 seconds, Marathi not tested |
 | Every kind of money entry | Partly | `count_adjustment` at day close |
 | Confirm, fix and undo | Partly | Own confirmation for big amounts, fix after saving in one step, "last wala hata do" |
@@ -24,7 +24,7 @@ Updated with every feature commit. "Done" means it works in the running app and 
 
 | Feature | State | What is missing |
 |---|---|---|
-| Photo of a bill or loan paper | Not started | |
+| Photo of a bill or loan paper | Done | Read live by Document AI. Not tried on a crumpled, handwritten or real bill |
 | Bill aur message (example inbox, "Galla ko bhejo") | Not started | |
 | "Paisa kahan gaya?" | Not started | |
 | One daily tip | Not started | |

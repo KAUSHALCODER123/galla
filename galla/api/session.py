@@ -5,6 +5,7 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from ipaddress import ip_address, ip_network
 from time import monotonic
 from typing import Annotated
 from uuid import UUID
@@ -56,6 +57,7 @@ class Services:
     provider: Provider
     now: Callable[[], datetime] = utc_now
     new_shops: RateLimit = field(default_factory=lambda: RateLimit(20, 3600))
+    bills: RateLimit = field(default_factory=lambda: RateLimit(20, 3600))
     voice: RateLimit = field(default_factory=lambda: RateLimit(30, 60))
 
 
@@ -111,7 +113,13 @@ ShopDep = Annotated[Shop, Depends(signed_in)]
 
 
 def visitor(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
+    """One phone's address. A phone on IPv6 can use any address in its own /64, so count those as one."""
+    host = request.client.host if request.client else "unknown"
+    try:
+        address = ip_address(host)
+    except ValueError:
+        return host
+    return str(ip_network((address, 64), strict=False)) if address.version == 6 else host
 
 
 def set_session(response: Response, use: Services, shop_id: UUID, user_id: UUID) -> None:

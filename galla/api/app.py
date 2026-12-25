@@ -9,6 +9,8 @@ from uuid import UUID
 
 from fastapi import FastAPI, File, Form, Request, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
+from pypdf import PdfReader
+from pypdf.errors import PyPdfError
 
 from .. import desk as desks
 from ..core.dates import shop_day
@@ -27,12 +29,15 @@ from .session import COOKIE, Services, ServicesDep, Shop, ShopDep, hash_pin, pin
 
 CONSENT_VERSION = "2026-12-25"
 MAX_AUDIO = 2_000_000
+MAX_BILL = 10_000_000
+MAX_BILL_PAGES = 5
 AUDIO_TYPES = {"audio/webm", "audio/ogg", "audio/mp4", "audio/wav", "audio/x-wav", "audio/mpeg", "audio/aac"}
 WEB = Path(__file__).parents[2] / "web" / "dist"
 STATUS = {
     "signed_out": 401, "wrong_pin": 401, "locked": 429, "too_many": 429, "not_found": 404, "phone_taken": 409,
     "changed_elsewhere": 409, "already_closed": 409, "already_an_undo": 409, "not_clear_yet": 409,
     "no_voice_consent": 403, "voice_down": 503, "bad_audio": 415, "call_ended": 409,
+    "bill_down": 503, "bad_bill": 415, "bill_too_long": 413, "bill_locked": 415,
 }
 
 app_routes = FastAPI(title="Galla", docs_url=None, redoc_url=None)
@@ -63,18 +68,20 @@ def create_shop(body: s.NewShop, request: Request, response: Response, use: Serv
 
 @post("/api/demo")
 def start_demo(body: s.DemoStart, request: Request, response: Response, use: ServicesDep) -> s.Me:
-    """A private copy of the demo shop for this visitor."""
+    """A private copy of the demo shop for this visitor, or an empty shop to try with their own words."""
     use.new_shops.check(visitor(request))
+    name, owner = ("Meri Dukaan", "Dukaandaar") if body.empty else ("Sharma General Store", "Sharma")
     with use.db.accounts() as accounts:
         shop_id, user_id = accounts.create_shop(
-            shop="Sharma General Store", owner="Sharma", phone=None, pin_hash=None, language=body.language, demo=True
+            shop=name, owner=owner, phone=None, pin_hash=None, language=body.language, demo=True
         )
     with use.db.shop(shop_id) as store:
         store.add_consent(user_id, "data_use", CONSENT_VERSION)
         store.add_consent(user_id, "voice_recording", CONSENT_VERSION)
-        fill(store, user_id, use.now())
+        if not body.empty:
+            fill(store, user_id, use.now())
     set_session(response, use, shop_id, user_id)
-    return me(Shop(shop_id, user_id, "Sharma General Store", "Sharma", body.language, True, use))
+    return me(Shop(shop_id, user_id, name, owner, body.language, True, use))
 
 
 @post("/api/login")
@@ -165,6 +172,45 @@ def say_voice(
     spoken_at = shop.services.now() - timedelta(seconds=age_seconds)
     words = _listen(shop, audio)
     return _heard(desk.hear(words, client_id=client_id, channel="app_voice", spoken_at=spoken_at), shop.lang)
+
+
+def _bill_pages(data: bytes) -> tuple[str, int]:
+    """The real file type, judged by its first bytes, and how many pages will be read."""
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg", 1
+    if data.startswith(b"\x89PNG\r\n"):
+        return "image/png", 1
+    if not data.startswith(b"%PDF"):
+        raise DeskError("bad_bill")
+    try:
+        pdf = PdfReader(io.BytesIO(data))
+        if pdf.is_encrypted:
+            raise DeskError("bill_locked")
+        pages = len(pdf.pages)
+    except (PyPdfError, ValueError, KeyError, TypeError) as error:
+        raise DeskError("bad_bill") from error
+    if not 0 < pages <= MAX_BILL_PAGES:
+        raise DeskError("bill_too_long")
+    return "application/pdf", pages
+
+
+@post("/api/bills")
+def read_bill(
+    file: Annotated[UploadFile, File()], client_id: Annotated[s.ClientId, Form()], shop: ShopDep, request: Request
+) -> s.Heard:
+    """A photo or PDF of a bill or loan paper. It is read by Sarvam and not kept here."""
+    if repeat := shop.desk().already_heard(client_id):
+        return _heard(repeat, shop.lang)
+    shop.services.bills.check(visitor(request))
+    data = file.file.read(MAX_BILL + 1)
+    if len(data) > MAX_BILL:
+        raise DeskError("bill_too_long")
+    mime, pages = _bill_pages(data)
+    try:
+        read = shop.desk().read_bill(data, mime, pages, client_id=client_id, shop=shop.name, owner=shop.owner)
+    except ProviderDown as error:
+        raise DeskError("bill_down") from error
+    return _heard(read, shop.lang)
 
 
 @post("/api/transcripts")

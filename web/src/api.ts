@@ -58,7 +58,7 @@ function audioForm(audio: Blob, more: Record<string, string> = {}): FormData {
 
 export const api = {
   me: () => json<Me>("GET", "/me"),
-  demo: (language: Lang) => json<Me>("POST", "/demo", { language }),
+  demo: (language: Lang, empty: boolean) => json<Me>("POST", "/demo", { language, empty }),
   login: (phone: string, pin: string) => json<Me>("POST", "/login", { phone, pin }),
   createShop: (shop: S["NewShop"]) => json<Me>("POST", "/shops", shop),
   logout: () => done("POST", "/logout"),
@@ -69,6 +69,12 @@ export const api = {
     json<Heard>("POST", "/words", { words, client_id: clientId, age_seconds: ageSeconds }),
   voice: (audio: Blob, clientId: string, ageSeconds: number) =>
     json<Heard>("POST", "/voice", audioForm(audio, { client_id: clientId, age_seconds: String(ageSeconds) })),
+  bill: (file: Blob, clientId: string) => {
+    const form = new FormData();
+    form.append("file", file, "bill");
+    form.append("client_id", clientId);
+    return json<Heard>("POST", "/bills", form);
+  },
   transcript: (audio: Blob) => json<{ words: string }>("POST", "/transcripts", audioForm(audio)),
   /** Null means: use the phone's own voice. */
   speech: async (speech: string) => {

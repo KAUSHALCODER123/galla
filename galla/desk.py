@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta
 from uuid import UUID
 
 from .core.dates import When, parse_date, shop_day
-from .core.entries import ROLE_FOR, Effect, EntryType, Pot, effect
+from .core.entries import NEEDS_PARTY, ROLE_FOR, Effect, EntryType, Pot, effect
 from .core.names import Known, find, normal
 from .core.phrase import Phrase, Rupees, phrase
 from .core.plan import Ask, Debtor, Due, Order, Plan, Reason, make_plan, rank, still_open
@@ -18,6 +18,7 @@ from .core.script import key
 from .providers.base import Provider, ProviderDown
 from .store.shop import NewEntry, Row, ShopStore
 from .understand import rules, settle
+from .understand.bill import to_draft
 from .understand.heard import Heard, HeardQuestion, Intent, QuestionKind
 from .understand.lines import CountLine, Draft, DueLine, EntryLine, Line, PartyRef, StockLine, to_drafts
 from .understand.second_opinion import check_with_prism, check_with_rules, wants_opinion
@@ -25,6 +26,7 @@ from .understand.settle import Facts, Person, Question
 
 E = EntryType
 SAME_ENTRY_WINDOW = timedelta(minutes=10)
+SAME_BILL_WINDOW = timedelta(days=45)
 CREDIT_WITH_DATE = {E.CREDIT_SALE: False, E.CASH_LENT: False, E.PURCHASE_CREDIT: True, E.LOAN_TAKEN: True}
 
 
@@ -55,6 +57,7 @@ class Card:
     question: Question | None
     warnings: tuple[Phrase, ...]
     read_aloud: tuple[Phrase, ...]
+    goods: tuple[str, ...] = ()  # what a bill says came in
 
 
 @dataclass(frozen=True)
@@ -160,6 +163,11 @@ def why(ask: Ask) -> Phrase:
     return phrase(f"why_{ask.reason.value}", day=ask.day)
 
 
+def todo_phrases(p: Plan) -> tuple[Phrase, ...]:
+    """What to do about it, for a screen that already shows the gap in large figures."""
+    return tuple(s for s in plan_phrases(p) if s.key != "plan_short") if p.gap else ()
+
+
 def plan_phrases(p: Plan) -> tuple[Phrase, ...]:
     need = p.to_pay + p.keep_aside
     if p.gap is None:
@@ -198,6 +206,9 @@ def _view(line: Line, facts: Facts, balances: dict[str, int], ready: bool) -> Li
         return LineView(line, phrase("did_count"), line.amount_paise, (), None)
 
     name = _name(line.party, facts)
+    has_khata = isinstance(line, DueLine) or line.type in NEEDS_PARTY
+    if has_khata and line.party and line.party.printed and line.party.is_new:
+        notes.append(phrase("card_new_name"))
     if line.due_day:
         paying = line.to_pay if isinstance(line, DueLine) else CREDIT_WITH_DATE.get(line.type or E.EXPENSE, False)
         notes.append(phrase("card_pay_on" if paying else "card_due", day=line.due_day))
@@ -228,6 +239,8 @@ def _read_aloud(views: list[LineView], question: Question | None) -> tuple[Phras
             said.append(phrase("read_order" if view.line.order else "read_stock", what=view.title))
         elif isinstance(view.line, CountLine):
             said.append(phrase("read_count", amount=Rupees(view.amount or 0)))
+        elif isinstance(view.line, DueLine) and view.line.due_day and view.line.add_to_khata is False:
+            said.append(phrase("read_due", what=view.title, amount=Rupees(view.amount or 0), day=view.line.due_day))
         elif view.line.due_day:
             said.append(phrase("read_dated", what=view.title, amount=Rupees(view.amount or 0), day=view.line.due_day))
         else:
@@ -296,6 +309,30 @@ class Desk:
             reply = (phrase("not_understood"),)
         return Reaction(words, heard.intent, tuple(cards), reply)
 
+    def read_bill(self, file: bytes, mime: str, pages: int, *, client_id: str, shop: str, owner: str) -> Reaction:
+        """A photo or PDF in, one card out. The file itself is not kept."""
+        if repeat := self.already_heard(client_id):
+            return repeat
+        bill = self._provider.read_bill(file, mime, pages, client_id)
+        now = self._now()
+        draft = to_draft(bill, shop=shop, owner=owner, today=shop_day(now), read_at=now)
+        words = bill.words or "?"
+        with self._open() as store:
+            utterance = store.add_utterance(client_id, "bill", now, words, bill.model_dump_json())
+            if utterance is None:
+                row = store.utterance(client_id)
+                assert row
+                return self._repeat(store, row)
+            if draft is None:
+                paid = bill.payment == "paid" and bill.kind not in (None, "not_a_bill")
+                return Reaction(words, Intent.UNCLEAR, reply=(phrase("bill_already_paid" if paid else "bill_not_read"),))
+            facts = _facts(store, now)
+            for line in draft.lines:
+                settle.settle(line, facts)
+            row = store.draft(store.add_draft(utterance, 0, draft.model_dump_json()))
+            assert row
+            return Reaction(words, Intent.RECORD, (self._card(store, row, facts),))
+
     def _understand(self, words: str, spoken_at: datetime) -> tuple[Heard, list[Draft]]:
         try:
             heard = self._provider.understand(words)
@@ -326,6 +363,7 @@ class Desk:
         return Card(
             id=row["id"], version=row["version"], status=row["status"], words=row["words"], lines=tuple(views),
             question=question, warnings=warnings, read_aloud=(*warnings, *_read_aloud(views, question)),
+            goods=tuple(f"{i.name}, {i.quantity}" if i.quantity else i.name for i in draft.bill.items) if draft.bill else (),
         )
 
     @staticmethod
@@ -334,12 +372,19 @@ class Desk:
 
     def _warnings(self, store: ShopStore, draft: Draft) -> tuple[Phrase, ...]:
         found: list[Phrase] = []
+        window = SAME_BILL_WINDOW if draft.bill else SAME_ENTRY_WINDOW
+        if draft.bill and draft.bill.number and store.bill_saved(draft.bill.issuer, draft.bill.number):
+            return (phrase("warn_same_bill"),)
         for line in draft.lines:
+            if draft.bill and isinstance(line, EntryLine | DueLine) and line.due_day and line.due_day < shop_day(self._now()):
+                found.append(phrase("warn_old_due"))
             if isinstance(line, EntryLine) and line.type and line.amount_paise:
                 party = line.party.id if line.party else None
                 new = line.party is not None and party is None
-                if not new and store.written_since(line.type, party, line.amount_paise, self._now() - SAME_ENTRY_WINDOW):
-                    found.append(phrase("warn_twice"))
+                if not new and store.written_since(line.type, party, line.amount_paise, self._now() - window):
+                    person = store.person(party) if party else None
+                    same = phrase("warn_bill_said", name=person["name"]) if draft.bill and person else phrase("warn_twice")
+                    found.append(same)
                 if line.type is E.DAILY_SALES:
                     found.append(phrase("warn_sales"))
         return tuple(found)
@@ -435,8 +480,16 @@ class Desk:
             created: dict[str, UUID] = {}
             for number, line in enumerate(draft.lines, start=1):
                 after = self._save_line(store, line, draft_id, number, facts, via, created) or after
+            self._save_goods(store, draft, draft_id, facts)
             store.close_draft(draft_id, "confirmed")
             return (phrase("saved_with", then=after),) if after else (phrase("saved"),)
+
+    @staticmethod
+    def _save_goods(store: ShopStore, draft: Draft, draft_id: UUID, facts: Facts) -> None:
+        """Goods on a bill came in, which is what shows later whether they sell fast."""
+        for bought in draft.bill.items if draft.bill else []:
+            item = store.item(bought.name, " ".join(key(w) for w in bought.name.split()))
+            store.add_stock_event(item, "arrived", bought.quantity, facts.spoken_at, draft_id)
 
     def _party_id(self, store: ShopStore, ref: PartyRef | None, created: dict[str, UUID]) -> UUID | None:
         if ref is None:

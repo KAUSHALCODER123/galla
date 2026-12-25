@@ -16,16 +16,19 @@ class PartyRef(BaseModel):
     text: str
     id: UUID | None = None
     is_new: bool = False
+    printed: bool = False  # read from a bill, so it was not misheard
 
 
 class EntryLine(BaseModel):
     kind: Literal["entry"] = "entry"
     type: EntryType | None
     type_checked: bool = False  # the shopkeeper told us the direction
+    could_be: list[EntryType] = []  # a bill that does not say if it was paid
     party: PartyRef | None = None
     amount_text: str | None = None
     model_rupees: int | None = None
     amount_paise: int | None = None
+    amount_choices: list[int] = []  # a bill with two totals, in paise
     pot: Pot = Pot.CASH
     pot_said: bool = False
     refunded: bool = False
@@ -33,6 +36,7 @@ class EntryLine(BaseModel):
     due_text: str | None = None
     due_day: date | None = None
     due_checked: bool = False
+    ask_due: bool = False
     happened_text: str | None = None
     day: date | None = None  # None: today
     in_last_count: bool | None = None
@@ -43,13 +47,16 @@ class EntryLine(BaseModel):
 class DueLine(BaseModel):
     kind: Literal["due"] = "due"
     to_pay: bool
+    ask_side: bool = False  # a loan paper that does not say who owes whom
     party: PartyRef | None = None
     amount_text: str | None = None
     model_rupees: int | None = None
     amount_paise: int | None = None
+    amount_choices: list[int] = []
     due_text: str | None = None
     due_day: date | None = None
     due_checked: bool = False
+    ask_due: bool = False
     add_to_khata: bool | None = None  # the khata does not show this debt yet: add it?
     source_words: str = ""
 
@@ -73,11 +80,25 @@ class StockLine(BaseModel):
 Line = Annotated[EntryLine | DueLine | CountLine | StockLine, Field(discriminator="kind")]
 
 
+class BoughtItem(BaseModel):
+    name: str
+    quantity: str | None = None
+
+
+class BillFacts(BaseModel):
+    """What a card made from a bill keeps, to spot the same bill twice and to note what came in."""
+
+    issuer: str
+    number: str | None = None
+    items: list[BoughtItem] = []
+
+
 class Draft(BaseModel):
     """One card. Its lines are saved together or not at all."""
 
     lines: list[Line]
     spoken_at: datetime
+    bill: BillFacts | None = None
 
 
 def _spoken(text: str | None, transcript: str) -> str | None:

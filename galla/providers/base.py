@@ -1,6 +1,7 @@
 """What Galla needs from an AI provider. sarvam.py is the real one, mock.py runs without keys."""
 from typing import Protocol
 
+from ..understand.bill import Bill
 from ..understand.heard import Heard
 
 
@@ -15,6 +16,10 @@ class Provider(Protocol):
 
     def movements(self, sentences: list[str]) -> list[tuple[str, float] | None]:
         """For each sentence: which way money or goods moved, and how sure. None: no opinion."""
+        ...
+
+    def read_bill(self, file: bytes, mime: str, pages: int, once: str) -> Bill:
+        """`once` is the same for a file that is sent again, so it is read and paid for once."""
         ...
 
     def speak(self, speech: str, english: bool) -> bytes | None:

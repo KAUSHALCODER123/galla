@@ -1,6 +1,7 @@
 """Sarvam's APIs. Run with a live key on 25 December 2026; `python -m galla live` repeats that."""
 import base64
 import json
+import logging
 import random
 import time
 from collections.abc import Callable
@@ -9,11 +10,13 @@ from typing import Any
 import httpx
 from pydantic import ValidationError
 
+from ..understand.bill import Bill, BillKind
 from ..understand.heard import Heard
 from ..understand.second_opinion import MOVEMENTS
 from .base import ProviderDown
 
 BASE = "https://api.sarvam.ai"
+log = logging.getLogger("galla.sarvam")
 RETRY = {429, 500, 502, 503, 504}
 
 PROMPT = """You listen to an Indian shopkeeper and note down what they said, as JSON. The words may be
@@ -84,6 +87,36 @@ for _said, _heard in EXAMPLES:
     _TURNS += [{"role": "user", "content": _said}, {"role": "assistant", "content": json.dumps(_heard, ensure_ascii=False)}]
 
 
+
+def _field(meaning: str, **more: Any) -> dict[str, Any]:
+    return {"type": "string", "description": meaning, **more}
+
+
+BILL_SCHEMA = {"type": "object", "properties": {
+    "kind": _field(
+        "What this paper is. supplier_bill: goods the shop bought. utility_bill: electricity, water, phone, rent. "
+        "loan_paper: a loan, EMI or money lent. sale_by_shop: a bill this shop gave its own customer. "
+        "not_a_bill: anything else, such as an advertisement, a photo or a bank statement",
+        enum=[k.value for k in BillKind],
+    ),
+    "from_name": _field("Business or person who issued the paper or gave the loan, as printed"),
+    "to_name": _field("Customer or borrower the paper is made out to, as printed"),
+    "bill_number": _field("Bill, invoice or loan account number"),
+    "bill_date": _field("Date of the paper exactly as printed"),
+    "due_date": _field("Last date to pay exactly as printed. Null when it is not printed"),
+    "total_text": _field("Final amount to pay now, exactly as printed. For a loan, the next instalment"),
+    "total": {"type": "number", "description": "The same final amount to pay now, in rupees"},
+    "payment": _field("Was it paid already? credit means still to pay", enum=["paid", "credit", "not_said"]),
+    "items": {"type": "array", "description": "Every row of goods", "items": {"type": "object", "properties": {
+        "name": _field("Item name as printed"),
+        "quantity": _field("Quantity with its unit as printed"),
+        "amount": {"type": "number", "description": "Amount of this row in rupees"},
+    }}},
+}}
+SURE = 0.8  # below this the shopkeeper is asked
+FILE_NAMES = {"image/jpeg": "bill.jpg", "image/png": "bill.png", "application/pdf": "bill.pdf"}
+
+
 class Sarvam:
     def __init__(self, api_key: str, charge: Callable[[int], None]) -> None:
         """`charge` records an estimated cost in paise and raises ProviderDown over the daily limit."""
@@ -91,9 +124,12 @@ class Sarvam:
         self._http = httpx.Client(base_url=BASE, headers={"api-subscription-key": api_key}, timeout=20)
 
     def _post(self, path: str, **request: Any) -> dict[str, Any]:
+        return self._ask("POST", path, **request)
+
+    def _ask(self, method: str, path: str, **request: Any) -> dict[str, Any]:
         for attempt in range(3):
             try:
-                response = self._http.post(path, **request)
+                response = self._http.request(method, path, **request)
             except httpx.TransportError as error:
                 if attempt == 2:
                     raise ProviderDown("network") from error
@@ -102,6 +138,7 @@ class Sarvam:
                     body: dict[str, Any] = response.json()
                     return body
                 # 402 is out of credits and 403 is a bad key. Trying again won't help.
+                log.warning("%s gave HTTP %s", path.split("/job/")[0], response.status_code)
                 if response.status_code not in RETRY or attempt == 2:
                     raise ProviderDown(f"HTTP {response.status_code}")
             time.sleep(0.4 * 2**attempt + random.random() * 0.2)
@@ -162,6 +199,32 @@ class Sarvam:
             choice = reply.get("choice")
             found.append((choice, float(reply["probabilities"][choice])) if choice in MOVEMENTS else None)
         return found
+
+    def read_bill(self, file: bytes, mime: str, pages: int, once: str) -> Bill:
+        self._charge(120 * pages)  # Rs 1 a page and tax
+        job = self._post(
+            "/doc-ai/v1/job/extract",
+            files={"file": (FILE_NAMES[mime], file, mime)},
+            data={"schema": json.dumps(BILL_SCHEMA), "mode": "basic"},
+            headers={"Idempotency-Key": once},
+            timeout=40,
+        )
+        path = f"/doc-ai/v1/job/{job['job_id']}"
+        for _ in range(45):
+            time.sleep(1.2)
+            status = self._ask("GET", f"{path}/status")["status"]
+            if status in ("failed", "rejected"):
+                raise ProviderDown(f"document {status}")
+            if status in ("completed", "partially_completed"):
+                break
+        else:
+            raise ProviderDown("document too slow")
+        found = self._ask("GET", f"{path}/results")
+        try:
+            sure = {name: about["confidence"] for name, about in found["annotations"].items() if "confidence" in about}
+            return Bill.model_validate({**found["result"], "unsure": [n for n, c in sure.items() if c < SURE]})
+        except (KeyError, TypeError, AttributeError, ValidationError) as error:
+            raise ProviderDown("unreadable document") from error
 
     def speak(self, speech: str, english: bool) -> bytes | None:
         self._charge(max(1, len(speech) // 5))  # ₹2 per 1,000 characters

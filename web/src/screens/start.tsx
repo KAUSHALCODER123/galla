@@ -36,9 +36,11 @@ export function Start({ lang, setLang, onEnter }: Props) {
       {error && <p className="note bad" role="alert">{problem(say, error)}</p>}
       {!form ? (
         <div className="stack">
-          <button className="button main wide" disabled={busy} onClick={() => void run(async () => onEnter(await api.demo(lang)))}>{say("try_demo")}</button>
+          <button className="button main wide" disabled={busy} onClick={() => void run(async () => onEnter(await api.demo(lang, false)))}>{say("try_demo")}</button>
           <p className="small">{say("demo_note")}</p>
-          <button className="button wide" onClick={() => setForm("new")}>{say("own_shop")}</button>
+          <button className="button wide" disabled={busy} onClick={() => void run(async () => onEnter(await api.demo(lang, true)))}>{say("start_empty")}</button>
+          <p className="small">{say("empty_note")}</p>
+          <button className="plain" onClick={() => setForm("new")}>{say("own_shop")}</button>
           <button className="plain" onClick={() => setForm("login")}>{say("have_shop")}</button>
         </div>
       ) : (

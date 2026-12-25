@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "wouter";
+import { useAnswer } from "../answer";
 import { api, type Card, type Heard, type Plan, type Spoken, type Task } from "../api";
 import { useApp } from "../app";
 import { ConfirmCard } from "../confirm-card";
@@ -9,13 +10,15 @@ import { TalkBar } from "../talk";
 import { Loaded, Page, Problem, useAction, useLoad } from "../ui";
 import { sayAloud } from "../voice";
 
+const TILES = [["/bill", "camera", "bill"], ["/call", "chat", "talk_to_galla"], ["/khata", "khata", "khata"], ["/stock", "stock", "stock"]] as const;
+
 export function HomeScreen() {
   const { say, me, hidden, setHidden } = useApp();
   const home = useLoad(api.home);
   const talk = useAction();
   const [reply, setReply] = useState<Spoken | null>(null);
   const [queue, setQueue] = useState<Note[]>([]);
-  const [changed, setChanged] = useState<Record<string, Card>>({});
+  const [changed, setChanged] = useState<Card>();
   const [aloud, setAloud] = useState(false);
   const { reload } = home;
 
@@ -55,65 +58,64 @@ export function HomeScreen() {
     window.scrollTo({ top: 0 });
   };
 
-  // With a card open, the mic answers that card. Words that don't fit it are a new note.
-  const answer = (words: string, card: Card, spoken: boolean) => void talk.run(async () => {
-    setAloud(spoken);
-    const { card: next, understood, done } = await api.answer(card, words);
-    if (!next) return closed(done, spoken);
-    if (!understood && !card.question) return hearNow({ words });
-    setChanged((all) => ({ ...all, [next.id]: next }));
-    if (spoken) void sayAloud(next.say, me.language);
-  });
-  const first = home.data?.open_cards[0];
-  const target = first && (changed[first.id]?.version ?? 0) > first.version ? changed[first.id] : first;
-  const listen = (audio: Blob) => {
-    if (!target) return hear({ audio });
-    void talk.run(async () => {
-      const { words } = await api.transcript(audio);
-      setTimeout(() => answer(words, target, true));
-    });
-  };
-
+  // One card at a time. The mic answers it, and words that don't fit it are a new note.
+  const waitingCards = home.data?.open_cards ?? [];
+  const oldest = waitingCards[0];
+  const card = changed && changed.id === oldest?.id && changed.version > oldest.version ? changed : oldest;
   const closed = (said: Spoken | null, spoken = aloud) => {
     setReply(said);
     if (said && spoken) void sayAloud(said, me.language);
     void reload();
   };
+  const bar = useAnswer(card, {
+    onChange: setChanged,
+    onClosed: (said, spoken) => { setAloud(spoken); closed(said, spoken); },
+    onOther: (words) => hearNow({ words }),
+  });
+  const busy = talk.busy || bar.busy;
 
   return (
     <Page title={me.shop} aside={
-      <button className="square" onClick={() => setHidden(!hidden)} aria-label={say(hidden ? "unhide" : "hide")}>
-        <Icon name={hidden ? "eye_off" : "eye"} />
-      </button>
+      <>
+        <button className="square" onClick={() => setHidden(!hidden)} aria-label={say(hidden ? "unhide" : "hide")}>
+          <Icon name={hidden ? "eye_off" : "eye"} />
+        </button>
+        <Link className="square" href="/settings" aria-label={say("settings")}><Icon name="settings" /></Link>
+      </>
     }>
-      <Problem code={talk.error} />
+      <Problem code={talk.error ?? bar.error} />
       {queue.map((note) => (
         <p className="note warn" key={note.id}>{say("waiting")}: {note.words ?? say("waiting_voice")}</p>
       ))}
       {reply && <p className="note said" role="status">{reply.text}</p>}
       <Loaded from={home}>{(data) => (
         <>
-          {data.open_cards.map((fresh) => {
-            const mine = changed[fresh.id];
-            const card = mine && mine.version > fresh.version ? mine : fresh;
-            return (
-              <ConfirmCard key={fresh.id} card={card} aloud={aloud} onClosed={closed} onStale={() => void reload()}
-                onChange={(next) => setChanged((all) => ({ ...all, [next.id]: next }))} />
-            );
-          })}
-          <PlanView plan={data.plan} onCount={(n) => hear({ words: `Galle mein ${n} rupaye cash hai` })} busy={talk.busy} />
-          <Tasks tasks={data.plan.tasks} onDone={reload} />
-          <Link href="/call" className="button wide">{say("start_call")}</Link>
+          {card && (
+            <section>
+              {waitingCards.length > 1 && <p className="small">{say("cards_left")}: {waitingCards.length}</p>}
+              <ConfirmCard key={card.id} card={card} aloud={aloud} missed={bar.missed} onClosed={closed}
+                onStale={() => void reload()} onChange={setChanged} />
+            </section>
+          )}
+          {!card && <PlanView plan={data.plan} onCount={(n) => hear({ words: `Galle mein ${n} rupaye cash hai` })} busy={busy} onDone={reload} />}
+          <nav className="tiles">
+            {TILES.map(([to, icon, word]) => <Link key={to} href={to} className="tile"><Icon name={icon} />{say(word)}</Link>)}
+          </nav>
         </>
       )}</Loaded>
-      <p className="small">{say("example")}</p>
-      <TalkBar busy={talk.busy} hint={target ? "reply_here" : "type_here"} onWords={(words) => (target ? answer(words, target, false) : hear({ words }))} onAudio={listen} />
+      {!card && <p className="small">{say("example")}</p>}
+      {card
+        ? <TalkBar busy={busy} hint="reply_here" onWords={bar.onWords} onAudio={bar.onAudio} />
+        : <TalkBar busy={busy} hint="type_here" onWords={(words) => hear({ words })} onAudio={(audio) => hear({ audio })} />}
     </Page>
   );
 }
 
-function PlanView({ plan, onCount, busy }: { plan: Plan; onCount: (rupees: number) => void; busy: boolean }) {
-  const { say, money, me } = useApp();
+type PlanProps = { plan: Plan; onCount: (rupees: number) => void; busy: boolean; onDone: () => Promise<void> };
+
+function PlanView({ plan, onCount, busy, onDone }: PlanProps) {
+  const { say, money, me, hidden } = useApp();
+  const [open, setOpen] = useState(false);
   const [cash, setCash] = useState("");
   const count = (event: FormEvent) => {
     event.preventDefault();
@@ -137,8 +139,11 @@ function PlanView({ plan, onCount, busy }: { plan: Plan; onCount: (rupees: numbe
             <button className="square" onClick={() => void sayAloud(plan.say, me.language)} aria-label={say("hear")}><Icon name="sound" /></button>
           </h2>
           {plan.gap > 0 && <p className="gap">{money(plan.gap)}</p>}
+          {!hidden && <p>{plan.todo}</p>}
         </>
       )}
+      <button className="plain" aria-expanded={open} onClick={() => setOpen(!open)}>{say(open ? "plan_close" : "plan_open")}</button>
+      {open && <>
       <dl>
         <div><dt>{say("need")}</dt><dd>{money(plan.to_pay)}</dd></div>
         {plan.keep_aside > 0 && <div><dt>{say("set_aside")}</dt><dd>{money(plan.keep_aside)}</dd></div>}
@@ -146,6 +151,8 @@ function PlanView({ plan, onCount, busy }: { plan: Plan; onCount: (rupees: numbe
         {plan.will_get > 0 && <div><dt>{say("will_get")}</dt><dd>{money(plan.will_get)}</dd></div>}
       </dl>
       {plan.in_hand !== null && !plan.bank_known && <p className="small">{say("no_bank")}</p>}
+      <Tasks tasks={plan.tasks} onDone={onDone} />
+      </>}
     </section>
   );
 }

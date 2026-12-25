@@ -70,6 +70,7 @@ FRIDAY = date(2026, 12, 25)
     ("mahine ki pehli", When.FUTURE, date(2027, 1, 1)), ("das tareekh", When.FUTURE, date(2027, 1, 10)),
     ("28 tareekh", When.FUTURE, date(2026, 12, 28)), ("3 din baad", When.FUTURE, date(2026, 12, 28)),
     ("ek hafte mein", When.FUTURE, date(2027, 1, 1)), ("5 january", When.FUTURE, date(2027, 1, 5)),
+    ("28 दिसंबर को", When.FUTURE, date(2026, 12, 28)),
     ("aaj", When.PAST, FRIDAY), ("2026-12-30", When.FUTURE, date(2026, 12, 30)),
     ("agle Friday", When.FUTURE, date(2027, 1, 1)),
 ])

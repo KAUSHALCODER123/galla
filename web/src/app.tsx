@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { Link, Route, Switch, useLocation } from "wouter";
+import { Route, Switch } from "wouter";
 import { api, ApiError, type Lang, type Me } from "./api";
-import { Icon } from "./icons";
+import { BillScreen } from "./screens/bill";
 import { Call } from "./screens/call";
 import { HomeScreen } from "./screens/home";
 import { Khata } from "./screens/khata";
@@ -76,31 +76,13 @@ export function Root() {
     <AppContext value={app}>
       <Switch>
         <Route path="/call"><Call /></Route>
-        <Route>
-          <Switch>
-            <Route path="/khata"><Khata /></Route>
-            <Route path="/khata/:id">{({ id }) => <PersonScreen key={id} id={id} />}</Route>
-            <Route path="/stock"><Stock /></Route>
-            <Route path="/settings"><SettingsScreen /></Route>
-            <Route><HomeScreen /></Route>
-          </Switch>
-          <Tabs />
-        </Route>
+        <Route path="/bill"><BillScreen /></Route>
+        <Route path="/khata"><Khata /></Route>
+        <Route path="/khata/:id">{({ id }) => <PersonScreen key={id} id={id} />}</Route>
+        <Route path="/stock"><Stock /></Route>
+        <Route path="/settings"><SettingsScreen /></Route>
+        <Route><HomeScreen /></Route>
       </Switch>
     </AppContext>
-  );
-}
-
-function Tabs() {
-  const { say } = useApp();
-  const [path] = useLocation();
-  const tabs = [["/", "today"], ["/khata", "khata"], ["/stock", "stock"], ["/settings", "settings"]] as const;
-  return (
-    <nav className="tabs">
-      {tabs.map(([to, word]) => {
-        const here = to === "/" ? path === "/" : path.startsWith(to);
-        return <Link key={to} href={to} aria-current={here ? "page" : undefined}><Icon name={word} />{say(word)}</Link>;
-      })}
-    </nav>
   );
 }

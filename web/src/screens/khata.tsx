@@ -1,15 +1,16 @@
 import { useState } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { api } from "../api";
 import { useApp } from "../app";
 import { Balance, Loaded, Page, useLoad } from "../ui";
 
 export function Khata() {
   const { say, money } = useApp();
+  const [, go] = useLocation();
   const people = useLoad(api.people);
   const [find, setFind] = useState("");
   return (
-    <Page title={say("khata")}>
+    <Page title={say("khata")} back={() => go("/")}>
       <Loaded from={people}>{(all) => {
         const total = (sign: 1 | -1) => all.reduce((sum, p) => sum + Math.max(0, p.balance * sign), 0);
         const wanted = find.trim().toLowerCase();

@@ -28,7 +28,7 @@ export interface paths {
         put?: never;
         /**
          * Start Demo
-         * @description A private copy of the demo shop for this visitor.
+         * @description A private copy of the demo shop for this visitor, or an empty shop to try with their own words.
          */
         post: operations["start_demo_api_demo_post"];
         delete?: never;
@@ -116,6 +116,26 @@ export interface paths {
         put?: never;
         /** Say Voice */
         post: operations["say_voice_api_voice_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Bill
+         * @description A photo or PDF of a bill or loan paper. It is read by Sarvam and not kept here.
+         */
+        post: operations["read_bill_api_bills_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -491,6 +511,16 @@ export interface components {
             understood: boolean;
             done: components["schemas"]["Spoken"] | null;
         };
+        /** Body_read_bill_api_bills_post */
+        Body_read_bill_api_bills_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+            /** Client Id */
+            client_id: string;
+        };
         /** Body_say_voice_api_voice_post */
         Body_say_voice_api_voice_post: {
             /**
@@ -561,11 +591,18 @@ export interface components {
             question: components["schemas"]["QuestionOut"] | null;
             /** Warnings */
             warnings: string[];
+            /** Goods */
+            goods: string[];
             say: components["schemas"]["Spoken"];
         };
         /** DemoStart */
         DemoStart: {
             language: components["schemas"]["Lang"];
+            /**
+             * Empty
+             * @default false
+             */
+            empty: boolean;
         };
         /** Done */
         Done: {
@@ -780,6 +817,8 @@ export interface components {
             /** Bank Known */
             bank_known: boolean;
             say: components["schemas"]["Spoken"];
+            /** Todo */
+            todo: string;
             /** Tasks */
             tasks: components["schemas"]["TaskOut"][];
         };
@@ -1098,6 +1137,41 @@ export interface operations {
         requestBody: {
             content: {
                 "multipart/form-data": components["schemas"]["Body_say_voice_api_voice_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Heard"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_bill_api_bills_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                galla_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_read_bill_api_bills_post"];
             };
         };
         responses: {

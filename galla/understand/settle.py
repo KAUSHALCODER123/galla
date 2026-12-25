@@ -22,6 +22,7 @@ E = EntryType
 JUST_COUNTED = timedelta(minutes=10)
 _UUID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.IGNORECASE)
 NEW, YES, NO, LATER = "new", "yes", "no", "later"
+_PAISE = "paise:"
 
 
 @dataclass(frozen=True)
@@ -73,6 +74,9 @@ def _yes_no(question_id: str, ask: Phrase, yes: str = "yes", no: str = "no") -> 
 def _amount(line: EntryLine | DueLine | CountLine, balance: int = 0) -> Question | None:
     if line.amount_paise is not None:
         return None
+    if not isinstance(line, CountLine) and line.amount_choices:
+        options = tuple(Option(f"{_PAISE}{p}", phrase("just_amount", amount=Rupees(p))) for p in line.amount_choices)
+        return Question("amount", phrase("ask_bill_amount" if len(options) > 1 else "ask_amount_right"), options)
     ours = parse_amount(line.amount_text or "")
     # The model's number counts only when our own reading of the same words agrees.
     if ours is not None and ours == line.model_rupees:
@@ -108,6 +112,9 @@ def _party(line: EntryLine | DueLine, facts: Facts) -> Question | None:
     options = tuple(_person_option(person) for pid in match.same or match.close if (person := facts.person(pid)))
     if match.same:
         return Question("party", phrase("ask_which", name=ref.text), options)
+    if ref.printed and not options:
+        ref.is_new = True  # a printed name was not misheard, and the card says it is new
+        return None
     # Never add a person silently. Rakesh and Ramesh sound alike, so the close names come first.
     new = Option(NEW, phrase("add_new", name=ref.text))
     ask = phrase("ask_new_or_close" if options else "ask_new", name=ref.text)
@@ -126,6 +133,7 @@ _WHO_GAVE = (E.PAYMENT_RECEIVED, E.LOAN_TAKEN)
 _WHO_GOT = (E.CASH_LENT, E.SUPPLIER_PAID, E.LOAN_REPAID)
 _GOODS_OR_CASH = (E.CREDIT_SALE, E.CASH_LENT)
 _WHO_WE_TOOK_FROM = (E.PAYMENT_RECEIVED, E.LOAN_TAKEN)
+BILL_PAID_OR_NOT = (E.PURCHASE_CREDIT, E.PURCHASE_CASH)
 _ANYTHING = (E.CREDIT_SALE, E.PAYMENT_RECEIVED, E.SUPPLIER_PAID, E.EXPENSE)
 
 
@@ -169,13 +177,16 @@ def _choices(line: EntryLine, person: Person | None) -> tuple[EntryType, ...]:
 
 
 def direction_question(choices: tuple[EntryType, ...]) -> Question:
-    ask = "ask_goods_or_cash" if choices == _GOODS_OR_CASH else "ask_what_happened"
+    asks: dict[tuple[EntryType, ...], str] = {_GOODS_OR_CASH: "ask_goods_or_cash", BILL_PAID_OR_NOT: "ask_bill_paid"}
+    ask = asks.get(choices, "ask_what_happened")
     return Question("type", phrase(ask), tuple(Option(kind.value, phrase(f"choose_{kind.value}")) for kind in choices))
 
 
 def _direction(line: EntryLine, person: Person | None) -> Question | None:
     if line.type_checked:
         return None
+    if line.could_be:
+        return direction_question(tuple(line.could_be))
     choices = _choices(line, person)
     return direction_question(choices) if choices else None
 
@@ -212,7 +223,11 @@ def _happened(line: EntryLine, facts: Facts) -> Question | None:
 
 
 def _due(line: EntryLine | DueLine, facts: Facts) -> Question | None:
-    if line.due_checked or (not line.due_text and isinstance(line, EntryLine)):
+    if line.due_checked:
+        return None
+    if line.ask_due:  # a bill with no last date on it
+        return Question("due", phrase("ask_pay_by"), (Option(LATER, phrase("no_day")),))
+    if not line.due_text and isinstance(line, EntryLine):
         return None
     reading = parse_date(line.due_text or "", facts.today, When.FUTURE)
     if reading.day:
@@ -297,6 +312,9 @@ def _settle_entry(line: EntryLine, facts: Facts) -> Question | None:
 def _settle_due(line: DueLine, facts: Facts) -> Question | None:
     if question := _party(line, facts):
         return question
+    if line.ask_side:
+        options = (Option("shop_owes", phrase("side_shop_owes")), Option("they_owe", phrase("side_they_owe")))
+        return Question("side", phrase("ask_side"), options)
     person = facts.person(line.party.id) if line.party else None
     balance = person.balance if person else 0
     known = max(0, -balance if line.to_pay else balance)
@@ -350,6 +368,7 @@ _SPOKEN = {
     E.PAYMENT_RECEIVED.value: "chukaya wapas advance",
     E.LOAN_TAKEN.value: "humne maine liya loan", E.LOAN_REPAID.value: "chukaya wapas loan",
     E.SUPPLIER_PAID.value: "maal bill supplier",
+    E.PURCHASE_CREDIT.value: "nahi udhaar baaki no", E.PURCHASE_CASH.value: "haan chukaya nakad cash yes",
     E.EXPENSE.value: "kharcha", NEW: "naya nayi", LATER: "baad pata", "they_owe": "lena", "shop_owes": "dena",
     "to_bank": "bank", "to_cash": "galla nikala",
 }
@@ -362,6 +381,8 @@ def answer(line: Line, question: Question, words: str, facts: Facts) -> bool:
     if picked != words and _UUID.fullmatch(words):
         return False  # an id that was never offered, such as another shop's person
     match question.id, line:
+        case "amount", EntryLine() | DueLine() if picked and picked.startswith(_PAISE):
+            line.amount_paise = int(picked.removeprefix(_PAISE))
         case "amount", EntryLine() | DueLine() | CountLine():
             rupees = parse_amount(words)
             if rupees is None and isinstance(line, CountLine) and words == "0":
@@ -380,6 +401,10 @@ def answer(line: Line, question: Question, words: str, facts: Facts) -> bool:
                 return False
         case "type", EntryLine() if picked:
             line.type, line.type_checked = E(picked), True
+            if line.type is E.PURCHASE_CASH:  # a paid bill has no last date
+                line.due_day, line.ask_due = None, False
+        case "side", DueLine() if picked:
+            line.to_pay, line.ask_side = picked == "shop_owes", False
         case "side", EntryLine() if picked:
             line.positive = picked in ("they_owe", "to_bank")
         case "day", EntryLine():

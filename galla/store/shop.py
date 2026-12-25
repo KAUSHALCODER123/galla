@@ -204,6 +204,16 @@ class ShopStore:
     def close_draft(self, draft_id: UUID, status: str) -> None:
         self._run("UPDATE drafts SET status = %(status)s WHERE shop_id = %(shop)s AND id = %(id)s", id=draft_id, status=status)
 
+    def bill_saved(self, issuer: str, number: str) -> bool:
+        """Was this bill already written, and not undone since?"""
+        return self._one(
+            """SELECT 1 AS yes FROM drafts d WHERE shop_id = %(shop)s AND status = 'confirmed'
+                 AND payload -> 'bill' ->> 'issuer' = %(issuer)s AND payload -> 'bill' ->> 'number' = %(number)s
+                 AND NOT EXISTS (SELECT 1 FROM entries e JOIN entries r ON r.shop_id = e.shop_id AND r.reverses_entry_id = e.id
+                                 WHERE e.shop_id = d.shop_id AND e.draft_id = d.id) LIMIT 1""",
+            issuer=issuer, number=number,
+        ) is not None
+
     # --- entries ---
 
     def add_entry(

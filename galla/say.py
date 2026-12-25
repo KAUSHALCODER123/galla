@@ -64,7 +64,13 @@ MESSAGES: dict[str, tuple[str, str, str]] = {
     "ask_add_to_khata": ("Khate mein {name} ka {known} hi hai. Baaki {missing} purana hisaab maan kar jodoon?", "खाते में {name} का {known} ही है। बाकी {missing} पुराना हिसाब मान कर जोड़ूँ?", "The khata shows only {known} for {name}. Add the other {missing} as an old balance?"),
     "add_to_khata_yes": ("Haan, jodo", "हाँ, जोड़ो", "Yes, add it"),
     "add_to_khata_no": ("Sirf yaad dilana", "सिर्फ याद दिलाना", "Only remind me"),
+    "ask_bill_amount": ("Bill par do amount dikh rahe hain. Sahi kaun sa hai?", "बिल पर दो रकम दिख रही हैं। सही कौन सी है?", "The bill shows two amounts. Which is right?"),
+    "ask_amount_right": ("Amount saaf nahi dikha. Yeh sahi hai?", "रकम साफ़ नहीं दिखी। यह सही है?", "The amount wasn't clear. Is this right?"),
+    "ask_bill_paid": ("Is bill ka paisa de diya?", "इस बिल का पैसा दे दिया?", "Is this bill already paid?"),
+    "ask_pay_by": ("Bill par last date nahi mili. Kab tak dena hai?", "बिल पर आख़िरी तारीख़ नहीं मिली। कब तक देना है?", "I found no last date on the bill. When must it be paid?"),
     # Choices of what happened
+    "choose_purchase_credit": ("Nahi, dena baaki hai", "नहीं, देना बाकी है", "No, still to pay"),
+    "choose_purchase_cash": ("Haan, paisa de diya", "हाँ, पैसा दे दिया", "Yes, it is paid"),
     "choose_payment_received": ("Unhone paisa chukaya ya advance diya", "उन्होंने पैसा चुकाया या एडवांस दिया", "They paid me back, or paid in advance"),
     "choose_loan_taken": ("Maine unse udhaar liya", "मैंने उनसे उधार लिया", "I borrowed from them"),
     "choose_credit_sale": ("Udhaar par saman", "उधार पर सामान", "Goods on credit"),
@@ -107,6 +113,7 @@ MESSAGES: dict[str, tuple[str, str, str]] = {
     # Reading a card aloud
     "read_entry": ("{what}: {amount}. Likh doon?", "{what}: {amount}। लिख दूँ?", "{what}: {amount}. Shall I write it?"),
     "read_dated": ("{what}: {amount}, {day}. Likh doon?", "{what}: {amount}, {day}। लिख दूँ?", "{what}: {amount}, {day}. Shall I write it?"),
+    "read_due": ("{what}: {amount}, {day} tak. Yaad rakhoon?", "{what}: {amount}, {day} तक। याद रखूँ?", "{what}: {amount}, by {day}. Shall I remember it?"),
     "read_count": ("Galle mein {amount}. Sahi hai?", "गल्ले में {amount}। सही है?", "{amount} in the cash box. Is that right?"),
     "read_stock": ("{what}. Likh doon?", "{what}। लिख दूँ?", "{what}. Shall I write it?"),
     "read_order": ("{what}. Order list mein daal doon?", "{what}। ऑर्डर लिस्ट में डाल दूँ?", "{what}. Put it on the order list?"),
@@ -116,6 +123,10 @@ MESSAGES: dict[str, tuple[str, str, str]] = {
     "card_on_day": ("{day} ki baat", "{day} की बात", "Happened on {day}"),
     "card_to_order": ("Order list mein jayega", "ऑर्डर लिस्ट में जाएगा", "Goes on the order list"),
     "card_quantity": ("Kitna: {quantity}", "कितना: {quantity}", "Quantity: {quantity}"),
+    "card_new_name": ("Khate mein naya naam", "खाते में नया नाम", "New name in the khata"),
+    "warn_same_bill": ("Yeh bill pehle hi likha ja chuka hai.", "यह बिल पहले ही लिखा जा चुका है।", "This bill is already written."),
+    "warn_bill_said": ("{name} ka itna hi maal pehle se likha hai. Kya yeh wahi bill hai?", "{name} का इतना ही माल पहले से लिखा है। क्या यह वही बिल है?", "The same amount from {name} is already written. Is this the same bill?"),
+    "warn_old_due": ("Is bill ki last date nikal chuki hai.", "इस बिल की आख़िरी तारीख़ निकल चुकी है।", "The last date on this bill has passed."),
     "warn_twice": ("Yahi entry abhi likhi thi. Phir se likhni hai?", "यही एंट्री अभी लिखी थी। फिर से लिखनी है?", "You wrote this same entry just now. Write it again?"),
     "warn_sales": ("Sirf cash aur UPI bikri. Udhaar isme mat jodiye.", "सिर्फ कैश और UPI बिक्री। उधार इसमें मत जोड़िए।", "Cash and UPI sales only. Leave credit sales out."),
     # Balances
@@ -131,6 +142,8 @@ MESSAGES: dict[str, tuple[str, str, str]] = {
     "undone": ("Hata diya. Purani entry history mein rahegi.", "हटा दिया। पुरानी एंट्री हिस्ट्री में रहेगी।", "Undone. The old entry stays in the history."),
     "not_heard": ("Awaaz nahi aayi, phir se boliye.", "आवाज़ नहीं आई, फिर से बोलिए।", "I didn't hear anything. Please say it again."),
     "not_understood": ("Samajh nahi aaya. Jaise boliye: Ramesh ko 200 ka saman udhaar diya.", "समझ नहीं आया। जैसे बोलिए: रमेश को 200 का सामान उधार दिया।", "I didn't get that. Try: gave Ramesh goods worth 200 on credit."),
+    "bill_not_read": ("Yeh bill jaisa nahi laga. Poora bill seedha rakh kar, roshni mein photo lein.", "यह बिल जैसा नहीं लगा। पूरा बिल सीधा रखकर, रोशनी में फ़ोटो लें।", "This doesn't look like a bill. Lay the whole bill flat in good light and try again."),
+    "bill_already_paid": ("Is bill par paisa mil chuka likha hai, isliye kuch likhna nahi hai.", "इस बिल पर पैसा मिल चुका लिखा है, इसलिए कुछ लिखना नहीं है।", "This bill says it was already paid to you, so there is nothing to write."),
     "say_yes_or_no": ("Likh doon? Haan ya nahi boliye.", "लिख दूँ? हाँ या नहीं बोलिए।", "Shall I write it? Say yes or no."),
     # Answers
     "ans_owes": ("{name} ka {amount} baaki hai.", "{name} का {amount} बाकी है।", "{name} owes you {amount}."),

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { useLocation } from "wouter";
 import { api } from "../api";
 import { useApp } from "../app";
 import { forgetAll } from "../outbox";
@@ -7,6 +8,7 @@ import { LANGUAGES } from "../words";
 
 export function SettingsScreen() {
   const { say, me, refresh } = useApp();
+  const [, go] = useLocation();
   const { busy, error, run } = useAction();
   const [language, setLanguage] = useState(me.language);
   const [time, setTime] = useState(me.call_time);
@@ -24,10 +26,10 @@ export function SettingsScreen() {
     });
   };
   // Notes still waiting on this phone belong to this shop, so they go when it does.
-  const leave = (how: () => Promise<void>) => void run(async () => { await how(); await forgetAll(); await refresh(); });
+  const leave = (how: () => Promise<void>) => void run(async () => { await how(); await forgetAll(); go("/"); await refresh(); });
 
   return (
-    <Page title={say("settings")}>
+    <Page title={say("settings")} back={() => go("/")}>
       <form className="fields" onSubmit={save} onChange={() => setSaved(false)}>
         <div className="choice" role="group" aria-label={say("language")}>
           {LANGUAGES.map(([code, name]) => (
