@@ -1,0 +1,13 @@
+{
+  "name": "galla-dev",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "db": "node scripts/db.mjs",
+    "dev": "node scripts/dev.mjs",
+    "check": "node scripts/check.mjs"
+  },
+  "devDependencies": {
+    "embedded-postgres": "19.0.0-beta.20"
+  }
+}
