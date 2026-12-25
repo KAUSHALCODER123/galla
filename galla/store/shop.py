@@ -476,7 +476,7 @@ class ShopStore:
 
     def call(self, call_id: UUID) -> Row | None:
         return self._one(
-            """SELECT id, state, turns, started_at, ended_at, agent_heard FROM calls
+            """SELECT id, state, turns, started_at, ended_at, agent_heard, agent_minutes FROM calls
                WHERE shop_id = %(shop)s AND id = %(id)s FOR UPDATE""",
             id=call_id,
         )
@@ -495,8 +495,11 @@ class ShopStore:
             id=call_id, pass_hash=pass_hash,
         )
 
-    def agent_has(self, call_id: UUID, turns: int) -> None:
-        self._run("UPDATE calls SET agent_heard = %(turns)s WHERE shop_id = %(shop)s AND id = %(id)s", id=call_id, turns=turns)
+    def agent_has(self, call_id: UUID, turns: int, minutes: int) -> None:
+        self._run(
+            "UPDATE calls SET agent_heard = %(turns)s, agent_minutes = %(minutes)s WHERE shop_id = %(shop)s AND id = %(id)s",
+            id=call_id, turns=turns, minutes=minutes,
+        )
 
     def past_calls(self) -> list[Row]:
         """Without the ones opened and left before a word was said."""

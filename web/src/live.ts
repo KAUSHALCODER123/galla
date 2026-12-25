@@ -38,6 +38,7 @@ export async function goLive(call: LiveCall, on: Listener): Promise<{ stop: () =
     if (line.readyState === WebSocket.OPEN) line.send(JSON.stringify({ origin: "client", timestamp: Date.now() / 1000, ...message }));
   };
 
+  let started = false;
   let stopped = false;
   let finished = false;
   let words = "";
@@ -84,6 +85,7 @@ export async function goLive(call: LiveCall, on: Listener): Promise<{ stop: () =
     part.onended = () => (playing = playing.filter((p) => p !== part));
   }
   function answer() {
+    clearTimeout(settle);
     const said = words;
     words = "";
     answering = answering.then(async () => {
@@ -106,10 +108,13 @@ export async function goLive(call: LiveCall, on: Listener): Promise<{ stop: () =
 
   const opened = new Promise<void>((yes, no) => {
     const late = setTimeout(() => no(new Error("late")), OPEN_MS);
-    line.onopen = () => send({
-      type: "client.action.interaction_start", agent_variables: { call_pass: call.call_pass },
-      initial_language_name: call.language, initial_bot_message: call.greeting,
-    });
+    line.onopen = () => {
+      send({
+        type: "client.action.interaction_start", agent_variables: { call_pass: call.call_pass },
+        initial_language_name: call.language, initial_bot_message: call.greeting,
+      });
+      started = true;
+    };
     line.onclose = () => {
       no(new Error("closed"));
       close();
@@ -138,6 +143,7 @@ export async function goLive(call: LiveCall, on: Listener): Promise<{ stop: () =
         return;
       }
       const agent = message.content;
+      if (words) answer(); // it took its turn, so the shopkeeper's is over
       allowed = answering.then(() => {
         const fine = repeats(agent, speech);
         if (!fine && !stopped) on.sayInstead(speech);
@@ -150,16 +156,17 @@ export async function goLive(call: LiveCall, on: Listener): Promise<{ stop: () =
   try {
     await sound.audioWorklet.addModule("/mic.js");
     await sound.resume();
+    // Sarvam answers only once it can hear the mic.
+    const ear = new AudioWorkletNode(sound, "mic");
+    sound.createMediaStreamSource(mic).connect(ear);
+    ear.port.onmessage = ({ data }: MessageEvent<ArrayBuffer>) => started && send({
+      type: "client.media.audio_chunk", audio_base64: btoa(String.fromCharCode(...new Uint8Array(data))),
+      format: "audio/wav", sample_rate: RATE,
+    });
     await opened;
   } catch (error) {
     stop();
     throw error;
   }
-  const ear = new AudioWorkletNode(sound, "mic");
-  sound.createMediaStreamSource(mic).connect(ear);
-  ear.port.onmessage = ({ data }: MessageEvent<ArrayBuffer>) => send({
-    type: "client.media.audio_chunk", audio_base64: btoa(String.fromCharCode(...new Uint8Array(data))),
-    format: "audio/wav", sample_rate: RATE,
-  });
   return { stop };
 }

@@ -31,7 +31,7 @@ These are screenshots of the running app with made-up names and money.
 - One tip a day from the shop's own khata, on that screen and at the end of the evening check. If nothing in the khata supports a tip, there is none
 - Questions such as "Ramesh ka kitna baaki hai?"
 - Order list the shopkeeper can send on WhatsApp, and what sells fast, is stuck, or customers ask for
-- The evening check, inside the app with our own voice loop
+- The evening check as a live call in the browser. Sarvam's voice agent listens and speaks, and Galla's server writes every sentence it says. When the line is busy or drops, the same check goes on in the app with buttons and typing
 - "Roz call karo": pick the time and days, pause or stop. Galla rings inside the open app and tries once more after 20 minutes. Past calls show what each one wrote. It does not ring a phone yet, and the screen says so
 - Notes taken without network are kept on the phone and sent later
 - Download or delete everything
@@ -46,10 +46,21 @@ These are screenshots of the running app with made-up names and money.
 | Sarvam 105B | Turns the words into a draft entry, and reads pasted messages. It also wrote the first draft of the app's text in nine languages |
 | Token Factory (Gemma 4) | Reads the words only when Sarvam 105B fails or takes over 8 seconds |
 | Content Studio (Dubbing API) | The voice in the 20-second how-to video, dubbed from Hindi into ten languages. [Files below](#what-content-studio-made) |
+| Voice Agents | Holds the evening check as a live call: hears the shopkeeper and says Galla's reply about a second later. [How it is kept honest](#the-live-call) |
 | Sarvam Prism | Second opinion on whether money came in or went out |
 | Bulbul v4 Flash | Reads cards and answers aloud, with a voice for each language |
 | Dictate | Splits a recording of the whole day into one line for each thing that happened |
 | Document AI Extract | Reads a photo or PDF of a bill or loan paper into a draft entry |
+
+### The live call
+
+- The app sends the shopkeeper's words to Galla's server, where the usual rules apply. Only a clear "haan" saves an entry. "Hmm" and silence do not
+- The agent has one tool, `galla_turn`. It asks the server what to say next and can't send words or amounts of its own. It gets in with a pass made for that one call, which stops working after 10 minutes
+- The app plays the agent's voice only when it repeats the server's sentence. If it says anything else, the app stays silent and Bulbul reads the right sentence
+- A call lasts at most 3 minutes, and each minute counts in `DAILY_SPEND_LIMIT_RUPEES`. Live calls stop at three quarters of that limit
+- To use your own agent, fill in the `VOICE_AGENTS_` lines in `.env`. [docs/voice-agent.md](docs/voice-agent.md) has the settings to copy
+
+Code: [web/src/live.ts](web/src/live.ts), [galla/providers/agent.py](galla/providers/agent.py), and the evening call part of [galla/api/app.py](galla/api/app.py)
 
 ### What Content Studio made
 

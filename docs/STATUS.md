@@ -14,7 +14,7 @@ Updated with every feature commit. "Done" means it works in the running app and 
 | Ask a question | Partly | Last buying price |
 | Payment dates and promises | Partly | Loan instalments, end date for "mat yaad dilao" |
 | Tomorrow's plan and shortfall | Partly | Names behind "Aane wala" and "Dene wala", usual daily takings after 7 day closes |
-| Evening call | Partly | Works inside the app with our own voice loop. No phone call, no Voice Agents |
+| Evening call | Partly | Works in the app as a live call with Voice Agents, and with buttons when the line is busy. No phone call: that needs a phone number |
 | Order list by voice | Done | |
 | Fast, stuck and asked-for list | Partly | "Itna mangwa lo", festival note |
 | Test report page | Not started | |
@@ -43,4 +43,5 @@ Updated with every feature commit. "Done" means it works in the running app and 
 | Hindi and nine more Indian languages: speaking, card, voice reply, parchi | Done. Tested live with computer-made speech, not by native speakers. Sarvam Translate was tried and left out because it changed who owed whom |
 | Long end-of-day recording (Dictate) | Done. Tested live in Hindi and Tamil with computer-made speech of up to 34 seconds, not a full 5 minutes |
 | Token Factory backup model (Gemma 4) | Done. Read the same 30 live test sentences right as Sarvam 105B. A real 105B outage was not seen, only simulated |
+| Voice Agents: the evening check as a live call | Done. Tested live in Hindi with computer-made speech: "haan" saves, "nahi", "hmm" and silence do not. Not tested with a real person, on a phone, on a loudspeaker, in a noisy shop or in the other languages |
 | Content Studio: how-to video dubbed from Hindi into ten languages | Done, through the Dubbing API. Each dub was turned back into text and says ₹500, the right name and the right word for yes. Not heard by native speakers, not tried on an iPhone |

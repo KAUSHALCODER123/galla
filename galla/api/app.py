@@ -514,16 +514,21 @@ def agent_turn(body: s.AgentTurn, use: ServicesDep) -> s.AgentSays:
     if call is None:
         raise DeskError("not_found")
     give_up = monotonic() + AGENT_WAITS
+    extra = 0
     while True:
         with use.db.shop(call["shop_id"]) as store:
             row = store.call(call["id"])
             assert row
             fresh = [turn["speech"] for turn in row["turns"][row["agent_heard"]:] if turn["who"] == "galla"]
             if fresh:
-                store.agent_has(call["id"], len(row["turns"]))
+                minutes = max(row["agent_minutes"], ceil((use.now() - row["started_at"]) / timedelta(minutes=1)))
+                extra = minutes - row["agent_minutes"]
+                store.agent_has(call["id"], len(row["turns"]), minutes)
         if fresh or monotonic() > give_up:
             break
         sleep(0.2)
+    if extra and use.agent:
+        use.agent.more_minutes(extra)
     # Nothing new was heard: ask the same thing again.
     return s.AgentSays(say=" ".join(fresh) or row["turns"][-1]["speech"], ended=row["ended_at"] is not None)
 

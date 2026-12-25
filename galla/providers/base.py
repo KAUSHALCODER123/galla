@@ -12,7 +12,11 @@ class ProviderDown(Exception):
 
 class LiveLine(Protocol):
     def open(self) -> str:
-        """The address of a new live call."""
+        """The address of a new live call. Counts its first minute."""
+        ...
+
+    def more_minutes(self, minutes: int) -> None:
+        """The call went on. Counts the minutes after the first."""
         ...
 
 

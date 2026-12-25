@@ -22,8 +22,8 @@ def build(config: Config) -> FastAPI:
                 raise ProviderDown("daily limit")
 
     def charge_call(paise: int) -> None:
-        """Live calls stop at half the day's money, so cards and bills can still be read."""
-        charge(paise, config.daily_spend_limit_paise // 2)
+        """Live calls stop at three quarters of the day's money, so cards and bills can still be read."""
+        charge(paise, config.daily_spend_limit_paise * 3 // 4)
 
     provider: Provider = MockSarvam() if config.mock_sarvam else Sarvam(config.sarvam_api_key, charge)
     live = config.live_calls

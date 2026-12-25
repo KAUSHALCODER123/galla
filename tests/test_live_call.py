@@ -18,11 +18,16 @@ Visit = Callable[[], TestClient]
 class Line:
     def __init__(self, busy: bool = False) -> None:
         self.busy = busy
+        self.minutes = 0
 
     def open(self) -> str:
         if self.busy:
             raise ProviderDown("HTTP 429")
+        self.minutes += 1
         return "wss://example.test/call"
+
+    def more_minutes(self, minutes: int) -> None:
+        self.minutes += minutes
 
 
 @pytest.fixture(autouse=True)
@@ -106,6 +111,17 @@ def test_a_pass_is_for_one_call_and_ten_minutes(live: Live, visit: Visit, clock:
     assert live.agent.get("/api/home").status_code == 401  # a pass is not a sign-in
     clock.forward(minutes=11)
     assert live.agent.post("/api/agent/turn", json={"call_pass": live.opened["call_pass"]}).status_code == 404
+
+
+def test_each_minute_is_counted_once(live: Live, services: Services, clock: Clock) -> None:
+    line = services.agent
+    assert isinstance(line, Line)
+    live.hears("haan")
+    assert line.minutes == 1
+    clock.forward(minutes=2)
+    live.hears("pata nahi")
+    live.hears("nahi")
+    assert line.minutes == 3
 
 
 def test_a_busy_line_leaves_the_call_working_in_the_app(demo: TestClient, services: Services) -> None:
