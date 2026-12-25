@@ -2,10 +2,12 @@ import { useState, type FormEvent } from "react";
 import { useLocation } from "wouter";
 import { api, type Person, type PersonPage } from "../api";
 import { useApp } from "../app";
+import { Icon } from "../icons";
+import { shareParchi, slip } from "../parchi";
 import { Balance, Loaded, Page, Problem, useAction, useLoad } from "../ui";
 
 export function PersonScreen({ id }: { id: string }) {
-  const { say, money } = useApp();
+  const { say, money, me } = useApp();
   const page = useLoad(() => api.person(id));
   const { busy, error, run } = useAction();
   const [, go] = useLocation();
@@ -15,6 +17,11 @@ export function PersonScreen({ id }: { id: string }) {
       <Loaded from={page}>{({ person, dues, entries }) => (
         <>
           <p className="big"><Balance paise={person.balance} /></p>
+          {slip(person.balance, entries) && (
+            <button className="button main wide" disabled={busy} onClick={() => void run(() => shareParchi(me.shop, person, entries, say))}>
+              <Icon name="share" />{say("parchi")}
+            </button>
+          )}
           {dues.length > 0 && (
             <section>
               <h2>{say("dues")}</h2>

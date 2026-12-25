@@ -1,10 +1,14 @@
 """Every sentence Galla says. One place, so tone and safety rules are easy to check.
 
 Each row is (Hinglish, Hindi, English). Hinglish is shown in Roman letters and spoken from the Hindi row.
+The other nine languages are in lang/<code>.json, one file each, with the same keys and blanks.
 Never accuse anyone, never say "defaulter", never call money movement profit.
 """
+import json
 from datetime import date
 from enum import StrEnum
+from functools import cache
+from pathlib import Path
 
 from pydantic import BaseModel
 
@@ -16,6 +20,20 @@ class Lang(StrEnum):
     HINGLISH = "hi-Latn"
     HINDI = "hi"
     ENGLISH = "en"
+    BENGALI = "bn"
+    GUJARATI = "gu"
+    KANNADA = "kn"
+    MALAYALAM = "ml"
+    MARATHI = "mr"
+    ODIA = "od"
+    PUNJABI = "pa"
+    TAMIL = "ta"
+    TELUGU = "te"
+
+    @property
+    def spoken_code(self) -> str:
+        """What Sarvam calls the language, such as ta-IN."""
+        return f"{self.value.split('-')[0]}-IN"
 
 
 class Spoken(BaseModel):
@@ -209,7 +227,43 @@ _MONTHS = (
 )
 
 
+# Monday to Sunday, then January to December.
+_CALENDAR = {
+    Lang.BENGALI: ("সোমবার মঙ্গলবার বুধবার বৃহস্পতিবার শুক্রবার শনিবার রবিবার",
+                   "জানুয়ারি ফেব্রুয়ারি মার্চ এপ্রিল মে জুন জুলাই আগস্ট সেপ্টেম্বর অক্টোবর নভেম্বর ডিসেম্বর"),
+    Lang.GUJARATI: ("સોમવાર મંગળવાર બુધવાર ગુરુવાર શુક્રવાર શનિવાર રવિવાર",
+                    "જાન્યુઆરી ફેબ્રુઆરી માર્ચ એપ્રિલ મે જૂન જુલાઈ ઑગસ્ટ સપ્ટેમ્બર ઑક્ટોબર નવેમ્બર ડિસેમ્બર"),
+    Lang.KANNADA: ("ಸೋಮವಾರ ಮಂಗಳವಾರ ಬುಧವಾರ ಗುರುವಾರ ಶುಕ್ರವಾರ ಶನಿವಾರ ಭಾನುವಾರ",
+                   "ಜನವರಿ ಫೆಬ್ರವರಿ ಮಾರ್ಚ್ ಏಪ್ರಿಲ್ ಮೇ ಜೂನ್ ಜುಲೈ ಆಗಸ್ಟ್ ಸೆಪ್ಟೆಂಬರ್ ಅಕ್ಟೋಬರ್ ನವೆಂಬರ್ ಡಿಸೆಂಬರ್"),
+    Lang.MALAYALAM: ("തിങ്കളാഴ്ച ചൊവ്വാഴ്ച ബുധനാഴ്ച വ്യാഴാഴ്ച വെള്ളിയാഴ്ച ശനിയാഴ്ച ഞായറാഴ്ച",
+                     "ജനുവരി ഫെബ്രുവരി മാർച്ച് ഏപ്രിൽ മേയ് ജൂൺ ജൂലൈ ഓഗസ്റ്റ് സെപ്റ്റംബർ ഒക്ടോബർ നവംബർ ഡിസംബർ"),
+    Lang.MARATHI: ("सोमवार मंगळवार बुधवार गुरुवार शुक्रवार शनिवार रविवार",
+                   "जानेवारी फेब्रुवारी मार्च एप्रिल मे जून जुलै ऑगस्ट सप्टेंबर ऑक्टोबर नोव्हेंबर डिसेंबर"),
+    Lang.ODIA: ("ସୋମବାର ମଙ୍ଗଳବାର ବୁଧବାର ଗୁରୁବାର ଶୁକ୍ରବାର ଶନିବାର ରବିବାର",
+                "ଜାନୁଆରୀ ଫେବୃଆରୀ ମାର୍ଚ୍ଚ ଅପ୍ରେଲ ମଇ ଜୁନ ଜୁଲାଇ ଅଗଷ୍ଟ ସେପ୍ଟେମ୍ବର ଅକ୍ଟୋବର ନଭେମ୍ବର ଡିସେମ୍ବର"),
+    Lang.PUNJABI: ("ਸੋਮਵਾਰ ਮੰਗਲਵਾਰ ਬੁੱਧਵਾਰ ਵੀਰਵਾਰ ਸ਼ੁੱਕਰਵਾਰ ਸ਼ਨੀਵਾਰ ਐਤਵਾਰ",
+                   "ਜਨਵਰੀ ਫ਼ਰਵਰੀ ਮਾਰਚ ਅਪ੍ਰੈਲ ਮਈ ਜੂਨ ਜੁਲਾਈ ਅਗਸਤ ਸਤੰਬਰ ਅਕਤੂਬਰ ਨਵੰਬਰ ਦਸੰਬਰ"),
+    Lang.TAMIL: ("திங்கள் செவ்வாய் புதன் வியாழன் வெள்ளி சனி ஞாயிறு",
+                 "ஜனவரி பிப்ரவரி மார்ச் ஏப்ரல் மே ஜூன் ஜூலை ஆகஸ்ட் செப்டம்பர் அக்டோபர் நவம்பர் டிசம்பர்"),
+    Lang.TELUGU: ("సోమవారం మంగళవారం బుధవారం గురువారం శుక్రవారం శనివారం ఆదివారం",
+                  "జనవరి ఫిబ్రవరి మార్చి ఏప్రిల్ మే జూన్ జులై ఆగస్టు సెప్టెంబర్ అక్టోబర్ నవంబర్ డిసెంబర్"),
+}
+
+
+@cache
+def _written_in(lang: Lang) -> dict[str, str]:
+    found: dict[str, str] = json.loads((Path(__file__).parent / "lang" / f"{lang.value}.json").read_text(encoding="utf-8"))
+    return found
+
+
+def template(key: str, lang: Lang) -> str:
+    return MESSAGES[key][_COLUMN[lang]] if lang in _COLUMN else _written_in(lang)[key]
+
+
 def show_date(day: date, lang: Lang) -> str:
+    if lang in _CALENDAR:
+        weekdays, months = (names.split() for names in _CALENDAR[lang])
+        return f"{weekdays[day.weekday()]} {day.day} {months[day.month - 1]}"
     month = _MONTHS[day.month - 1][1 if lang is Lang.HINDI else 0]
     return f"{_WEEKDAYS[day.weekday()][_COLUMN[lang]]} {day.day} {month}"
 
@@ -218,15 +272,15 @@ def _value(value: Value, lang: Lang, aloud: bool) -> str:
     if isinstance(value, Phrase):
         return _fill(value, lang, aloud)
     if isinstance(value, Rupees):
-        return in_words(value) if aloud and lang is not Lang.ENGLISH else in_digits(value)
+        # Bulbul reads ₹2,500 out in every other language. Only Hindi gets our own words, for "ढाई हज़ार".
+        return in_words(value) if aloud and lang is Lang.HINDI else in_digits(value)
     if isinstance(value, date):
         return show_date(value, lang)
     return str(value)
 
 
 def _fill(phrase: Phrase, lang: Lang, aloud: bool) -> str:
-    template = MESSAGES[phrase.key][_COLUMN[lang]]
-    return template.format(**{name: _value(value, lang, aloud) for name, value in phrase.args.items()})
+    return template(phrase.key, lang).format(**{name: _value(value, lang, aloud) for name, value in phrase.args.items()})
 
 
 def show(phrase: Phrase, lang: Lang) -> str:

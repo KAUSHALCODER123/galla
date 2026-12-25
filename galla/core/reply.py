@@ -17,7 +17,7 @@ _POLITE = {key(w) for w in "ji hai he bhai bhaiya beta likho likh do dijiye de l
 
 
 def read_reply(text: str) -> Reply:
-    words = keys(text)  # a number counts as extra: "500 nahi 600" is a correction, not a no
+    words = [w for w in keys(text) if w not in ".,!;"]  # a number counts as extra: "500 nahi 600" is a correction, not a no
     yes = any(w in _YES for w in words)
     no = any(w in _NO for w in words)
     extra = any(w not in _YES | _NO | _POLITE for w in words)

@@ -8,12 +8,14 @@ Being built for the Sarvam Year-End Hackathon 2026, "Save More Money" track.
 
 ![Speak, check the card, see tomorrow's money](docs/screens/speak-check-plan.png)
 ![The khata, one person's history, and undo](docs/screens/khata.png)
+![A card in Bengali, a khata in Tamil, a saved entry in Marathi and a parchi in Punjabi](docs/screens/languages.png)
 
 These are screenshots of the running app with made-up names and money.
 
 ## What works today
 
-- Speak or type in Hindi, Hinglish or English, and get a card to check
+- Speak or type in Hindi, Hinglish, English, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil or Telugu, and get a card to check. Buttons, answers and the voice use the same language
+- A parchi: a receipt picture the shopkeeper sends to a customer from the phone's own share menu
 - Nothing is written without a clear "haan", spoken or tapped
 - If a name, amount, direction or date is unclear, it asks one short question
 - Photo or PDF of a bill, EMI or loan paper becomes a card with the name, amount and last date
@@ -31,11 +33,13 @@ These are screenshots of the running app with made-up names and money.
 
 | Product | Its job in Galla |
 |---|---|
-| Saaras v4 | Turns speech into words |
-| Sarvam 105B | Turns the words into a draft entry |
+| Saaras v4 | Turns speech into words, in 11 languages |
+| Sarvam 105B | Turns the words into a draft entry. It also wrote the first draft of the app's text in nine languages |
 | Sarvam Prism | Second opinion on whether money came in or went out |
-| Bulbul v4 Flash | Reads cards and answers aloud |
+| Bulbul v4 Flash | Reads cards and answers aloud, with a voice for each language |
 | Document AI Extract | Reads a photo or PDF of a bill or loan paper into a draft entry |
+
+We tried Sarvam Translate for the app's text and answers and left it out. It changed who owed whom in several money sentences, so those are written in advance and only the names and amounts are filled in.
 
 The model never decides an amount. Our own code reads every amount again from the shopkeeper's words, and asks if the two differ.
 
@@ -86,6 +90,8 @@ Then, in a second terminal:
 
 ## Not tested yet
 
-- Real shopkeepers' voices, noisy shops and Marathi. Live voice was tested with computer-made Hindi speech
+- Real shopkeepers' voices and noisy shops. Every language was tested live, but with computer-made speech
+- The text in the nine newer languages has not been read by a native speaker
+- Amounts typed as words in those nine languages. Spoken amounts arrive as digits; typed words are asked again
 - A real Android phone
 - Handwritten, crumpled or badly lit bills. Document AI was tested live on one clean, computer-made bill

@@ -510,6 +510,8 @@ export interface components {
             /** Understood */
             understood: boolean;
             done: components["schemas"]["Spoken"] | null;
+            /** Person */
+            person?: string | null;
         };
         /** Body_read_bill_api_bills_post */
         Body_read_bill_api_bills_post: {
@@ -607,6 +609,8 @@ export interface components {
         /** Done */
         Done: {
             say: components["schemas"]["Spoken"];
+            /** Person */
+            person?: string | null;
         };
         /** DueOut */
         DueOut: {
@@ -677,7 +681,7 @@ export interface components {
          * Lang
          * @enum {string}
          */
-        Lang: "hi-Latn" | "hi" | "en";
+        Lang: "hi-Latn" | "hi" | "en" | "bn" | "gu" | "kn" | "ml" | "mr" | "od" | "pa" | "ta" | "te";
         /** LineOut */
         LineOut: {
             /**

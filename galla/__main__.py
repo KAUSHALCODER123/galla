@@ -50,8 +50,8 @@ def live() -> None:
         print(f"ok   {name} ({time.monotonic() - started:.1f}s): {shown}")
         return result
 
-    audio = step("Bulbul v4 Flash, text to speech", lambda: sarvam.speak("रमेश को ढाई हज़ार का सामान उधार दिया", False))
-    words = step("Saaras v4, speech to text", lambda: sarvam.transcribe(audio or b"", "audio/wav", ["Ramesh"]))
+    audio = step("Bulbul v4 Flash, text to speech", lambda: sarvam.speak("रमेश को ढाई हज़ार का सामान उधार दिया", "hi-IN"))
+    words = step("Saaras v4, speech to text", lambda: sarvam.transcribe(audio or b"", "audio/wav", ["Ramesh"], None))
     heard = step("Sarvam 105B, words to a draft", lambda: sarvam.understand(words))
     if [(e.type, e.amount_rupees) for e in heard.entries] != [("credit_sale", 2500)]:
         raise SystemExit("FAIL Sarvam 105B read the sentence wrongly")

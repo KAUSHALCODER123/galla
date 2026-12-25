@@ -141,10 +141,12 @@ class Answered(BaseModel):
     card: CardOut | None
     understood: bool
     done: Spoken | None
+    person: UUID | None = None
 
 
 class Done(BaseModel):
     say: Spoken
+    person: UUID | None = None  # whose khata changed, for a parchi
 
 
 class TaskOut(BaseModel):

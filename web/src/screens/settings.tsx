@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { useLocation } from "wouter";
-import { api } from "../api";
+import { api, type Lang } from "../api";
 import { useApp } from "../app";
 import { forgetAll } from "../outbox";
 import { Page, Problem, useAction } from "../ui";
-import { LANGUAGES } from "../words";
+import { LANGUAGES, webCode } from "../words";
 
 export function SettingsScreen() {
   const { say, me, refresh } = useApp();
@@ -31,11 +31,9 @@ export function SettingsScreen() {
   return (
     <Page title={say("settings")} back={() => go("/")}>
       <form className="fields" onSubmit={save} onChange={() => setSaved(false)}>
-        <div className="choice" role="group" aria-label={say("language")}>
-          {LANGUAGES.map(([code, name]) => (
-            <button type="button" key={code} lang={code} aria-pressed={language === code} onClick={() => { setLanguage(code); setSaved(false); }}>{name}</button>
-          ))}
-        </div>
+        <label>{say("language")}<select value={language} onChange={(e) => setLanguage(e.target.value as Lang)}>
+          {LANGUAGES.map(([code, name]) => <option key={code} value={code} lang={webCode(code)}>{name}</option>)}
+        </select></label>
         <label>{say("call_time")}<input type="time" required value={time} onChange={(e) => setTime(e.target.value)} /></label>
         <label>{say("keep_aside")}<small>{say("keep_help")}</small>
           <input inputMode="numeric" value={aside} placeholder="₹" onChange={(e) => setAside(e.target.value.replace(/\D/g, "").slice(0, 6))} /></label>

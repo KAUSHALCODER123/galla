@@ -293,3 +293,11 @@ def test_totals_always_equal_the_entries(services: Services, moves: list[tuple[E
         person = store.person(party)
         assert person and int(person["balance"]) == owed
         assert store.moved_since(now - timedelta(days=1))[0] == cash
+
+
+def test_after_a_yes_the_app_knows_whose_parchi_to_offer(demo: TestClient) -> None:
+    ramesh = person_id(demo, "Ramesh")
+    assert confirm(demo, only_card(demo, CREDIT)).json()["person"] == ramesh
+    assert answer(demo, only_card(demo, "Ramesh ne do sau wapas diya"), "haan")["person"] == ramesh
+    assert answer(demo, only_card(demo, CREDIT), "nahi")["person"] is None
+    assert confirm(demo, only_card(demo, "Bijli ka bill 800 diya")).json()["person"] is None

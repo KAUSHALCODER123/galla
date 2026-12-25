@@ -20,10 +20,12 @@ log = logging.getLogger("galla.sarvam")
 RETRY = {429, 500, 502, 503, 504}
 
 PROMPT = """You listen to an Indian shopkeeper and note down what they said, as JSON. The words may be
-Hindi, Hinglish, Marathi or English, in either script.
+in Hindi, Hinglish, English, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil or
+Telugu, in any script.
 
 Copy party_text, amount_text, due_text, happened_text, item_text and source_words exactly as they were
-said, letter for letter. Do not translate, tidy or change script. Leave out any field that was not
+said, letter for letter. Do not translate, tidy or change script. Leave the ending off a name:
+"Ramesh-க்கு" and "Ramesh-কে" are "Ramesh". Leave out any field that was not
 said. Never guess and never calculate. When they correct themselves ("500, nahi nahi, 600"), keep
 only the last version. source_words is the full part of the sentence about that entry.
 happened_text is only a day in the past ("kal", "parso"). due_text is only a day to come.
@@ -81,6 +83,13 @@ EXAMPLES: list[tuple[str, dict[str, Any]]] = [
          "due_text": "Parso", "source_words": "Parso Verma ji ko do hazaar dena hai"}]}),
     ("Grahak bread maang raha tha", {"intent": "record", "stock": [{"type": "asked_for", "item_text": "bread"}]}),
     ("Mohan ne paisa nahi diya", {"intent": "unclear"}),
+    ("Mohan-க்கு ₹900 பொருள் கடனுக்கு கொடுத்தேன், வெள்ளிக்கிழமை தருவார்.", {"intent": "record", "entries": [
+        {"type": "credit_sale", "party_text": "Mohan", "amount_text": "₹900", "amount_rupees": 900,
+         "due_text": "வெள்ளிக்கிழமை", "source_words": "Mohan-க்கு ₹900 பொருள் கடனுக்கு கொடுத்தேன், வெள்ளிக்கிழமை தருவார்"}]}),
+    ("Mohan ₹300 ফেরত দিয়েছে।", {"intent": "record", "entries": [
+        {"type": "payment_received", "party_text": "Mohan", "amount_text": "₹300", "amount_rupees": 300,
+         "source_words": "Mohan ₹300 ফেরত দিয়েছে"}]}),
+    ("Mohan ఎంత ఇవ్వాలి?", {"intent": "question", "question": {"kind": "balance", "party_text": "Mohan"}}),
 ]
 _TURNS = [{"role": "system", "content": f"{PROMPT}\nShape: {json.dumps(Heard.model_json_schema())}"}]
 for _said, _heard in EXAMPLES:
@@ -113,6 +122,13 @@ BILL_SCHEMA = {"type": "object", "properties": {
         "amount": {"type": "number", "description": "Amount of this row in rupees"},
     }}},
 }}
+# Most replies take under a second, but on 26 Dec 2026 one in sixteen took 18. Asking again is quicker.
+HEARING = 7
+VOICES = {
+    "bn-IN": "arnab_bn_conversation", "gu-IN": "bhavik_gu_conversation", "kn-IN": "chetan_kn_conversation",
+    "ml-IN": "sreejith_ml_customer", "mr-IN": "nilesh_mr_conversation", "od-IN": "manas_or_customer",
+    "pa-IN": "anand_pa_conversation", "ta-IN": "arun_ta_customer", "te-IN": "srinath_te_customer",
+}
 SURE = 0.8  # below this the shopkeeper is asked
 FILE_NAMES = {"image/jpeg": "bill.jpg", "image/png": "bill.png", "application/pdf": "bill.pdf"}
 
@@ -121,15 +137,16 @@ class Sarvam:
     def __init__(self, api_key: str, charge: Callable[[int], None]) -> None:
         """`charge` records an estimated cost in paise and raises ProviderDown over the daily limit."""
         self._charge = charge
-        self._http = httpx.Client(base_url=BASE, headers={"api-subscription-key": api_key}, timeout=20)
+        self._http = httpx.Client(base_url=BASE, headers={"api-subscription-key": api_key})
 
     def _post(self, path: str, **request: Any) -> dict[str, Any]:
         return self._ask("POST", path, **request)
 
-    def _ask(self, method: str, path: str, **request: Any) -> dict[str, Any]:
+    def _ask(self, method: str, path: str, timeout: float = 20, **request: Any) -> dict[str, Any]:
         for attempt in range(3):
             try:
-                response = self._http.request(method, path, **request)
+                patience = max(timeout, 20) if attempt == 2 else timeout
+                response = self._http.request(method, path, timeout=patience, **request)
             except httpx.TransportError as error:
                 if attempt == 2:
                     raise ProviderDown("network") from error
@@ -144,7 +161,7 @@ class Sarvam:
             time.sleep(0.4 * 2**attempt + random.random() * 0.2)
         raise ProviderDown("gave up")
 
-    def transcribe(self, audio: bytes, mime: str, names: list[str]) -> str:
+    def transcribe(self, audio: bytes, mime: str, names: list[str], language: str | None) -> str:
         self._charge(25)  # at most 30 seconds at ₹0.49 a minute
         body = self._post(
             "/speech-to-text",
@@ -153,7 +170,9 @@ class Sarvam:
                 "model": "saaras:v4",
                 "mode": "codemix",
                 "keyterms": json.dumps([n[:64] for n in names[:50]], ensure_ascii=False),
+                **({"language_code": language} if language else {}),
             },
+            timeout=HEARING,
         )
         return str(body.get("transcript") or "").strip()
 
@@ -226,15 +245,15 @@ class Sarvam:
         except (KeyError, TypeError, AttributeError, ValidationError) as error:
             raise ProviderDown("unreadable document") from error
 
-    def speak(self, speech: str, english: bool) -> bytes | None:
+    def speak(self, speech: str, language: str) -> bytes | None:
         self._charge(max(1, len(speech) // 5))  # ₹2 per 1,000 characters
         body = self._post(
             "/text-to-speech",
             json={
                 "text": speech[:2500],
-                "language_code": "en-IN" if english else "hi-IN",
+                "language_code": language,
                 "model": "bulbul:v4-flash",
-                "speaker": "shubh_enhi_ads",
+                "speaker": VOICES.get(language, "shubh_enhi_ads"),
             },
         )
         return base64.b64decode(body["audios"][0])

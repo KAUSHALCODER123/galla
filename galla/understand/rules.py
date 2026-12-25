@@ -10,6 +10,7 @@ from ..core.amounts import is_amount_word, parse_amount
 from ..core.dates import ANY_DATE_WORD
 from ..core.entries import EntryType
 from ..core.names import HONORIFICS
+from ..core.native import only_digits
 from ..core.reply import Reply, read_reply
 from ..core.script import key, tokens
 from .heard import Heard, HeardEntry, HeardQuestion, HeardStock, Intent, QuestionKind, StockType
@@ -40,7 +41,7 @@ OLD_DEBT = _w("purana purane purani pehle")
 ORDER = _w("mangwana mangwao mangao order mangana mangwa")
 INTEREST = _w("byaaj byaj vyaj interest")
 
-NE, KO, SE, OF = _w("ne"), _w("ko la"), _w("se kadun"), _w("ka ki ke")
+NE, KO, SE, OF = _w("ne unhone"), _w("ko la"), _w("se kadun"), _w("ka ki ke")
 PARTICLES = NE | KO | SE | OF
 _NOT_A_NAME = (
     PARTICLES | GOODS | CREDIT | CASH | BANK | BACK | GAVE | TOOK | CAME | WILL | KG | SPEND | HOME | OWN | SALES
@@ -95,6 +96,8 @@ def _amount(clause: Clause) -> tuple[str, range] | None:
                 i += 2
         elif following in KG or following in _w("tareekh tarikh din hafte january december"):
             continue
+        if only_digits(clause.text) and not clause.words[start][0].isdigit():
+            continue
         runs.append(range(start, i))
     if not runs:
         return None
@@ -129,6 +132,16 @@ def _named(clause: Clause, particles: frozenset[str]) -> str | None:
     return None
 
 
+def _first_name(clause: Clause) -> str | None:
+    """Southern and eastern languages have no word for "ne": the giver simply comes first."""
+    name: list[str] = []
+    for word, k in zip(clause.words, clause.keys, strict=True):
+        if (k in _NOT_A_NAME and k not in HONORIFICS) or is_amount_word(word) or len(name) == 3:
+            break
+        name.append(word)
+    return " ".join(name) or None
+
+
 def _date_text(clause: Clause) -> str | None:
     found = [i for i, k in enumerate(clause.keys) if k in ANY_DATE_WORD and k not in _w("abhi")]
     if not found:
@@ -147,6 +160,8 @@ def _entry(clause: Clause) -> HeardEntry | None:
     amount = _amount(clause)
     giver, receiver, source = _named(clause, NE), _named(clause, KO), _named(clause, SE)
     owner = _named(clause, OF)
+    if clause.has(_w("unhone")) and not (giver or receiver or source):
+        giver = _first_name(clause)
     party = giver or receiver or source or owner
     has = clause.has
     kind: EntryType | str = "unclear"
@@ -163,7 +178,7 @@ def _entry(clause: Clause) -> HeardEntry | None:
         due, happened = happened, None
     elif has(NOT):
         return None  # "paisa nahi diya" is news, not money
-    elif has(_w("galla galle gulle")) and not has(GAVE, TOOK):
+    elif has(_w("galla galle gulle box")) and not has(GAVE, TOOK):
         kind, party = "cash_count", None
     elif has(SALES):
         kind, party = E.DAILY_SALES, None
@@ -266,6 +281,8 @@ def _stock(clause: Clause) -> HeardStock | None:
 def _question(clause: Clause) -> HeardQuestion:
     has = clause.has
     party = _named(clause, OF | KO | SE)
+    if party is None and only_digits(clause.text) and has(_w("dena lena")):
+        party = _first_name(clause)
     kind = QuestionKind.UNSUPPORTED
     if has(_w("kisko")) and has(_w("dena deni")):
         kind = QuestionKind.WHO_TO_PAY
@@ -307,7 +324,12 @@ def _clauses(text: str) -> list[Clause]:
     return joined
 
 
+_NAME_THEN_PAUSE = re.compile(r"^(\s*[A-Za-z]+),(?=\s*\S)")
+
+
 def understand(text: str) -> Heard:
+    if only_digits(text):  # Saaras writes a pause after the name as a comma: "Sunita, ₹200 ফেরত দিয়েছে"
+        text = _NAME_THEN_PAUSE.sub(r"\1", text)
     reply = read_reply(text)
     if reply is not Reply.UNCLEAR:
         intent = Intent.CONFIRM if reply is Reply.YES else Intent.REJECT

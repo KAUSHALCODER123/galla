@@ -7,7 +7,7 @@ import { sayAloud } from "./voice";
 
 type Hooks = {
   onChange: (card: Card) => void;
-  onClosed: (said: Spoken | null, spoken: boolean) => void;
+  onClosed: (said: Spoken | null, spoken: boolean, person: string | null) => void;
   /** Words that don't fit a card with nothing left to ask are a new note. */
   onOther?: (words: string) => Promise<void>;
 };
@@ -19,8 +19,8 @@ export function useAnswer(card: Card | undefined, { onChange, onClosed, onOther 
 
   const answer = async (to: Card, words: string, spoken: boolean) => {
     setMissed(false);
-    const { card: next, understood, done } = await api.answer(to, words);
-    if (!next) return onClosed(done, spoken);
+    const { card: next, understood, done, person } = await api.answer(to, words);
+    if (!next) return onClosed(done, spoken, person ?? null);
     if (!understood && !to.question && onOther) return onOther(words);
     setMissed(!understood);
     onChange(next);

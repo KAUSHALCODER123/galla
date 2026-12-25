@@ -6,7 +6,7 @@ import { Icon } from "./icons";
 import { Problem, useAction } from "./ui";
 import { sayAloud } from "./voice";
 
-type Props = { card: Card; aloud: boolean; missed: boolean; onChange: (card: Card) => void; onClosed: (said: Spoken | null) => void; onStale: () => void };
+type Props = { card: Card; aloud: boolean; missed: boolean; onChange: (card: Card) => void; onClosed: (said: Spoken | null, person?: string | null) => void; onStale: () => void };
 
 export function ConfirmCard({ card, aloud, missed, onChange, onClosed, onStale }: Props) {
   const { say, money, me } = useApp();
@@ -22,9 +22,9 @@ export function ConfirmCard({ card, aloud, missed, onChange, onClosed, onStale }
     }
   });
   const answer = (words: string) => act(async () => {
-    const { card: next, understood, done } = await api.answer(card, words);
+    const { card: next, understood, done, person } = await api.answer(card, words);
     setLost(!understood);
-    if (!next) return onClosed(done);
+    if (!next) return onClosed(done, person);
     onChange(next);
     if (aloud) void sayAloud(next.say, me.language);
   });
@@ -67,7 +67,7 @@ export function ConfirmCard({ card, aloud, missed, onChange, onClosed, onStale }
             </div>
           )}
           <button className="button main wide" disabled={busy}
-            onClick={() => void act(async () => onClosed((await api.confirm(card)).say))}>{say("yes")}</button>
+            onClick={() => void act(async () => { const { say: said, person } = await api.confirm(card); onClosed(said, person); })}>{say("yes")}</button>
         </>
       )}
       {(lost || missed) && <p className="note warn" role="status">{say("not_got")}</p>}

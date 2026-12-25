@@ -63,8 +63,8 @@ def test_over_the_daily_limit_nothing_is_sent() -> None:
 
     client = sarvam(never, limit)
     calls: list[Callable[[], object]] = [
-        lambda: client.transcribe(b"x", "audio/wav", []), lambda: client.understand("x"),
-        lambda: client.movements(["x"]), lambda: client.speak("x", False),
+        lambda: client.transcribe(b"x", "audio/wav", [], None), lambda: client.understand("x"),
+        lambda: client.movements(["x"]), lambda: client.speak("x", "hi-IN"),
     ]
     for call in calls:
         with pytest.raises(ProviderDown, match="daily limit"):

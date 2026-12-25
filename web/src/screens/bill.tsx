@@ -45,13 +45,13 @@ export function BillScreen() {
     event.target.value = ""; // so the same photo can be picked again
     if (file) void take(file);
   };
-  const closed = (done: Spoken | null, spoken = true) => {
+  const closed = (done: Spoken | null, _person?: string | null, spoken = true) => {
     setCard(undefined);
     setSaid(done);
     if (!done) return go("/");
     if (spoken) void sayAloud(done, me.language);
   };
-  const bar = useAnswer(card, { onChange: setCard, onClosed: closed });
+  const bar = useAnswer(card, { onChange: setCard, onClosed: (done, spoken) => closed(done, null, spoken) });
 
   return (
     <Page title={say("bill")} back={() => go("/")}>

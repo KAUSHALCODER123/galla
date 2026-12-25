@@ -1,6 +1,15 @@
-// Words on the screen, in the three languages the app offers: Hinglish, Hindi, English.
+// Words on the screen: Hinglish, Hindi and English here, nine more languages in lang/<code>.json.
 // Sentences about money come from the server (galla/say.py), never from here.
 import type { Lang } from "./api";
+import bn from "./lang/bn.json";
+import gu from "./lang/gu.json";
+import kn from "./lang/kn.json";
+import ml from "./lang/ml.json";
+import mr from "./lang/mr.json";
+import od from "./lang/od.json";
+import pa from "./lang/pa.json";
+import ta from "./lang/ta.json";
+import te from "./lang/te.json";
 
 const WORDS = {
   khata: ["Khata", "खाता", "Khata"],
@@ -27,6 +36,12 @@ const WORDS = {
   optional: ["Zaroori nahi", "ज़रूरी नहीं", "Optional"],
   start: ["Shuru karein", "शुरू करें", "Start"],
   sign_in: ["Andar jaayein", "अंदर जाएँ", "Sign in"],
+
+  parchi: ["Parchi", "पर्ची", "Receipt"],
+  slip_before: ["Pehle ka baaki", "पहले का बाकी", "Earlier balance"],
+  slip_credit: ["Udhaar", "उधार", "On credit"],
+  slip_paid: ["Jama", "जमा", "Paid"],
+  slip_left: ["Kul baaki", "कुल बाकी", "Balance to pay"],
 
   need: ["Kal dena hai", "कल देना है", "To pay tomorrow"],
   set_aside: ["Alag rakhna hai", "अलग रखना है", "To set aside"],
@@ -147,10 +162,16 @@ const WORDS = {
 
 export type Word = keyof typeof WORDS;
 export type Say = (word: Word) => string;
-const COLUMN: Record<Lang, 0 | 1 | 2> = { "hi-Latn": 0, hi: 1, en: 2 };
-export const LANGUAGES: [Lang, string][] = [["hi-Latn", "Hinglish"], ["hi", "हिन्दी"], ["en", "English"]];
+const COLUMN = { "hi-Latn": 0, hi: 1, en: 2 } as const;
+const FILES: Record<Exclude<Lang, keyof typeof COLUMN>, Record<Word, string>> = { bn, gu, kn, ml, mr, od, pa, ta, te };
+export const LANGUAGES: [Lang, string][] = [
+  ["hi-Latn", "Hinglish"], ["hi", "हिन्दी"], ["en", "English"], ["bn", "বাংলা"], ["gu", "ગુજરાતી"], ["kn", "ಕನ್ನಡ"],
+  ["ml", "മലയാളം"], ["mr", "मराठी"], ["od", "ଓଡ଼ିଆ"], ["pa", "ਪੰਜਾਬੀ"], ["ta", "தமிழ்"], ["te", "తెలుగు"],
+];
+/** The code phones and browsers know. Sarvam says "od" for Odia, the web says "or". */
+export const webCode = (lang: Lang): string => (lang === "od" ? "or" : lang);
 
-export const speak = (lang: Lang): Say => (word) => WORDS[word][COLUMN[lang]];
+export const speak = (lang: Lang): Say => (word) => (lang in COLUMN ? WORDS[word][COLUMN[lang as keyof typeof COLUMN]] : FILES[lang as keyof typeof FILES][word]);
 export const problem = (say: Say, code: string): string =>
   say((`err_${code}` in WORDS ? `err_${code}` : "err_error") as Word);
 

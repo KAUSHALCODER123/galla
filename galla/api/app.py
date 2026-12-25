@@ -143,6 +143,11 @@ def say_words(body: s.Say, shop: ShopDep) -> s.Heard:
     return _heard(reaction, shop.lang)
 
 
+def _hint(lang: Lang) -> str | None:
+    """Hindi, Hinglish and English speakers mix languages, so there Saaras decides for itself."""
+    return None if lang in (Lang.HINGLISH, Lang.HINDI, Lang.ENGLISH) else lang.spoken_code
+
+
 def _listen(shop: Shop, audio: UploadFile) -> str:
     """Speech to text. The audio is never stored."""
     shop.services.voice.check(str(shop.id))
@@ -154,7 +159,7 @@ def _listen(shop: Shop, audio: UploadFile) -> str:
     if mime not in AUDIO_TYPES or not data or len(data) > MAX_AUDIO:
         raise DeskError("bad_audio")
     try:
-        return shop.services.provider.transcribe(data, mime, shop.desk().names())
+        return shop.services.provider.transcribe(data, mime, shop.desk().names(), _hint(shop.lang))
     except ProviderDown as error:
         raise DeskError("voice_down") from error
 
@@ -220,8 +225,8 @@ def transcribe(audio: Annotated[UploadFile, File()], shop: ShopDep) -> s.CallWor
 
 
 @lru_cache(maxsize=256)
-def _speech(use: Services, speech: str, english: bool) -> bytes | None:
-    return use.provider.speak(speech, english)
+def _speech(use: Services, speech: str, language: str) -> bytes | None:
+    return use.provider.speak(speech, language)
 
 
 @post("/api/speech", response_class=Response, responses={200: {"content": {"audio/wav": {}}}, 204: {}})
@@ -229,13 +234,20 @@ def speech(body: s.SpeechIn, shop: ShopDep) -> Response:
     """Audio for a sentence. 204 means: use the phone's own voice."""
     shop.services.voice.check(str(shop.id))
     try:
-        audio = _speech(shop.services, body.speech, shop.lang is Lang.ENGLISH)
+        audio = _speech(shop.services, body.speech, shop.lang.spoken_code)
     except ProviderDown:
         audio = None
     return Response(audio, media_type="audio/wav") if audio else Response(status_code=204)
 
 
 # --- cards ----------------------------------------------------------------------------------
+
+
+def _whose(shop: Shop, draft_id: UUID) -> UUID | None:
+    """The one person whose khata this card changed."""
+    with shop.open() as store:
+        people = {e["party_id"] for e in store.entries_of_draft(draft_id)}
+    return people.pop() if len(people) == 1 else None
 
 
 @post("/api/drafts/{draft_id}/answer")
@@ -245,6 +257,7 @@ def answer(draft_id: UUID, body: s.Answer, shop: ShopDep) -> s.Answered:
         card=view.card(after.card, shop.lang) if after.card else None,
         understood=after.understood,
         done=view.spoken(after.done, shop.lang) if after.done else None,
+        person=None if after.card else _whose(shop, draft_id),
     )
 
 
@@ -255,7 +268,8 @@ def choose_pot(draft_id: UUID, body: s.PotChoice, shop: ShopDep) -> s.CardOut:
 
 @post("/api/drafts/{draft_id}/confirm")
 def confirm(draft_id: UUID, body: s.Version, shop: ShopDep) -> s.Done:
-    return s.Done(say=view.spoken(shop.desk().confirm(draft_id, body.version, "app"), shop.lang))
+    said = shop.desk().confirm(draft_id, body.version, "app")
+    return s.Done(say=view.spoken(said, shop.lang), person=_whose(shop, draft_id))
 
 
 @post("/api/drafts/{draft_id}/reject")

@@ -1,5 +1,6 @@
 // The mic and the speaker.
 import { api, type Lang, type Spoken } from "./api";
+import { webCode } from "./words";
 
 const LONGEST_MS = 28_000; // Sarvam's quick speech API takes up to 30 seconds
 const FORMATS = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"];
@@ -54,6 +55,6 @@ export async function sayAloud(spoken: Spoken, lang: Lang): Promise<void> {
   }
   if (!("speechSynthesis" in window)) return;
   const words = new SpeechSynthesisUtterance(spoken.speech);
-  words.lang = lang === "en" ? "en-IN" : "hi-IN";
+  words.lang = `${webCode(lang).slice(0, 2)}-IN`;
   window.speechSynthesis.speak(words);
 }

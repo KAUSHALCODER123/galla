@@ -10,7 +10,9 @@ class ProviderDown(Exception):
 
 
 class Provider(Protocol):
-    def transcribe(self, audio: bytes, mime: str, names: list[str]) -> str: ...
+    def transcribe(self, audio: bytes, mime: str, names: list[str], language: str | None) -> str:
+        """`language` is a hint such as ta-IN. Without it a short "yes" can be heard as another language."""
+        ...
 
     def understand(self, words: str) -> Heard: ...
 
@@ -22,6 +24,6 @@ class Provider(Protocol):
         """`once` is the same for a file that is sent again, so it is read and paid for once."""
         ...
 
-    def speak(self, speech: str, english: bool) -> bytes | None:
+    def speak(self, speech: str, language: str) -> bytes | None:
         """WAV audio, or None when the browser should use its own voice."""
         ...

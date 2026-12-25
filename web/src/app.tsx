@@ -10,7 +10,7 @@ import { SettingsScreen } from "./screens/settings";
 import { Start } from "./screens/start";
 import { Stock } from "./screens/stock";
 import { Failed, Loading } from "./ui";
-import { problem, rupees, speak, type Say } from "./words";
+import { problem, rupees, speak, webCode, type Say } from "./words";
 
 type App = {
   me: Me;
@@ -59,7 +59,7 @@ export function Root() {
     return () => window.removeEventListener("signed-out", out);
   }, []);
   useEffect(() => {
-    document.documentElement.lang = lang;
+    document.documentElement.lang = webCode(lang);
     localStorage.setItem("lang", lang);
   }, [lang]);
 

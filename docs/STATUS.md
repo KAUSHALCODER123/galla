@@ -7,8 +7,8 @@ Updated with every feature commit. "Done" means it works in the running app and 
 
 | Feature | State | What is missing |
 |---|---|---|
-| Set up a shop, demo shop, two ways to start without login | Partly | Call permission, days off, opening cash and first names in setup; Marathi |
-| Speak or type an entry | Partly | Hold to talk, "continue" after 25 seconds, Marathi not tested |
+| Set up a shop, demo shop, two ways to start without login | Partly | Call permission, days off, opening cash and first names in setup |
+| Speak or type an entry | Partly | Hold to talk, "continue" after 25 seconds |
 | Every kind of money entry | Partly | `count_adjustment` at day close |
 | Confirm, fix and undo | Partly | Own confirmation for big amounts, fix after saving in one step, "last wala hata do" |
 | Ask a question | Partly | Last buying price |
@@ -34,12 +34,12 @@ Updated with every feature commit. "Done" means it works in the running app and 
 | Order list on WhatsApp | Not started | |
 | "Roz call karo": time, days, pause, stop, past calls | Not started | |
 | Play the original voice note | Not started | |
-| Parchi: a receipt picture to share | Not started | |
+| Parchi: a receipt picture to share | Done | Not tried on a real phone's share menu |
 
 ## Asked for on top of the PRD
 
 | Feature | State |
 |---|---|
-| Ten Indian languages, each tested | Not started |
+| Hindi and nine more Indian languages: speaking, card, voice reply, parchi | Done. Tested live with computer-made speech, not by native speakers. Sarvam Translate was tried and left out because it changed who owed whom |
 | Long end-of-day recording (Dictate) | Not started |
 | Token Factory backup model | Not started |

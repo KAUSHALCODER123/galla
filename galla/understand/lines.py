@@ -6,6 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from ..core.entries import EntryType, Pot
+from ..core.native import number_alone, without_ending
 from ..core.script import keys
 from .heard import Heard, HeardEntry, StockType
 
@@ -107,11 +108,25 @@ def _spoken(text: str | None, transcript: str) -> str | None:
     return text.strip() if text and text.strip() and set(keys(text)) <= said else None
 
 
+def _spoken_name(text: str | None, transcript: str) -> str | None:
+    """Southern languages join "to" and "from" to the name: ரமேஷ் is heard as ரமேஷுக்கு."""
+    if not text or not (name := without_ending(text)):
+        return None
+    said = keys(transcript)
+    if _spoken(name, transcript):
+        return name
+    joined = not name.isascii() and all(
+        len(part) > 2 and any(word.startswith(part) and len(word) - len(part) < 6 for word in said) for part in keys(name)
+    )
+    return name if joined else None
+
+
 def _line(heard: HeardEntry, transcript: str) -> Line:
     words = _spoken(heard.source_words, transcript) or transcript
-    name = _spoken(heard.party_text, transcript)
+    name = _spoken_name(heard.party_text, transcript)
     party = PartyRef(text=name) if name else None
-    amount_text = _spoken(heard.amount_text, transcript)
+    spoken_amount = _spoken(heard.amount_text, transcript)
+    amount_text = number_alone(spoken_amount) if spoken_amount else None
     if heard.type == "cash_count":
         return CountLine(
             amount_text=amount_text, model_rupees=heard.amount_rupees, source_words=words

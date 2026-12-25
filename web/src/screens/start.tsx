@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { api, type Lang, type Me } from "../api";
 import { useAction } from "../ui";
-import { LANGUAGES, problem, speak, type Word } from "../words";
+import { LANGUAGES, problem, speak, webCode, type Word } from "../words";
 
 type Props = { lang: Lang; setLang: (lang: Lang) => void; onEnter: (me: Me) => void };
 
@@ -28,8 +28,10 @@ export function Start({ lang, setLang, onEnter }: Props) {
 
   return (
     <main className="page start">
-      <div className="choice" role="group" aria-label={say("language")}>
-        {LANGUAGES.map(([code, name]) => <button key={code} lang={code} aria-pressed={lang === code} onClick={() => setLang(code)}>{name}</button>)}
+      <div className="fields">
+        <label>{say("language")}<select value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
+          {LANGUAGES.map(([code, name]) => <option key={code} value={code} lang={webCode(code)}>{name}</option>)}
+        </select></label>
       </div>
       <h1 className="brand">Galla</h1>
       <p className="pitch">{say("pitch")}</p>

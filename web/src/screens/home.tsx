@@ -17,6 +17,7 @@ export function HomeScreen() {
   const home = useLoad(api.home);
   const talk = useAction();
   const [reply, setReply] = useState<Spoken | null>(null);
+  const [savedFor, setSavedFor] = useState<string | null>(null);
   const [queue, setQueue] = useState<Note[]>([]);
   const [changed, setChanged] = useState<Card>();
   const [aloud, setAloud] = useState(false);
@@ -41,6 +42,7 @@ export function HomeScreen() {
   const hearNow = async (what: Pick<Note, "words" | "audio">) => {
     const note = newNote(what);
     setReply(null);
+    setSavedFor(null);
     let heard: Heard;
     try {
       heard = await deliver(note);
@@ -62,14 +64,15 @@ export function HomeScreen() {
   const waitingCards = home.data?.open_cards ?? [];
   const oldest = waitingCards[0];
   const card = changed && changed.id === oldest?.id && changed.version > oldest.version ? changed : oldest;
-  const closed = (said: Spoken | null, spoken = aloud) => {
+  const closed = (said: Spoken | null, person: string | null = null, spoken = aloud) => {
     setReply(said);
+    setSavedFor(person);
     if (said && spoken) void sayAloud(said, me.language);
     void reload();
   };
   const bar = useAnswer(card, {
     onChange: setChanged,
-    onClosed: (said, spoken) => { setAloud(spoken); closed(said, spoken); },
+    onClosed: (said, spoken, person) => { setAloud(spoken); closed(said, person, spoken); },
     onOther: (words) => hearNow({ words }),
   });
   const busy = talk.busy || bar.busy;
@@ -87,7 +90,7 @@ export function HomeScreen() {
       {queue.map((note) => (
         <p className="note warn" key={note.id}>{say("waiting")}: {note.words ?? say("waiting_voice")}</p>
       ))}
-      {reply && <p className="note said" role="status">{reply.text}</p>}
+      {reply && <div className="note said" role="status">{reply.text}{savedFor && <Link className="button wide" href={`/khata/${savedFor}`}><Icon name="khata" />{say("parchi")}</Link>}</div>}
       <Loaded from={home}>{(data) => (
         <>
           {card && (

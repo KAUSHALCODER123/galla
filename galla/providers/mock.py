@@ -29,7 +29,7 @@ class MockSarvam:
     def __init__(self) -> None:
         self._samples = cycle(SAMPLES)
 
-    def transcribe(self, audio: bytes, mime: str, names: list[str]) -> str:
+    def transcribe(self, audio: bytes, mime: str, names: list[str], language: str | None) -> str:
         return next(self._samples)
 
     def understand(self, words: str) -> Heard:
@@ -41,5 +41,5 @@ class MockSarvam:
     def read_bill(self, file: bytes, mime: str, pages: int, once: str) -> Bill:
         return SAMPLE_BILL
 
-    def speak(self, speech: str, english: bool) -> bytes | None:
+    def speak(self, speech: str, language: str) -> bytes | None:
         return None

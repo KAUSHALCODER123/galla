@@ -608,6 +608,8 @@ class Desk:
 
     def _answer(self, store: ShopStore, question: HeardQuestion, words: str, facts: Facts) -> tuple[Phrase, ...]:
         kind = question.kind
+        if question.party_text and kind in (QuestionKind.WHO_TO_PAY, QuestionKind.WHO_TO_ASK, QuestionKind.TOP_DEBTOR):
+            kind = QuestionKind.BALANCE  # a question with a name in it is about that person
         if kind is QuestionKind.BALANCE and question.party_text:
             match = find(question.party_text, [Known(p.id, p.name) for p in facts.people])
             found = [p for pid in match.same if (p := facts.person(pid))]

@@ -9,8 +9,8 @@ MIN_CONFIDENCE = 0.80  # to be tuned on the voice test set
 
 # Prism sees these as options. Each describes one Shape.
 MOVEMENTS: dict[str, tuple[Shape, str]] = {
-    "money_came_in_from_person": (Shape(+1, -1), "A person gave money to the shopkeeper"),
-    "money_went_out_to_person": (Shape(-1, +1), "The shopkeeper gave money to a person"),
+    "money_came_in_from_person": (Shape(+1, -1), "A person gave, paid or returned money to the shopkeeper"),
+    "money_went_out_to_person": (Shape(-1, +1), "The shopkeeper gave, paid or lent money to a person"),
     "goods_went_out": (Shape(0, +1), "The shopkeeper gave goods to a person on credit, or sent goods back"),
     "goods_came_in": (Shape(0, -1), "The shopkeeper got goods on credit, or a customer brought goods back"),
     "other": (Shape(0, 0), "Shop sales, an expense, money taken for home, or none of these"),
