@@ -1,6 +1,6 @@
-# Dukaan Buddy
+# Galla
 
-A voice buddy for small Indian shopkeepers. They talk to it, and it keeps track of udhaar, loans, supplier bills, expenses and stock. The plan is for it to call them every evening and tell them who to ask for money, who to pay and what to order.
+A voice helper for small Indian shopkeepers. (A galla is a shop's cash box.) They talk to it, and it keeps track of udhaar, loans, supplier bills, expenses and stock. The plan is for it to call them every evening and tell them who to ask for money, who to pay and what to order.
 
 Being built for the Sarvam Year-End Hackathon 2026, "Save More Money" track.
 
@@ -27,8 +27,8 @@ The Sarvam calls have not been tested with a live key yet.
 ```bash
 pip install -r requirements.txt
 export SARVAM_API_KEY=your_key
-python -m dukaan_buddy "Ramesh ko dhai hazaar ka saman udhaar diya, Friday ko dega"
-python -m dukaan_buddy --audio note.wav
+python -m galla "Ramesh ko dhai hazaar ka saman udhaar diya, Friday ko dega"
+python -m galla --audio note.wav
 ```
 
 ## Test
