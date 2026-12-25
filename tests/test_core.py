@@ -2,9 +2,9 @@ import sqlite3
 
 import pytest
 
-from dukaan_buddy import ledger
-from dukaan_buddy.amounts import parse_amount
-from dukaan_buddy.check import questions
+from galla import ledger
+from galla.amounts import parse_amount
+from galla.check import questions
 
 
 @pytest.mark.parametrize("words, rupees", [
