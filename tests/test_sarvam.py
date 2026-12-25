@@ -1,0 +1,77 @@
+"""Our side of the Sarvam calls, against a fake server. `python -m galla live` runs the real ones."""
+import json
+from collections.abc import Callable
+
+import httpx
+import pytest
+
+from galla.core.entries import EntryType
+from galla.providers.base import ProviderDown
+from galla.providers.sarvam import Sarvam
+
+Handler = Callable[[httpx.Request], httpx.Response]
+
+
+def sarvam(handler: Handler, charge: Callable[[int], None] = lambda paise: None) -> Sarvam:
+    client = Sarvam("test-key", charge)
+    client._http = httpx.Client(base_url="https://test", headers=client._http.headers, transport=httpx.MockTransport(handler))
+    return client
+
+
+@pytest.fixture(autouse=True)
+def no_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("time.sleep", lambda seconds: None)
+
+
+def chat(content: str) -> Handler:
+    return lambda request: httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
+
+
+def test_a_short_reply_is_filled_in() -> None:
+    reply = {"intent": "record", "entries": [{"type": "expense", "amount_text": "800", "amount_rupees": 800}]}
+    [entry] = sarvam(chat(json.dumps(reply))).understand("bijli 800").entries
+    assert (entry.type, entry.money_pot, entry.due_text) == (EntryType.EXPENSE, "unknown", None)
+
+
+@pytest.mark.parametrize("content", [
+    "", "{", "[]", '{"intent":"record","entries":[{"type":"gift"}]}', '{"intent":"record","x":1}',
+])
+def test_a_reply_we_cannot_read_is_never_guessed_at(content: str) -> None:
+    with pytest.raises(ProviderDown):
+        sarvam(chat(content)).understand("x")
+
+
+@pytest.mark.parametrize("status, calls", [(429, 3), (503, 3), (402, 1), (403, 1), (400, 1)])
+def test_only_passing_problems_are_retried(status: int, calls: int) -> None:
+    seen = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(status, text="test-key")
+
+    with pytest.raises(ProviderDown) as problem:
+        sarvam(answer).understand("x")
+    assert len(seen) == calls and "test-key" not in str(problem.value)
+
+
+def test_over_the_daily_limit_nothing_is_sent() -> None:
+    def limit(paise: int) -> None:
+        raise ProviderDown("daily limit")
+
+    def never(request: httpx.Request) -> httpx.Response:
+        raise AssertionError("a call was made")
+
+    client = sarvam(never, limit)
+    calls: list[Callable[[], object]] = [
+        lambda: client.transcribe(b"x", "audio/wav", []), lambda: client.understand("x"),
+        lambda: client.movements(["x"]), lambda: client.speak("x", False),
+    ]
+    for call in calls:
+        with pytest.raises(ProviderDown, match="daily limit"):
+            call()
+
+
+def test_prism_answers_we_do_not_know_are_dropped() -> None:
+    answers = {"s0": {"choice": "goods_went_out", "probabilities": {"goods_went_out": 0.9}}, "s1": {"choice": "surprise"}}
+    client = sarvam(lambda request: httpx.Response(200, json={"answers": answers}))
+    assert client.movements(["a", "b"]) == [("goods_went_out", 0.9), None]

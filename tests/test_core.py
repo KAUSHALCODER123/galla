@@ -99,7 +99,8 @@ def test_after_midnight_belongs_to_the_day_before() -> None:
     ("haan", Reply.YES), ("haan ji", Reply.YES), ("हाँ", Reply.YES), ("theek hai", Reply.YES), ("likh do", Reply.YES),
     ("nahi", Reply.NO), ("नहीं", Reply.NO), ("mat likho", Reply.NO),
     ("", Reply.UNCLEAR), ("hmm", Reply.UNCLEAR), ("ji", Reply.UNCLEAR), ("do", Reply.UNCLEAR),
-    ("haan nahi", Reply.UNCLEAR), ("haan lekin do sau tha", Reply.UNCLEAR), ("nahi diya", Reply.UNCLEAR),
+    ("haan nahi", Reply.UNCLEAR), ("500 nahi 600", Reply.UNCLEAR),
+    ("haan lekin do sau tha", Reply.UNCLEAR), ("nahi diya", Reply.UNCLEAR),
 ])
 def test_only_a_clear_yes_is_a_yes(words: str, reply: Reply) -> None:
     assert read_reply(words) is reply

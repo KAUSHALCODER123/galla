@@ -2,14 +2,20 @@
 
   python -m galla say "Ramesh ko dhai hazaar ka saman diya" [--party "Ramesh:500"]
   python -m galla openapi
+  python -m galla live
 """
 import argparse
 import json
+import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from uuid import uuid4
 
 from .api.app import app_routes
+from .config import load
 from .core.dates import shop_day
+from .providers.base import ProviderDown
+from .providers.sarvam import Sarvam
 from .say import Lang, show
 from .understand.lines import to_drafts
 from .understand.rules import understand
@@ -23,6 +29,33 @@ def _person(text: str) -> Person:
     return Person(uuid4(), name, balance=balance, roles=frozenset(roles))
 
 
+def live() -> None:
+    """Say a sentence, hear it back, understand it and check the direction, all on the real API."""
+    config = load()
+    if not config.sarvam_api_key:
+        raise SystemExit("Put SARVAM_API_KEY in .env first.")
+    sarvam = Sarvam(config.sarvam_api_key, charge=lambda paise: None)
+
+    def step[T](name: str, call: Callable[[], T]) -> T:
+        started = time.monotonic()
+        try:
+            result = call()
+        except ProviderDown as problem:
+            raise SystemExit(f"FAIL {name}: {problem}") from problem
+        shown = f"{len(result)} bytes" if isinstance(result, bytes) else result
+        print(f"ok   {name} ({time.monotonic() - started:.1f}s): {shown}")
+        return result
+
+    audio = step("Bulbul v4 Flash, text to speech", lambda: sarvam.speak("रमेश को ढाई हज़ार का सामान उधार दिया", False))
+    words = step("Saaras v4, speech to text", lambda: sarvam.transcribe(audio or b"", "audio/wav", ["Ramesh"]))
+    heard = step("Sarvam 105B, words to a draft", lambda: sarvam.understand(words))
+    if [(e.type, e.amount_rupees) for e in heard.entries] != [("credit_sale", 2500)]:
+        raise SystemExit("FAIL Sarvam 105B read the sentence wrongly")
+    [opinion] = step("Prism, which way the money went", lambda: sarvam.movements([words]))
+    if opinion is None or opinion[0] != "goods_went_out":
+        raise SystemExit("FAIL Prism read the sentence wrongly")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="galla", description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -30,10 +63,14 @@ def main() -> None:
     say.add_argument("words")
     say.add_argument("--party", action="append", default=[], help="a known person, as Name:rupees they owe")
     commands.add_parser("openapi", help="print the API description")
+    commands.add_parser("live", help="run every Sarvam call once with the key in .env (costs under Rs 1)")
     args = parser.parse_args()
 
     if args.command == "openapi":
         print(json.dumps(app_routes.openapi(), indent=1))
+        return
+    if args.command == "live":
+        live()
         return
     now = datetime.now(UTC)
     facts = Facts(today=shop_day(now), spoken_at=now, people=[_person(p) for p in args.party])

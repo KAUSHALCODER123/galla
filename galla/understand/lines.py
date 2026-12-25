@@ -87,12 +87,13 @@ def _spoken(text: str | None, transcript: str) -> str | None:
 
 
 def _line(heard: HeardEntry, transcript: str) -> Line:
+    words = _spoken(heard.source_words, transcript) or transcript
     name = _spoken(heard.party_text, transcript)
     party = PartyRef(text=name) if name else None
     amount_text = _spoken(heard.amount_text, transcript)
     if heard.type == "cash_count":
         return CountLine(
-            amount_text=amount_text, model_rupees=heard.amount_rupees, source_words=heard.source_words
+            amount_text=amount_text, model_rupees=heard.amount_rupees, source_words=words
         )
     if heard.type in ("due_to_pay", "due_to_receive"):
         return DueLine(
@@ -101,7 +102,7 @@ def _line(heard: HeardEntry, transcript: str) -> Line:
             amount_text=amount_text,
             model_rupees=heard.amount_rupees,
             due_text=heard.due_text,
-            source_words=heard.source_words,
+            source_words=words,
         )
     side = {"they_owe_shop": True, "to_bank": True, "shop_owes_them": False, "to_cash": False}
     return EntryLine(
@@ -115,7 +116,7 @@ def _line(heard: HeardEntry, transcript: str) -> Line:
         positive=side.get(heard.side),
         due_text=heard.due_text,
         happened_text=heard.happened_text,
-        source_words=heard.source_words,
+        source_words=words,
     )
 
 

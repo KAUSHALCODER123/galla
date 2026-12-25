@@ -43,34 +43,34 @@ class _Strict(BaseModel):
 
 class HeardEntry(_Strict):
     type: EntryType | Literal["due_to_pay", "due_to_receive", "cash_count", "unclear"]
-    party_text: str | None
-    amount_text: str | None
-    amount_rupees: int | None
-    money_pot: Literal["cash", "bank", "unknown"]
-    refunded: bool
+    party_text: str | None = None
+    amount_text: str | None = None
+    amount_rupees: int | None = None
+    money_pot: Literal["cash", "bank", "unknown"] = "unknown"
+    refunded: bool = False
     # opening_balance: who owes whom. transfer: which way the money went.
-    side: Literal["they_owe_shop", "shop_owes_them", "to_bank", "to_cash", "unknown"]
-    due_text: str | None
-    happened_text: str | None
-    source_words: str
+    side: Literal["they_owe_shop", "shop_owes_them", "to_bank", "to_cash", "unknown"] = "unknown"
+    due_text: str | None = None
+    happened_text: str | None = None
+    source_words: str = ""
 
 
 class HeardStock(_Strict):
     type: StockType
     item_text: str
-    quantity_text: str | None
-    order: bool
+    quantity_text: str | None = None
+    order: bool = False
 
 
 class HeardQuestion(_Strict):
     kind: QuestionKind
-    party_text: str | None
-    item_text: str | None
-    when_text: str | None
+    party_text: str | None = None
+    item_text: str | None = None
+    when_text: str | None = None
 
 
 class Heard(_Strict):
     intent: Intent
-    entries: list[HeardEntry]
-    stock: list[HeardStock]
-    question: HeardQuestion | None
+    entries: list[HeardEntry] = []
+    stock: list[HeardStock] = []
+    question: HeardQuestion | None = None

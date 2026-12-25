@@ -23,18 +23,22 @@ def wants_opinion(line: EntryLine) -> bool:
     ) and not line.refunded
 
 
-def check_with_rules(line: EntryLine) -> None:
+def check_with_rules(line: EntryLine) -> bool:
+    """True when our own rules read the same movement."""
     entries = rules.understand(line.source_words).entries
     name = normal(line.party.text) if line.party else ""
     same_person = [e for e in entries if normal(e.party_text or "") == name] or entries
     if any(e.type == line.type for e in same_person):
-        return
+        return True
     if len(same_person) == 1 and isinstance(same_person[0].type, EntryType):
         doubt(line, same_person[0].type)
+        return line.type is not None
+    return False
 
 
-def check_with_prism(line: EntryLine, movement: str, probability: float) -> None:
-    if line.type is None:
+def check_with_prism(line: EntryLine, movement: str, probability: float, *, agreed: bool) -> None:
+    """An unsure Prism raises a question only when the model and our rules don't already agree."""
+    if line.type is None or (agreed and probability < MIN_CONFIDENCE):
         return
     if probability < MIN_CONFIDENCE or MOVEMENTS[movement][0] != SHAPES[line.type]:
         line.type, line.type_checked = None, False

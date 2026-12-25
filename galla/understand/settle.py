@@ -145,6 +145,8 @@ def _choices(line: EntryLine, person: Person | None) -> tuple[EntryType, ...]:
         if clause.has(KO):
             return _WHO_GOT
         return _WHO_WE_TOOK_FROM if clause.has(SE) else _ANYTHING
+    if kind is E.CASH_LENT and balance < 0 and not (goods or credit):
+        kind = line.type = E.LOAN_REPAID  # we owe them, so cash to them pays that back
     if kind in _GOODS_OR_CASH:
         if goods or credit:
             return ()
