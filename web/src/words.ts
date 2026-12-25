@@ -144,6 +144,9 @@ const WORDS = {
   no_insight: ["Abhi pata nahi. Do hafte ka hisaab chahiye.", "अभी पता नहीं। दो हफ़्ते का हिसाब चाहिए।", "Not known yet. It needs two weeks of notes."],
 
   call_title: ["Shaam ka hisaab", "शाम का हिसाब", "Evening check"],
+  live_opening: ["Call jud rahi hai...", "कॉल जुड़ रही है...", "Connecting the call..."],
+  live_on: ["Main sun raha hoon. Boliye.", "मैं सुन रहा हूँ। बोलिए।", "I'm listening. Just speak."],
+  live_off: ["Khud likh kar jawab doon", "खुद लिखकर जवाब दूँ", "Answer by typing"],
   close: ["Band karein", "बंद करें", "Close"],
   haan: ["Haan", "हाँ", "Yes"],
   nahi: ["Nahi", "नहीं", "No"],

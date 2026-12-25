@@ -16,6 +16,7 @@ export type StockPage = S["StockPage"];
 export type WeekPage = S["WeekPage"];
 export type Insight = S["ItemInsight"];
 export type CallTurn = S["CallTurn"];
+export type LiveCall = S["LiveCall"];
 export type DailyCall = S["DailyCall"];
 
 /** `code` is one of the server's codes, or "offline" when it could not be reached. */
@@ -109,5 +110,6 @@ export const api = {
   setDailyCall: (change: S["DailyCallChange"]) => done("PUT", "/calls/daily", change),
   missedCall: () => done("POST", "/calls/missed"),
   startCall: () => json<CallTurn>("POST", "/calls"),
+  goLive: (id: string) => json<LiveCall>("POST", `/calls/${id}/live`),
   callTurn: (id: string, words: string) => json<CallTurn>("POST", `/calls/${id}/turn`, { words }),
 };
