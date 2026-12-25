@@ -3,7 +3,12 @@ import { api, type Lang, type Me } from "../api";
 import { useAction } from "../ui";
 import { LANGUAGES, problem, speak, webCode, type Word } from "../words";
 
-type Props = { lang: Lang; setLang: (lang: Lang) => void; onEnter: (me: Me) => void };
+type Props = {
+  lang: Lang;
+  setLang: (lang: Lang) => void;
+  /** `running` is the shop with made-up data, which opens on tomorrow's plan. */
+  onEnter: (me: Me, running?: boolean) => void;
+};
 
 export function Start({ lang, setLang, onEnter }: Props) {
   const say = speak(lang);
@@ -38,7 +43,7 @@ export function Start({ lang, setLang, onEnter }: Props) {
       {error && <p className="note bad" role="alert">{problem(say, error)}</p>}
       {!form ? (
         <div className="stack">
-          <button className="button main wide" disabled={busy} onClick={() => void run(async () => onEnter(await api.demo(lang, false)))}>{say("try_demo")}</button>
+          <button className="button main wide" disabled={busy} onClick={() => void run(async () => onEnter(await api.demo(lang, false), true))}>{say("try_demo")}</button>
           <p className="small">{say("demo_note")}</p>
           <button className="button wide" disabled={busy} onClick={() => void run(async () => onEnter(await api.demo(lang, true)))}>{say("start_empty")}</button>
           <p className="small">{say("empty_note")}</p>

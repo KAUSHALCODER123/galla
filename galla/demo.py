@@ -1,4 +1,4 @@
-"""The demo shop. Made-up people, set up so that tomorrow is ₹4,000 short once cash is counted."""
+"""The demo shop. Made-up people, set up so that tomorrow is ₹4,000 short the moment it opens."""
 from datetime import datetime, timedelta
 from uuid import UUID
 
@@ -44,6 +44,9 @@ def fill(store: ShopStore, user_id: UUID, now: datetime) -> None:
     store.add_due(party_id=ramesh, to_pay=False, amount=250000, day=tomorrow, words=None)
     store.add_due(party_id=suresh, to_pay=True, amount=1000000, day=tomorrow, words=None)
     store.add_due(party_id=gupta, to_pay=True, amount=800000, day=today + timedelta(days=6), words=None)
+
+    # An hour ago, so that a sale said now is clearly not in it and Galla does not have to ask.
+    store.add_count(cash=600000, bank=None, expected=None, at=now - timedelta(hours=1), day=today, draft_id=None)
 
     def stock(name: str, *signals: tuple[str, int, str | None]) -> UUID:
         item = store.item(name, name.lower())

@@ -167,7 +167,6 @@ def test_voice_note(demo: TestClient) -> None:
 
 
 def test_the_shortfall_from_the_plan_document(demo: TestClient) -> None:
-    assert demo.get("/api/home").json()["plan"]["gap"] is None  # cash not counted yet: say so, don't guess
     write(demo, "Galle mein chhe hazaar hai")
     plan = demo.get("/api/home").json()["plan"]
     assert (plan["in_hand"], plan["to_pay"], plan["gap"]) == (600000, 1000000, 400000)

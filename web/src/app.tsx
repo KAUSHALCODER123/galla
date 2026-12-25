@@ -72,7 +72,7 @@ export function Root() {
 
   if (failed && !me) return <main className="page"><Failed text={problem(say, failed)} again={say("retry")} onAgain={() => void refresh()} /></main>;
   if (me === undefined) return <main className="page"><Loading /></main>;
-  if (me === null) return <Start lang={lang} setLang={setLang} onEnter={(next) => { enter(next); if (firstTime.yes()) go("/howto"); }} />;
+  if (me === null) return <Start lang={lang} setLang={setLang} onEnter={(next, running) => { enter(next); go(!running && firstTime.yes() ? "/howto" : "/"); }} />;
 
   const setHidden = (next: boolean) => {
     localStorage.setItem("hidden", next ? "yes" : "no");

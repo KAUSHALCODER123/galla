@@ -340,7 +340,9 @@ class ShopStore:
         assert row
         return row["cash"], row["bank"]
 
-    def add_count(self, *, cash: int, bank: int | None, expected: int | None, at: datetime, day: date, draft_id: UUID) -> None:
+    def add_count(
+        self, *, cash: int, bank: int | None, expected: int | None, at: datetime, day: date, draft_id: UUID | None
+    ) -> None:
         self._run(
             """INSERT INTO cash_counts (id, shop_id, draft_id, cash_paise, bank_paise, expected_cash_paise, counted_at, shop_day)
                VALUES (%(id)s, %(shop)s, %(draft)s, %(cash)s, %(bank)s, %(expected)s, %(at)s, %(day)s)""",

@@ -2,7 +2,7 @@
 
 A voice helper for small Indian shopkeepers. (A galla is a shop's cash box.) They tell it what happened, and it tells them how much money they need tomorrow, how much they have, and who to ask first.
 
-**Try it: https://galla-oht34plyjq-el.a.run.app** No login. Tap "Chalti dukaan dekhein" for a shop with made-up data.
+**Try it: https://galla-oht34plyjq-el.a.run.app** No login. Tap "Chalti dukaan dekhein" for a shop with made-up data. It opens on tomorrow's shortfall: ₹4,000 short, and who to ask.
 
 Being built for the Sarvam Year-End Hackathon 2026, "Save More Money" track.
 
@@ -45,11 +45,22 @@ These are screenshots of the running app with made-up names and money.
 | Saaras v4 | Turns speech into words, in 11 languages |
 | Sarvam 105B | Turns the words into a draft entry, and reads pasted messages. It also wrote the first draft of the app's text in nine languages |
 | Token Factory (Gemma 4) | Reads the words only when Sarvam 105B fails or takes over 8 seconds |
-| Content Studio dubbing | The 20-second how-to video, dubbed from Hindi and shown once in the shopkeeper's language. Settings opens it again |
+| Content Studio (Dubbing API) | The voice in the 20-second how-to video, dubbed from Hindi into ten languages. [Files below](#what-content-studio-made) |
 | Sarvam Prism | Second opinion on whether money came in or went out |
 | Bulbul v4 Flash | Reads cards and answers aloud, with a voice for each language |
 | Dictate | Splits a recording of the whole day into one line for each thing that happened |
 | Document AI Extract | Reads a photo or PDF of a bill or loan paper into a draft entry |
+
+### What Content Studio made
+
+The how-to video in [web/public/howto/](web/public/howto) has one file per language. Content Studio dubbed the voice in ten of them:
+
+`bn.mp4`, `en.mp4`, `gu.mp4`, `kn.mp4`, `ml.mp4`, `mr.mp4`, `od.mp4`, `pa.mp4`, `ta.mp4`, `te.mp4`
+
+- `hi.mp4` is the original they were dubbed from. Bulbul v4 Flash speaks in it, so it is not a dub
+- We used the [Dubbing API](https://docs.sarvam.ai/creative/api/dubbing/overview), which Sarvam's docs describe as the API behind the Dubbing workspace in Content Studio. We did not use the Content Studio website
+- [scripts/dub_howto.py](scripts/dub_howto.py) makes the dub. The pictures are screenshots of Galla, and we put the two together ourselves
+- In the app: [web/src/screens/howto.tsx](web/src/screens/howto.tsx) plays the file for the shopkeeper's language. It opens once when someone starts their own shop, and any time from Settings, "Galla kaise chalta hai"
 
 We tried Sarvam Translate for the app's text and answers and left it out. It changed who owed whom in several money sentences, so those are written in advance and only the names and amounts are filled in.
 

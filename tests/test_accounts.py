@@ -153,3 +153,17 @@ def test_the_daily_limit_stops_spending(services: Services, clock: Clock) -> Non
         with services.db.accounts() as accounts:
             results.append(accounts.spend(day, 40, 100))
     assert results == [True, True, False]
+
+
+def test_the_demo_opens_on_tomorrows_shortfall_and_a_real_shop_on_the_cash_question(visit: Visit) -> None:
+    demo = visit()
+    demo.post("/api/demo", json={"language": "hi-Latn"})
+    plan = demo.get("/api/home").json()["plan"]
+    assert (plan["in_hand"], plan["to_pay"], plan["gap"]) == (600000, 1000000, 400000)
+    assert plan["todo"].startswith("Ramesh se ₹2,500") and "Sunita se ₹2,000" in plan["todo"]
+    real, empty = visit(), visit()
+    new_shop(real, a_phone())
+    empty.post("/api/demo", json={"language": "hi-Latn", "empty": True})
+    for shop in (real, empty):
+        plan = shop.get("/api/home").json()["plan"]
+        assert plan["in_hand"] is None and plan["gap"] is None
