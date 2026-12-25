@@ -1,38 +1,86 @@
 # Galla
 
-A voice helper for small Indian shopkeepers. (A galla is a shop's cash box.) They talk to it, and it keeps track of udhaar, loans, supplier bills, expenses and stock. The plan is for it to call them every evening and tell them who to ask for money, who to pay and what to order.
+A voice helper for small Indian shopkeepers. (A galla is a shop's cash box.) They tell it what happened, and it tells them how much money they need tomorrow, how much they have, and who to ask first.
 
 Being built for the Sarvam Year-End Hackathon 2026, "Save More Money" track.
 
-![Rough sketch](docs/sketch.png)
+![Speak, check the card, see tomorrow's money](docs/screens/speak-check-plan.png)
+![The khata, one person's history, and undo](docs/screens/khata.png)
 
-## What works today (day 1)
+These are screenshots of the running app with made-up names and money.
 
-- Turns a voice note or a typed sentence into a draft entry, using Sarvam Saaras v4 and Sarvam 105B
-- Reads amounts such as "dhai hazaar" and "paune do sau" in plain code, and asks again if the model's number is different
-- Saves only after a "haan"
-- Saved entries can't be edited or deleted
+## What works today
 
-The Sarvam calls have not been tested with a live key yet.
+- Speak or type in Hindi, Hinglish or English, and get a card to check
+- Nothing is written without a clear "haan", spoken or tapped
+- If a name, amount, direction or date is unclear, it asks one short question
+- Tomorrow's plan: money needed, money in hand, the shortfall, and up to 3 people to ask
+- Saved entries are never changed. A mistake is undone by a new entry
+- Questions such as "Ramesh ka kitna baaki hai?"
+- Order list, and what sells fast, is stuck, or customers ask for
+- The evening check, inside the app
+- Notes taken without network are kept on the phone and sent later
+- Download or delete everything
 
-## Next
+[docs/STATUS.md](docs/STATUS.md) lists every planned feature as done, partly done or not started.
 
-- Phone-friendly web app
-- Tomorrow's plan: money needed, money in hand, who to ask
-- Evening call
-- Stock and order list by voice
+## Which Sarvam product does what
+
+| Product | Its job in Galla |
+|---|---|
+| Saaras v4 | Turns speech into words |
+| Sarvam 105B | Turns the words into a draft entry |
+| Sarvam Prism | Second opinion on whether money came in or went out |
+| Bulbul v4 Flash | Reads cards and answers aloud |
+
+The model never decides an amount. Our own code reads every amount again from the shopkeeper's words, and asks if the two differ.
 
 ## Run it
 
+You need Python 3.14 and Node 24. Postgres comes with `npm install`.
+
 ```bash
-pip install -r requirements.txt
-export SARVAM_API_KEY=your_key
-python -m galla "Ramesh ko dhai hazaar ka saman udhaar diya, Friday ko dega"
-python -m galla --audio note.wav
+git clone https://github.com/KAUSHALCODER123/galla
+cd galla
+npm install
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements-dev.txt
+npm run dev
+```
+
+Open http://localhost:5173. On macOS and Linux the Python path is `.venv/bin/python`.
+
+It starts in test mode, where no key is needed and the mic sends a sample sentence. For real voice, copy `.env.example` to `.env`, set `MOCK_SARVAM=false` and `SARVAM_API_KEY`, and start it again.
+
+See how a sentence is understood, without a key:
+
+```bash
+.venv/Scripts/python -m galla say "Ramesh ko dhai hazaar ka saman udhaar diya, Friday ko dega"
+```
+
+Try every Sarvam call once with your key. It costs under ₹1:
+
+```bash
+.venv/Scripts/python -m galla live
 ```
 
 ## Test
 
+`npm run check` runs everything: lint, types, tests and the web build. It starts Postgres by itself.
+
+To run only the Python tests, start the database first and leave it running:
+
 ```bash
-python -m pytest -q
+npm run db
 ```
+
+Then, in a second terminal:
+
+```bash
+.venv/Scripts/python -m pytest -q
+```
+
+## Not tested yet
+
+- Real shopkeepers' voices, noisy shops and Marathi. Live voice was tested with computer-made Hindi speech
+- A real Android phone
