@@ -1,0 +1,45 @@
+# What is built
+
+Updated with every feature commit. "Done" means it works in the running app and has a test.
+"Partly" says what is missing. Unfinished features stay hidden in the app.
+
+## P0
+
+| Feature | State | What is missing |
+|---|---|---|
+| Set up a shop, demo shop | Partly | Call permission, days off, opening cash and first names in setup; Marathi |
+| Speak or type an entry | Partly | Hold to talk, "continue" after 25 seconds, Marathi not tested |
+| Every kind of money entry | Partly | `count_adjustment` at day close |
+| Confirm, fix and undo | Partly | Own confirmation for big amounts, fix after saving in one step, "last wala hata do" |
+| Ask a question | Partly | Last buying price |
+| Payment dates and promises | Partly | Loan instalments, end date for "mat yaad dilao" |
+| Tomorrow's plan and shortfall | Partly | Names behind "Aane wala" and "Dene wala", usual daily takings after 7 day closes |
+| Evening call | Partly | Works inside the app with our own voice loop. No phone call, no Voice Agents, no schedule |
+| Order list by voice | Done | |
+| Fast, stuck and asked-for list | Partly | "Itna mangwa lo", festival note |
+| Test report page | Not started | |
+| README, live link, video | Partly | Live link, video |
+
+## P1
+
+| Feature | State | What is missing |
+|---|---|---|
+| Photo of a bill or loan paper | Not started | |
+| Bill aur message (example inbox, "Galla ko bhejo") | Not started | |
+| "Paisa kahan gaya?" | Not started | |
+| One daily tip | Not started | |
+| Export | Done | CSV |
+| Weak connection | Done | |
+| Shopkeeper calls Galla | Not started | Needs a phone number |
+| Order list on WhatsApp | Not started | |
+| "Roz call karo": time, days, pause, stop, past calls | Not started | |
+| Play the original voice note | Not started | |
+| Parchi: a receipt picture to share | Not started | |
+
+## Asked for on top of the PRD
+
+| Feature | State |
+|---|---|
+| Ten Indian languages, each tested | Not started |
+| Long end-of-day recording (Dictate) | Not started |
+| Token Factory backup model | Not started |

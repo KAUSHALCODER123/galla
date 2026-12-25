@@ -17,9 +17,11 @@ MIGRATIONS = Path(__file__).parent / "migrations"
 
 
 class Database:
-    def __init__(self, url: str, size: int = 10) -> None:
+    """`size` stays small because the smallest Cloud SQL machine allows few connections."""
+
+    def __init__(self, url: str, size: int = 5) -> None:
         self._pool: ConnectionPool[Connection[DictRow]] = ConnectionPool(
-            url, min_size=1, max_size=size, open=True, kwargs={"row_factory": dict_row}
+            url, min_size=1, max_size=size, open=True, check=ConnectionPool.check_connection, kwargs={"row_factory": dict_row}
         )
 
     def close(self) -> None:

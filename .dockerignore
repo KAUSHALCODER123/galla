@@ -1,0 +1,12 @@
+# Nothing is sent unless it is listed here, so a new secret file can't slip in.
+/*
+!package.json
+!package-lock.json
+!requirements.txt
+!Dockerfile
+!galla/
+!web/
+web/dist
+web/node_modules
+**/__pycache__
+**/.env*
