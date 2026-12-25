@@ -5,23 +5,26 @@ import { webCode } from "./words";
 const LONGEST_MS = 28_000; // Sarvam's quick speech API takes up to 30 seconds
 const FORMATS = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"];
 
-/** Starts recording. `finished` resolves with the audio after stop(), or by itself at 28 seconds. */
-export async function record(): Promise<{ stop: () => void; finished: Promise<Blob> }> {
+/** Starts recording. `finished` resolves with the audio after stop(), or by itself at `longest`. */
+export async function record(longest = LONGEST_MS): Promise<{ stop: () => void; finished: Promise<Blob> }> {
   hush();
   const mic = await navigator.mediaDevices.getUserMedia({
     audio: { channelCount: 1, noiseSuppression: true, echoCancellation: true },
   });
   const mimeType = FORMATS.find((f) => MediaRecorder.isTypeSupported(f));
   const recorder = new MediaRecorder(mic, { ...(mimeType && { mimeType }), audioBitsPerSecond: 32_000 });
+  // A phone that goes to sleep stops the recording. Not every browser can prevent it.
+  const awake = await navigator.wakeLock?.request("screen").catch(() => undefined);
   const parts: Blob[] = [];
   recorder.ondataavailable = (e) => parts.push(e.data);
   const stop = () => {
     if (recorder.state !== "inactive") recorder.stop();
   };
-  const timer = setTimeout(stop, LONGEST_MS);
+  const timer = setTimeout(stop, longest);
   const finished = new Promise<Blob>((resolve) => {
     recorder.onstop = () => {
       clearTimeout(timer);
+      void awake?.release();
       mic.getTracks().forEach((track) => track.stop());
       resolve(new Blob(parts, { type: recorder.mimeType }));
     };

@@ -16,6 +16,7 @@ These are screenshots of the running app with made-up names and money.
 
 - Speak or type in Hindi, Hinglish, English, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil or Telugu, and get a card to check. Buttons, answers and the voice use the same language
 - A parchi: a receipt picture the shopkeeper sends to a customer from the phone's own share menu
+- Say the whole day in one go, up to 5 minutes, and get a separate card for each thing
 - Nothing is written without a clear "haan", spoken or tapped
 - If a name, amount, direction or date is unclear, it asks one short question
 - Photo or PDF of a bill, EMI or loan paper becomes a card with the name, amount and last date
@@ -37,6 +38,7 @@ These are screenshots of the running app with made-up names and money.
 | Sarvam 105B | Turns the words into a draft entry. It also wrote the first draft of the app's text in nine languages |
 | Sarvam Prism | Second opinion on whether money came in or went out |
 | Bulbul v4 Flash | Reads cards and answers aloud, with a voice for each language |
+| Dictate | Splits a recording of the whole day into one line for each thing that happened |
 | Document AI Extract | Reads a photo or PDF of a bill or loan paper into a draft entry |
 
 We tried Sarvam Translate for the app's text and answers and left it out. It changed who owed whom in several money sentences, so those are written in advance and only the names and amounts are filled in.
@@ -94,4 +96,5 @@ Then, in a second terminal:
 - The text in the nine newer languages has not been read by a native speaker
 - Amounts typed as words in those nine languages. Spoken amounts arrive as digits; typed words are asked again
 - A real Android phone
+- A real 5 minute recording. The whole-day feature was tested live with 34 seconds of computer-made speech
 - Handwritten, crumpled or badly lit bills. Document AI was tested live on one clean, computer-made bill

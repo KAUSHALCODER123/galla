@@ -87,6 +87,8 @@ dl { display: grid; gap: 6px; } dl > div { display: flex; justify-content: space
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .tile { display: grid; align-content: center; justify-items: center; gap: 6px; min-height: 104px; padding: 12px; border: 1px solid var(--rule); border-radius: 20px; background: var(--card); box-shadow: 0 5px 0 var(--stock-edge); color: var(--ink); font-weight: 600; text-align: center; text-decoration: none; transition: transform var(--quick), box-shadow var(--quick); }
 .tile:hover { background: var(--paper-2); } .tile:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--stock-edge); } .tile .icon { width: 36px; height: 36px; }
+.tile:last-child:nth-child(odd) { grid-column: 1 / -1; grid-auto-flow: column; justify-content: center; align-items: center; gap: 12px; min-height: 72px; }
+.clock { font-size: var(--gap-size); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 .paper { width: 100%; max-height: 210px; object-fit: contain; border-radius: var(--radius); background: var(--paper-2); }
 .pick { position: relative; } .pick input { position: absolute; inset: 0; min-height: 0; opacity: 0; cursor: pointer; } .pick:focus-within { outline: 3px solid var(--blue); outline-offset: 2px; }
 summary { min-height: 48px; display: flex; align-items: center; color: var(--blue); font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }

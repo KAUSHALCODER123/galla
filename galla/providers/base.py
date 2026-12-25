@@ -14,6 +14,10 @@ class Provider(Protocol):
         """`language` is a hint such as ta-IN. Without it a short "yes" can be heard as another language."""
         ...
 
+    def split_day(self, audio: bytes, mime: str, names: list[str], language: str | None) -> tuple[list[str], str]:
+        """A recording of up to 5 minutes: one sentence for each thing that happened, and the raw transcript."""
+        ...
+
     def understand(self, words: str) -> Heard: ...
 
     def movements(self, sentences: list[str]) -> list[tuple[str, float] | None]:

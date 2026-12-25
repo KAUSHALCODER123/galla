@@ -3,6 +3,7 @@ import { Route, Switch } from "wouter";
 import { api, ApiError, type Lang, type Me } from "./api";
 import { BillScreen } from "./screens/bill";
 import { Call } from "./screens/call";
+import { DayScreen } from "./screens/day";
 import { HomeScreen } from "./screens/home";
 import { Khata } from "./screens/khata";
 import { PersonScreen } from "./screens/person";
@@ -77,6 +78,7 @@ export function Root() {
       <Switch>
         <Route path="/call"><Call /></Route>
         <Route path="/bill"><BillScreen /></Route>
+        <Route path="/day"><DayScreen /></Route>
         <Route path="/khata"><Khata /></Route>
         <Route path="/khata/:id">{({ id }) => <PersonScreen key={id} id={id} />}</Route>
         <Route path="/stock"><Stock /></Route>

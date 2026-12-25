@@ -10,13 +10,14 @@ import { TalkBar } from "../talk";
 import { Loaded, Page, Problem, useAction, useLoad } from "../ui";
 import { sayAloud } from "../voice";
 
-const TILES = [["/bill", "camera", "bill"], ["/call", "chat", "talk_to_galla"], ["/khata", "khata", "khata"], ["/stock", "stock", "stock"]] as const;
+const TILES = [["/bill", "camera", "bill"], ["/call", "chat", "talk_to_galla"], ["/khata", "khata", "khata"], ["/stock", "stock", "stock"], ["/day", "mic", "day"]] as const;
 
 export function HomeScreen() {
   const { say, me, hidden, setHidden } = useApp();
   const home = useLoad(api.home);
   const talk = useAction();
-  const [reply, setReply] = useState<Spoken | null>(null);
+  // What the whole-day screen had to say on its way back here.
+  const [reply, setReply] = useState<Spoken | null>((history.state as { said?: Spoken } | null)?.said ?? null);
   const [savedFor, setSavedFor] = useState<string | null>(null);
   const [queue, setQueue] = useState<Note[]>([]);
   const [changed, setChanged] = useState<Card>();

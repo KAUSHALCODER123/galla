@@ -32,6 +32,9 @@ class MockSarvam:
     def transcribe(self, audio: bytes, mime: str, names: list[str], language: str | None) -> str:
         return next(self._samples)
 
+    def split_day(self, audio: bytes, mime: str, names: list[str], language: str | None) -> tuple[list[str], str]:
+        return list(SAMPLES), ". ".join(SAMPLES)
+
     def understand(self, words: str) -> Heard:
         return rules.understand(words)
 

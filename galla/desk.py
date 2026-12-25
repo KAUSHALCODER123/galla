@@ -2,7 +2,9 @@
 
 Slow provider calls happen before a database transaction opens, never inside one.
 """
+import re
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -26,6 +28,7 @@ from .understand.settle import Facts, Person, Question
 
 E = EntryType
 SAME_ENTRY_WINDOW = timedelta(minutes=10)
+MAX_DAY_LINES = 30
 SAME_BILL_WINDOW = timedelta(days=45)
 CREDIT_WITH_DATE = {E.CREDIT_SALE: False, E.CASH_LENT: False, E.PURCHASE_CREDIT: True, E.LOAN_TAKEN: True}
 
@@ -251,6 +254,18 @@ def _read_aloud(views: list[LineView], question: Question | None) -> tuple[Phras
 # --- the desk -------------------------------------------------------------------------------
 
 
+def _only_said(line: str, transcript: str) -> str:
+    """Dictate tidies what it heard. A number that is not in the transcript is dropped, so the card asks for it."""
+    said = set(re.findall(r"\d+", re.sub(r"(?<=\d),(?=\d)", "", transcript)))
+    numbers = re.findall(r"\d+", re.sub(r"(?<=\d),(?=\d)", "", line))
+    return line if set(numbers) <= said else re.sub(r"₹?\s*\d[\d,.]*", "", line)
+
+
+def _is_talk(draft: Draft) -> bool:
+    """ "Now for today's accounts" is not an entry: no amount, and nobody named."""
+    return all(isinstance(x, EntryLine | DueLine) and not x.amount_text and not x.party for x in draft.lines)
+
+
 class Desk:
     def __init__(
         self,
@@ -288,7 +303,11 @@ class Desk:
         if not words:
             return Reaction("", Intent.UNCLEAR, reply=(phrase("not_heard"),))
         heard, drafts = self._understand(words, spoken_at)
+        return self._write_down(words, heard, drafts, client_id=client_id, channel=channel, spoken_at=spoken_at)
 
+    def _write_down(
+        self, words: str, heard: Heard, drafts: list[Draft], *, client_id: str, channel: str, spoken_at: datetime,
+    ) -> Reaction:
         with self._open() as store:
             utterance = store.add_utterance(client_id, channel, spoken_at, words, heard.model_dump_json())
             if utterance is None:
@@ -308,6 +327,31 @@ class Desk:
         if not cards and not reply and heard.intent not in (Intent.CONFIRM, Intent.REJECT, Intent.CORRECTION):
             reply = (phrase("not_understood"),)
         return Reaction(words, heard.intent, tuple(cards), reply)
+
+    def hear_day(self, audio: bytes, mime: str, language: str | None, *, client_id: str, spoken_at: datetime) -> Reaction:
+        """A whole day in one recording. Each thing becomes its own card, and each card needs its own yes."""
+        if earlier := self.already_heard(f"{client_id}-0"):
+            rest = (self.already_heard(f"{client_id}-{n}") for n in range(1, MAX_DAY_LINES))
+            return self._whole_day([earlier, *(r for r in rest if r)], [])
+        lines, raw = self._provider.split_day(audio, mime, self.names(), language)
+        heard = [_only_said(line, raw) for line in lines[:MAX_DAY_LINES]]
+        with ThreadPoolExecutor(3) as pool:
+            understood = list(pool.map(lambda line: self._understand(line, spoken_at), heard))
+        reactions = [
+            self._write_down(line, found[0], [d for d in found[1] if not _is_talk(d)], client_id=f"{client_id}-{n}", channel="app_voice", spoken_at=spoken_at)
+            for n, (line, found) in enumerate(zip(heard, understood, strict=True))
+        ]
+        return self._whole_day(reactions, lines[MAX_DAY_LINES:])
+
+    @staticmethod
+    def _whole_day(reactions: list[Reaction], too_many: list[str]) -> Reaction:
+        cards = tuple(card for r in reactions for card in r.cards)
+        # A greeting that made no card is fine. A line with money in it must not go missing quietly.
+        missed = [r.words for r in reactions if not r.cards and re.search(r"\d", r.words)] + too_many
+        reply = [phrase("day_cards", count=len(cards))] if cards else []
+        reply += [phrase("day_missed", words=" ".join(missed))] if missed else []
+        words = " ".join(r.words for r in reactions)
+        return Reaction(words, Intent.RECORD, cards, tuple(reply) or (phrase("not_understood"),))
 
     def read_bill(self, file: bytes, mime: str, pages: int, *, client_id: str, shop: str, owner: str) -> Reaction:
         """A photo or PDF in, one card out. The file itself is not kept."""

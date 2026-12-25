@@ -58,6 +58,9 @@ def live() -> None:
     [opinion] = step("Prism, which way the money went", lambda: sarvam.movements([words]))
     if opinion is None or opinion[0] != "goods_went_out":
         raise SystemExit("FAIL Prism read the sentence wrongly")
+    day, _ = step("Dictate, a whole day into lines", lambda: sarvam.split_day(audio or b"", "audio/wav", ["Ramesh"], None))
+    if len(day) != 1 or "2500" not in day[0].replace(",", ""):
+        raise SystemExit("FAIL Dictate changed what was said")
     photo = Path("web/public/samples/bill.jpg").read_bytes()
     bill = step("Document AI, bill photo to a draft", lambda: sarvam.read_bill(photo, "image/jpeg", 1, str(uuid4())))
     if bill.model_copy(update={"unsure": []}) != SAMPLE_BILL:

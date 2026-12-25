@@ -37,6 +37,9 @@ const WORDS = {
   start: ["Shuru karein", "शुरू करें", "Start"],
   sign_in: ["Andar jaayein", "अंदर जाएँ", "Sign in"],
 
+  day: ["Aaj ka poora hisaab", "आज का पूरा हिसाब", "The whole day at once"],
+  day_help: ["Dukaan band karte waqt sab ek saath bol dein. 5 minute tak.", "दुकान बंद करते वक़्त सब एक साथ बोल दें। 5 मिनट तक।", "Say everything in one go when you close the shop. Up to 5 minutes."],
+  day_working: ["Poora hisaab likh raha hoon", "पूरा हिसाब लिख रहा हूँ", "Writing down the day"],
   parchi: ["Parchi", "पर्ची", "Receipt"],
   slip_before: ["Pehle ka baaki", "पहले का बाकी", "Earlier balance"],
   slip_credit: ["Udhaar", "उधार", "On credit"],

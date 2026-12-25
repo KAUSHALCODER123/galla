@@ -159,6 +159,8 @@ MESSAGES: dict[str, tuple[str, str, str]] = {
     "rejected": ("Theek hai, nahi likha.", "ठीक है, नहीं लिखा।", "Okay, not written."),
     "undone": ("Hata diya. Purani entry history mein rahegi.", "हटा दिया। पुरानी एंट्री हिस्ट्री में रहेगी।", "Undone. The old entry stays in the history."),
     "not_heard": ("Awaaz nahi aayi, phir se boliye.", "आवाज़ नहीं आई, फिर से बोलिए।", "I didn't hear anything. Please say it again."),
+    "day_cards": ("{count} card bane. Ek ek karke dekh lijiye.", "{count} कार्ड बने। एक-एक करके देख लीजिए।", "{count} cards to check, one by one."),
+    "day_missed": ("Yeh samajh nahi aaya, phir se boliye: {words}", "यह समझ नहीं आया, फिर से बोलिए: {words}", "I didn't get this, please say it again: {words}"),
     "not_understood": ("Samajh nahi aaya. Jaise boliye: Ramesh ko 200 ka saman udhaar diya.", "समझ नहीं आया। जैसे बोलिए: रमेश को 200 का सामान उधार दिया।", "I didn't get that. Try: gave Ramesh goods worth 200 on credit."),
     "bill_not_read": ("Yeh bill jaisa nahi laga. Poora bill seedha rakh kar, roshni mein photo lein.", "यह बिल जैसा नहीं लगा। पूरा बिल सीधा रखकर, रोशनी में फ़ोटो लें।", "This doesn't look like a bill. Lay the whole bill flat in good light and try again."),
     "bill_already_paid": ("Is bill par paisa mil chuka likha hai, isliye kuch likhna nahi hai.", "इस बिल पर पैसा मिल चुका लिखा है, इसलिए कुछ लिखना नहीं है।", "This bill says it was already paid to you, so there is nothing to write."),

@@ -129,6 +129,10 @@ VOICES = {
     "ml-IN": "sreejith_ml_customer", "mr-IN": "nilesh_mr_conversation", "od-IN": "manas_or_customer",
     "pa-IN": "anand_pa_conversation", "ta-IN": "arun_ta_customer", "te-IN": "srinath_te_customer",
 }
+# Dictate keeps the last version of "300, nahi nahi, 350" and spells names from the vocabulary.
+DAY_RULES = """Write each separate thing that happened on its own line. Keep every line a full sentence in the \
+same language, with the person, the amount and the day it was said with. Leave out greetings and goodbyes. \
+Write money as ₹ and digits."""
 SURE = 0.8  # below this the shopkeeper is asked
 FILE_NAMES = {"image/jpeg": "bill.jpg", "image/png": "bill.png", "application/pdf": "bill.pdf"}
 
@@ -142,13 +146,13 @@ class Sarvam:
     def _post(self, path: str, **request: Any) -> dict[str, Any]:
         return self._ask("POST", path, **request)
 
-    def _ask(self, method: str, path: str, timeout: float = 20, **request: Any) -> dict[str, Any]:
-        for attempt in range(3):
+    def _ask(self, method: str, path: str, timeout: float = 20, tries: int = 3, **request: Any) -> dict[str, Any]:
+        for attempt in range(tries):
             try:
-                patience = max(timeout, 20) if attempt == 2 else timeout
+                patience = max(timeout, 20) if attempt and attempt == tries - 1 else timeout
                 response = self._http.request(method, path, timeout=patience, **request)
             except httpx.TransportError as error:
-                if attempt == 2:
+                if attempt == tries - 1:
                     raise ProviderDown("network") from error
             else:
                 if response.is_success:
@@ -156,7 +160,7 @@ class Sarvam:
                     return body
                 # 402 is out of credits and 403 is a bad key. Trying again won't help.
                 log.warning("%s gave HTTP %s", path.split("/job/")[0], response.status_code)
-                if response.status_code not in RETRY or attempt == 2:
+                if response.status_code not in RETRY or attempt == tries - 1:
                     raise ProviderDown(f"HTTP {response.status_code}")
             time.sleep(0.4 * 2**attempt + random.random() * 0.2)
         raise ProviderDown("gave up")
@@ -175,6 +179,42 @@ class Sarvam:
             timeout=HEARING,
         )
         return str(body.get("transcript") or "").strip()
+
+    def split_day(self, audio: bytes, mime: str, names: list[str], language: str | None) -> tuple[list[str], str]:
+        self._charge(60)  # the first minute, with tax. The rest is counted when the length is known
+        job = self._ask(
+            "POST", "/v2/dictate/jobs", timeout=60, tries=1,  # every upload is a new paid job
+            files={"file": ("day", audio, mime)},
+            data={
+                "language_code": {"od-IN": "or-IN"}.get(language or "", language or "auto"),
+                "mode": "codemix",
+                "style": json.dumps({"preset": "clean", "rules": DAY_RULES}),
+                "vocabulary": json.dumps([{"word": n[:64]} for n in names], ensure_ascii=False),
+            },
+        )
+        path = f"/v2/dictate/jobs/{job['job_id']}"
+        for _ in range(40):
+            time.sleep(2.5)
+            done = self._ask("GET", path)
+            if done["job_state"] in ("Completed", "Failed"):
+                break
+        else:
+            raise ProviderDown("recording too slow")
+        try:
+            self._http.delete(path)  # Sarvam would keep the words for 7 days
+        except httpx.TransportError:
+            log.warning("a finished recording was not deleted")
+        if done["job_state"] == "Failed":
+            raise ProviderDown(f"recording {done['error']['code']}")
+        try:
+            result = done["result"]
+            lines = [line.strip(" -•\t") for line in result["text"].splitlines()]
+            raw, seconds = str(result["transcript"]), float(result["usage"]["audio_duration_s"])
+        except (KeyError, TypeError, AttributeError, ValueError) as error:
+            raise ProviderDown("unreadable recording") from error
+        if seconds > 60:
+            self._charge(round(seconds - 60))
+        return [line for line in lines if line], raw
 
     def understand(self, words: str) -> Heard:
         self._charge(4)

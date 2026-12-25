@@ -29,6 +29,7 @@ from .session import COOKIE, Services, ServicesDep, Shop, ShopDep, hash_pin, pin
 
 CONSENT_VERSION = "2026-12-25"
 MAX_AUDIO = 2_000_000
+MAX_DAY_AUDIO = 5_000_000  # 5 minutes from a phone is 1 to 3 MB
 MAX_BILL = 10_000_000
 MAX_BILL_PAGES = 5
 AUDIO_TYPES = {"audio/webm", "audio/ogg", "audio/mp4", "audio/wav", "audio/x-wav", "audio/mpeg", "audio/aac"}
@@ -148,16 +149,21 @@ def _hint(lang: Lang) -> str | None:
     return None if lang in (Lang.HINGLISH, Lang.HINDI, Lang.ENGLISH) else lang.spoken_code
 
 
-def _listen(shop: Shop, audio: UploadFile) -> str:
-    """Speech to text. The audio is never stored."""
-    shop.services.voice.check(str(shop.id))
+def _recording(shop: Shop, audio: UploadFile, longest: int) -> tuple[bytes, str]:
     with shop.open() as store:
         if not store.has_consent("voice_recording"):
             raise DeskError("no_voice_consent")
     mime = (audio.content_type or "").split(";")[0]
-    data = audio.file.read(MAX_AUDIO + 1)
-    if mime not in AUDIO_TYPES or not data or len(data) > MAX_AUDIO:
+    data = audio.file.read(longest + 1)
+    if mime not in AUDIO_TYPES or not data or len(data) > longest:
         raise DeskError("bad_audio")
+    return data, mime
+
+
+def _listen(shop: Shop, audio: UploadFile) -> str:
+    """Speech to text. The audio is never stored."""
+    shop.services.voice.check(str(shop.id))
+    data, mime = _recording(shop, audio, MAX_AUDIO)
     try:
         return shop.services.provider.transcribe(data, mime, shop.desk().names(), _hint(shop.lang))
     except ProviderDown as error:
@@ -177,6 +183,24 @@ def say_voice(
     spoken_at = shop.services.now() - timedelta(seconds=age_seconds)
     words = _listen(shop, audio)
     return _heard(desk.hear(words, client_id=client_id, channel="app_voice", spoken_at=spoken_at), shop.lang)
+
+
+@post("/api/day")
+def say_whole_day(
+    audio: Annotated[UploadFile, File()], client_id: Annotated[s.ClientId, Form(max_length=60)], shop: ShopDep,
+    request: Request, age_seconds: Annotated[s.Age, Form()] = 0,
+) -> s.Heard:
+    """The whole day in one recording of up to 5 minutes. Sarvam's copy is deleted once it is read."""
+    data, mime = _recording(shop, audio, MAX_DAY_AUDIO)
+    desk = shop.desk()
+    if desk.already_heard(f"{client_id}-0") is None:
+        shop.services.bills.check(visitor(request))
+    spoken_at = shop.services.now() - timedelta(seconds=age_seconds)
+    try:
+        heard = desk.hear_day(data, mime, _hint(shop.lang), client_id=client_id, spoken_at=spoken_at)
+    except ProviderDown as error:
+        raise DeskError("voice_down") from error
+    return _heard(heard, shop.lang)
 
 
 def _bill_pages(data: bytes) -> tuple[str, int]:

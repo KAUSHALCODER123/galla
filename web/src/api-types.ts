@@ -122,6 +122,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say Whole Day
+         * @description The whole day in one recording of up to 5 minutes. Sarvam's copy is deleted once it is read.
+         */
+        post: operations["say_whole_day_api_day_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/bills": {
         parameters: {
             query?: never;
@@ -525,6 +545,21 @@ export interface components {
         };
         /** Body_say_voice_api_voice_post */
         Body_say_voice_api_voice_post: {
+            /**
+             * Audio
+             * Format: binary
+             */
+            audio: string;
+            /** Client Id */
+            client_id: string;
+            /**
+             * Age Seconds
+             * @default 0
+             */
+            age_seconds: number;
+        };
+        /** Body_say_whole_day_api_day_post */
+        Body_say_whole_day_api_day_post: {
             /**
              * Audio
              * Format: binary
@@ -1141,6 +1176,41 @@ export interface operations {
         requestBody: {
             content: {
                 "multipart/form-data": components["schemas"]["Body_say_voice_api_voice_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Heard"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    say_whole_day_api_day_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                galla_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_say_whole_day_api_day_post"];
             };
         };
         responses: {
