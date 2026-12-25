@@ -283,6 +283,10 @@ def _settle_entry(line: EntryLine, facts: Facts) -> Question | None:
             return question
         person = facts.person(line.party.id) if line.party else None
         balance = max(0, person.balance) if person else 0
+        said = parse_amount(line.amount_text or "")
+        if said and said * 100 < balance:  # only a part of it: "100 chhod diye"
+            line.type = E.DISCOUNT_GIVEN
+            return _settle_entry(line, facts)
         line.amount_paise = balance or None
         if not balance:
             return Question("nothing_owed", phrase("nothing_owed", name=person.name if person else ""))

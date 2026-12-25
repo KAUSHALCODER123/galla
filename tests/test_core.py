@@ -19,6 +19,7 @@ E = EntryType
 @pytest.mark.parametrize("words, rupees", [
     ("sava sau", 125), ("dedh sau", 150), ("paune do sau", 175), ("sava do sau", 225),
     ("dhai sau", 250), ("saadhe teen sau", 350), ("dedh hazaar", 1500), ("unnees sau", 1900),
+    ("पौने 200", 175), ("सवा 200", 225), ("साढ़े 300", 350), ("पौने 2000", 1750),
     ("paune do hazaar", 1750), ("pandrah sau", 1500), ("dhai hazaar", 2500),
     ("saadhe teen hazaar", 3500), ("ek hazaar do sau pachaas", 1250), ("dhai lakh", 250000),
     ("das hazaar", 10000), ("sava lakh", 125000), ("5k", 5000), ("saath hazaar", 60000),

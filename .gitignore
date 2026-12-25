@@ -232,3 +232,4 @@ docs/PRD.md
 !.claude/skills/
 .claude/skills/*
 !.claude/skills/galla-*/
+.voice-test/

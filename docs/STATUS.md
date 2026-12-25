@@ -17,7 +17,7 @@ Updated with every feature commit. "Done" means it works in the running app and 
 | Evening call | Partly | Works in the app as a live call with Voice Agents, and with buttons when the line is busy. No phone call: that needs a phone number |
 | Order list by voice | Done | |
 | Fast, stuck and asked-for list | Partly | "Itna mangwa lo", festival note |
-| Test report page | Not started | |
+| Test report page | Partly | Works at `/report`, without login: 90 spoken sentences and 10 calls. The voices are computer-made. The plan asks for 60 real recordings, and we have none |
 | README, live link, video | Partly | Live link, video |
 
 ## P1

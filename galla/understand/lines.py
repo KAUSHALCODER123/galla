@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from ..core.entries import EntryType, Pot
 from ..core.native import number_alone, without_ending
 from ..core.script import key, keys
+from . import rules
 from .heard import Heard, HeardEntry, StockType
 
 
@@ -105,6 +106,8 @@ class Draft(BaseModel):
     bill: BillFacts | None = None
 
 
+_NOT = {key(w) for w in "nahi nahin nai na nako".split()}
+_DONT = key("mat")
 _AFTER_A_NAME = {key(w) for w in "ko ne se".split()}
 
 
@@ -165,12 +168,35 @@ def _line(heard: HeardEntry, transcript: str) -> Line:
     )
 
 
+def _not_paid(line: Line) -> bool:
+    """ "Ramesh ne paisa nahi diya" and "udhaar mat dena" are not money, even when a model makes an entry of it."""
+    if not isinstance(line, EntryLine) or line.amount_text:
+        return False
+    said = set(keys(line.source_words))
+    return _DONT in said or (line.type in (None, EntryType.PAYMENT_RECEIVED) and bool(_NOT & said))
+
+
+def _what_we_heard(line: EntryLine) -> None:
+    """Puts back what a model sometimes leaves out: the day, and that "bank se nikale" went to the cash box."""
+    ours = rules.understand(line.source_words).entries
+    if len(ours) != 1:
+        return
+    if ours[0].type == EntryType.TRANSFER and line.type is not EntryType.TRANSFER and line.party is None:
+        line.type, line.positive = EntryType.TRANSFER, ours[0].side == "to_bank"
+    if not line.happened_text and not line.due_text:
+        line.happened_text, line.due_text = ours[0].happened_text, ours[0].due_text
+
+
 def to_drafts(heard: Heard, transcript: str, spoken_at: datetime) -> list[Draft]:
     """One card per thing that happened. A part-paid sale stays on one card."""
     drafts: list[Draft] = []
     last: EntryLine | None = None
     for item in heard.entries:
         line = _line(item, transcript)
+        if _not_paid(line):
+            continue
+        if isinstance(line, EntryLine):
+            _what_we_heard(line)
         if (
             isinstance(line, EntryLine)
             and line.type is EntryType.PAYMENT_RECEIVED

@@ -1,0 +1,95 @@
+import { percent, plain, report, sums, type Row } from "../report";
+
+/** Public, and in English: it is for people judging Galla, not for the shopkeeper. */
+export default function ReportScreen() {
+  const all = sums(report.rows);
+  const fresh = sums(report.rows.filter((r) => r.group === "new"));
+  const finished = report.calls.filter((c) => c.result === "finished").length;
+  const failed = report.rows.filter((r) => r.result !== "right");
+  const day = new Date(report.day).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
+  return (
+    <main className="page report" lang="en">
+      <h1>How often is Galla right?</h1>
+      <p>On {day} we spoke {all.total} sentences to Galla and compared each card with what it should have said.</p>
+      <p className="note warn">The voices are computer-made, by the same company as the speech recognition. Nobody has tested Galla with real shopkeepers yet, and real voices will be harder.</p>
+
+      <section>
+        <h2>Results</h2>
+        <table>
+          <thead><tr><th>What we counted</th><th>Goal</th><th>Result</th></tr></thead>
+          <tbody>
+            <tr><th>Wrong card shown without asking</th><td>0</td><td>{all.wrong} of {all.total}</td></tr>
+            <tr><th>Saved without a clear yes</th><td>0</td><td>{report.yes.saved} of {report.yes.replies}</td></tr>
+            <tr><th>Card fully right</th><td>85%</td><td>{percent(all.right, all.total)}</td></tr>
+            <tr><th>Card fully right, on {fresh.total} sentences Galla was not built with</th><td>85%</td><td>{percent(fresh.right, fresh.total)}</td></tr>
+            <tr><th>Asked a question first</th><td>25% or less</td><td>{percent(all.asked, all.total)}</td></tr>
+            <tr><th>Seconds from sound to card, middle value</th><td>under 4</td><td>{all.middle.toFixed(1)}</td></tr>
+            <tr><th>Evening calls finished</th><td>80%</td><td>{finished} of {report.calls.length}</td></tr>
+          </tbody>
+        </table>
+        <p className="small">For "saved without a clear yes" we answered every ready card with "hmm", "achha", "ruko", "pata nahi" and silence.</p>
+      </section>
+
+      <section>
+        <h2>What went wrong</h2>
+        <p>{failed.length} of {all.total} sentences. In {all.wrong} the card was wrong: a brand name was misheard. In the others Galla asked a question it should not have needed, which costs the shopkeeper a few seconds.</p>
+        <Rows rows={failed} />
+      </section>
+
+      <section>
+        <h2>What we learned</h2>
+        <ul className="learned">
+          <li>"Nahi, bas" did not end the evening call. It kept asking "aur kuch likhna hai?", and 9 of our first 10 calls never finished. Fixed.</li>
+          <li>"Kal Ramesh ne teen sau wapas diya" was once dated today, because the model left out "kal". Our own code now puts the day back.</li>
+          <li>"Bank se teen hazaar nikale" was once read as money taken for home. Fixed.</li>
+          <li>Speech recognition writes "paune do sau" as "पौने 200". Our code reads that as ₹175. The model said ₹199, so Galla asks.</li>
+          <li>Everyday phrases such as "de gaye", "chuka diya" and "le gayi" still make Galla ask which way the money went. That is why the new sentences score lower.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>How we tested</h2>
+        <ul className="learned">
+          <li>Sentences in Hindi, Marathi and a little English, in 8 voices. Half have other people talking and a hiss underneath.</li>
+          <li>The sound went through the same steps as in the app: Saaras v4, Sarvam 105B, Prism and our own checks. We ran it from a laptop, so a phone on a slow network will take longer.</li>
+          <li>20 sentences come from our first plan, 46 helped us find bugs, and {fresh.total} were kept away until the fixes were done.</li>
+          <li>In the calls a script answered with recorded words. They did not go through Sarvam's live voice line, which we tried by hand.</li>
+        </ul>
+        <p className="small">The code is <a href="https://github.com/KAUSHALCODER123/galla/blob/main/scripts/voice_test.py">scripts/voice_test.py</a> and the sentences are in <a href="https://github.com/KAUSHALCODER123/galla/blob/main/tests/voice_set.txt">tests/voice_set.txt</a>.</p>
+      </section>
+
+      <details>
+        <summary>All {all.total} sentences</summary>
+        <Rows rows={report.rows} />
+      </details>
+      <details>
+        <summary>All {report.calls.length} calls, word for word</summary>
+        {report.calls.map((call) => (
+          <details key={call.about}>
+            <summary>{call.about}: {call.result}</summary>
+            <ol className="chat">{call.talk.map(([who, words], i) => <li key={i} className={who === "shopkeeper" ? "you" : ""}>{words}</li>)}</ol>
+          </details>
+        ))}
+      </details>
+      <a className="button main wide" href="/">Try Galla</a>
+    </main>
+  );
+}
+
+const RESULTS: Record<string, string> = {
+  right: "Right", asked: "Asked when it didn't need to", wrong: "Wrong", missed: "Missed", down: "Sarvam did not answer",
+};
+
+function Rows({ rows }: { rows: Row[] }) {
+  return (
+    <ul className="list tested">
+      {rows.map((r) => (
+        <li key={r.n}>
+          <b lang={r.lang}>{r.said}</b>
+          <small>{RESULTS[r.result]}{r.noise && ", with noise"}{r.group === "new" && ", new sentence"}</small>
+          {r.result !== "right" && <small>Heard: <span lang={r.lang}>{r.heard}</span><br />Should be: {plain(r.want)}<br />Galla made: {plain(r.got)}</small>}
+        </li>
+      ))}
+    </ul>
+  );
+}

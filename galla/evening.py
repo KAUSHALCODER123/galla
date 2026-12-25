@@ -41,6 +41,9 @@ class CallState(BaseModel):
 
 _BUSY = {key(w) for w in "baad customer grahak busy ruko later".split()}
 _DONT_KNOW = {key(w) for w in "pata nahi gina baad".split()}
+# "Nahi, bas", "bas itna hi", "aur kuch nahi": nothing more to write.
+_ENOUGH = {key(w) for w in "bas nahi nahin na nai nothing".split()}
+_WITH_ENOUGH = _ENOUGH | {key(w) for w in "aur kuch itna itni hi abhi aaj ke liye ji bhai ho gaya hai else . , !".split()}
 _DISTRESS_WORDS = {key(w) for w in "suicide khudkushi aatmahatya".split()}
 _DISTRESS_PHRASES = ("mar jaunga", "mar jaungi", "marna chahta", "marna chahti", "jina nahi",
                      "khatam kar lunga", "khatam kar lungi")
@@ -51,6 +54,11 @@ def in_distress(words: str) -> bool:
     if any(" ".join(key(w) for w in p.split()) in said for p in _DISTRESS_PHRASES):
         return True
     return bool(_DISTRESS_WORDS & set(said.split()))
+
+
+def nothing_more(words: str) -> bool:
+    said = set(keys(words))
+    return not said or read_reply(words) is Reply.NO or (bool(said & _ENOUGH) and said <= _WITH_ENOUGH)
 
 
 class EveningCall:
@@ -74,10 +82,9 @@ class EveningCall:
             return self._hello(state, words)
         if state.card:
             return self._about_card(state, words)
-        reply = read_reply(words)
         if state.step is Step.CASH:
             return self._cash(state, words)
-        if reply is Reply.NO or not words.strip():
+        if nothing_more(words):
             return self._next(state)
         return self._listen(state, words)
 
@@ -134,11 +141,17 @@ class EveningCall:
     def _listen(self, state: CallState, words: str) -> tuple[Phrase, ...]:
         reaction = self._desk.hear(words, client_id=f"call-{uuid4()}", channel="browser_call", spoken_at=self._now())
         if reaction.cards:
+            state.unclear = 0
             state.card = reaction.cards[0].id
             state.waiting = [c.id for c in reaction.cards[1:]]
             return (*reaction.reply, *reaction.cards[0].read_aloud)
         if reaction.intent is Intent.CONFIRM:
             return (phrase("call_more"),)
+        if reaction.intent in (Intent.UNCLEAR, Intent.REJECT):
+            state.unclear += 1
+            if state.unclear > MAX_UNCLEAR:
+                state.unclear = 0
+                return self._next(state)
         return (*reaction.reply, phrase("call_more"))
 
     def _about_card(self, state: CallState, words: str) -> tuple[Phrase, ...]:

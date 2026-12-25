@@ -18,7 +18,7 @@ MOVEMENTS: dict[str, tuple[Shape, str]] = {
 
 
 def wants_opinion(line: EntryLine) -> bool:
-    return line.type in SHAPES and bool(SHAPES[line.type].balance) and line.type not in (
+    return not line.type_checked and line.type in SHAPES and bool(SHAPES[line.type].balance) and line.type not in (
         EntryType.WRITE_OFF, EntryType.DISCOUNT_GIVEN, EntryType.DISCOUNT_RECEIVED,
     ) and not line.refunded
 

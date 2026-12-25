@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Link } from "wouter";
 import { api, type Lang, type Me } from "../api";
 import { useAction } from "../ui";
 import { LANGUAGES, problem, speak, webCode, type Word } from "../words";
@@ -49,6 +50,7 @@ export function Start({ lang, setLang, onEnter }: Props) {
           <p className="small">{say("empty_note")}</p>
           <button className="plain" onClick={() => setForm("new")}>{say("own_shop")}</button>
           <button className="plain" onClick={() => setForm("login")}>{say("have_shop")}</button>
+          <Link className="small" href="/report">{say("report")}</Link>
         </div>
       ) : (
         <form className="fields" onSubmit={submit}>

@@ -2,6 +2,8 @@
 
 A voice helper for small Indian shopkeepers. (A galla is a shop's cash box.) They tell it what happened, and it tells them how much money they need tomorrow, how much they have, and who to ask first.
 
+**[How often is Galla right?](https://galla-oht34plyjq-el.a.run.app/report)** Our test report, with every failure.
+
 **Try it: https://galla-oht34plyjq-el.a.run.app** No login. Tap "Chalti dukaan dekhein" for a shop with made-up data. It opens on tomorrow's shortfall: ₹4,000 short, and who to ask.
 
 Being built for the Sarvam Year-End Hackathon 2026, "Save More Money" track.
@@ -121,6 +123,12 @@ Then, in a second terminal:
 
 ```bash
 .venv/Scripts/python -m pytest -q
+```
+
+The voice test speaks the 90 sentences in [tests/voice_set.txt](tests/voice_set.txt) to the real Sarvam APIs and holds 10 evening calls. It needs your key and the database running, costs about ₹30 and takes 3 minutes. The results go to the [test report](https://galla-oht34plyjq-el.a.run.app/report):
+
+```bash
+.venv/Scripts/python -X utf8 scripts/voice_test.py
 ```
 
 ## Not tested yet

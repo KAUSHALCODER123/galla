@@ -8,6 +8,7 @@ from galla.core.entries import EntryType
 from galla.understand.heard import Heard, HeardEntry, Intent
 from galla.understand.lines import CountLine, DueLine, EntryLine, Line, StockLine, to_drafts
 from galla.understand.rules import understand
+from galla.understand.second_opinion import wants_opinion
 from galla.understand.settle import Facts, Person, Question, answer, fix, settle
 
 E = EntryType
@@ -62,6 +63,9 @@ def hear(words: str, known: Facts | None = None) -> list[tuple[Line, Question | 
     ("Ramesh ka 50 chhod diya", E.DISCOUNT_GIVEN, 50, "Ramesh"),
     ("Ramesh ka purana 1,200 baaki hai", E.OPENING_BALANCE, 1200, "Ramesh"),
     ("Ramesh ne hazaar abhi de diya, cash", E.PAYMENT_RECEIVED, 1000, "Ramesh"),
+    ("Sunita ने 2000 में से 1500 दे दिए", E.PAYMENT_RECEIVED, 1500, "Sunita"),
+    ("Suresh से 5000 और उधार लिए", E.LOAN_TAKEN, 5000, "Suresh"),
+    ("पौने 200 का सामान Sunita को उधार", E.CREDIT_SALE, 175, "Sunita"),
 ])
 def test_clear_sentences_need_no_question(words: str, kind: EntryType, rupees: int, name: str | None) -> None:
     [(line, question)] = hear(words)
@@ -203,6 +207,60 @@ def test_a_lost_debt_is_heard_and_checked() -> None:
     [(line, question)] = hear("Ramesh ka paisa ab nahi aayega")
     assert isinstance(line, EntryLine) and line.type is E.WRITE_OFF
     assert question and question.id == "write_off"
+
+
+def test_letting_go_of_a_part_is_a_discount_whatever_the_model_calls_it() -> None:
+    words = "Ramesh ke 100 chhod diye"
+    heard = understand(words)
+    heard.entries[0].type = E.WRITE_OFF
+    [draft] = to_drafts(heard, words, NOW)
+    [line] = draft.lines
+    assert settle(line, facts()) is None
+    assert isinstance(line, EntryLine) and (line.type, line.amount_paise) == (E.DISCOUNT_GIVEN, 10000)
+
+
+def test_money_not_paid_makes_no_card_whatever_the_model_calls_it() -> None:
+    words = "Ramesh ने पैसा नहीं दिया"
+    for kind in ("unclear", E.PAYMENT_RECEIVED):
+        heard = Heard(intent=Intent.RECORD, entries=[HeardEntry(type=kind, party_text="Ramesh", source_words=words)])
+        assert to_drafts(heard, words, NOW) == []
+    dont = "रमेश को उधार मत देना"
+    heard = Heard(intent=Intent.RECORD, entries=[HeardEntry(type=E.CREDIT_SALE, party_text="रमेश", source_words=dont)])
+    assert to_drafts(heard, dont, NOW) == []
+
+
+def test_a_day_the_model_left_out_is_still_heard() -> None:
+    words = "कल Ramesh ने 300 वापस दिया"
+    heard = understand(words)
+    heard.entries[0].happened_text = None
+    [draft] = to_drafts(heard, words, NOW)
+    [line] = draft.lines
+    assert settle(line, facts()) is None and isinstance(line, EntryLine) and line.day == date(2026, 12, 22)
+    words = "Ramesh ko 500 ka saman udhaar diya, Friday ko dega"
+    heard = understand(words)
+    heard.entries[0].due_text, heard.entries[0].source_words = None, words
+    [draft] = to_drafts(heard, words, NOW)
+    [line] = draft.lines
+    assert settle(line, facts()) is None and isinstance(line, EntryLine) and line.due_day == date(2026, 12, 25)
+
+
+@pytest.mark.parametrize("words, to_bank", [("Bank से 3000 निकाले", False), ("5000 bank में डाला", True)])
+def test_bank_to_cash_box_is_not_money_for_home(words: str, to_bank: bool) -> None:
+    amount = "3000" if not to_bank else "5000"
+    entry = HeardEntry(type=E.OWNER_TOOK, amount_text=amount, amount_rupees=int(amount), money_pot="bank", source_words=words)
+    [draft] = to_drafts(Heard(intent=Intent.RECORD, entries=[entry]), words, NOW)
+    [line] = draft.lines
+    assert settle(line, facts()) is None
+    assert isinstance(line, EntryLine) and (line.type, line.positive) == (E.TRANSFER, to_bank)
+
+
+def test_the_paid_part_of_a_sale_keeps_its_direction() -> None:
+    words = "Ramesh को 500 का सामान दिया, 200 अभी दे गया"
+    entries = [HeardEntry(type=kind, party_text="Ramesh", amount_text=text, amount_rupees=int(text), source_words=words)
+               for kind, text in ((E.CREDIT_SALE, "500"), (E.PAYMENT_RECEIVED, "200"))]
+    [draft] = to_drafts(Heard(intent=Intent.RECORD, entries=entries), words, NOW)
+    _, paid = draft.lines
+    assert isinstance(paid, EntryLine) and not wants_opinion(paid)
 
 
 @pytest.mark.parametrize("copied, words, name", [

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useState } from "react";
 import { Route, Switch, useLocation } from "wouter";
 import { api, ApiError, type Lang, type Me } from "./api";
 import { BillScreen } from "./screens/bill";
@@ -17,6 +17,8 @@ import { Stock } from "./screens/stock";
 import { Ring } from "./ring";
 import { Failed, Loading } from "./ui";
 import { problem, rupees, speak, webCode, type Say } from "./words";
+
+const ReportScreen = lazy(() => import("./screens/report"));
 
 type App = {
   me: Me;
@@ -42,7 +44,7 @@ export function Root() {
   const [lang, setLang] = useState<Lang>((read("lang") as Lang | null) ?? "hi-Latn");
   const [hidden, setHiddenState] = useState(read("hidden") === "yes");
   const say = speak(lang);
-  const [, go] = useLocation();
+  const [path, go] = useLocation();
 
   const enter = useCallback((next: Me) => {
     setMe(next);
@@ -70,6 +72,7 @@ export function Root() {
     localStorage.setItem("lang", lang);
   }, [lang]);
 
+  if (path === "/report") return <Suspense fallback={<main className="page"><Loading /></main>}><ReportScreen /></Suspense>;
   if (failed && !me) return <main className="page"><Failed text={problem(say, failed)} again={say("retry")} onAgain={() => void refresh()} /></main>;
   if (me === undefined) return <main className="page"><Loading /></main>;
   if (me === null) return <Start lang={lang} setLang={setLang} onEnter={(next, running) => { enter(next); go(!running && firstTime.yes() ? "/howto" : "/"); }} />;

@@ -24,6 +24,7 @@ const WORDS = {
   empty_note: ["Khaali khata, bina phone number ke. Sirf isi phone par khulega.", "ख़ाली खाता, बिना फ़ोन नंबर के। सिर्फ़ इसी फ़ोन पर खुलेगा।", "An empty khata, no phone number. It opens only on this phone."],
   own_shop: ["Phone number aur PIN se banayein", "फ़ोन नंबर और पिन से बनाएँ", "Set up with a phone number and PIN"],
   have_shop: ["Pehle se dukaan hai", "पहले से दुकान है", "I already have a shop"],
+  report: ["Galla kitna sahi sunta hai?", "गल्ला कितना सही सुनता है?", "How often is Galla right?"],
   back: ["Wapas", "वापस", "Back"],
   shop_name: ["Dukaan ka naam", "दुकान का नाम", "Shop name"],
   your_name: ["Aapka naam", "आपका नाम", "Your name"],

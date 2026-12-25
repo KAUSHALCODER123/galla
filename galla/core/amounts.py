@@ -114,6 +114,11 @@ def _read(words: list[str]) -> Fraction | None:
             following = _number(words[i + 1]) if i + 1 < len(words) else None
             if following is not None:
                 value, i = following + SHIFT[word], i + 2
+                # Speech to text writes "paune do sau" as "पौने 200". The quarter is still a quarter of a hundred.
+                written = next((u for u in (100_000, 1000, 100) if following >= u and following % u == 0), None)
+                if written and (i == len(words) or words[i] not in UNITS):
+                    total, last_unit = following + SHIFT[word] * written, 1
+                    continue
             elif word != key("saadhe"):  # sava sau is 125, paune sau is 75
                 value, i = 1 + SHIFT[word], i + 1
             else:

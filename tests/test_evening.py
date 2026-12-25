@@ -54,6 +54,26 @@ def test_a_busy_shopkeeper_is_left_alone(demo: TestClient, words: str) -> None:
     assert call.last["ended"] and "₹" not in reply
 
 
+@pytest.mark.parametrize("words", ["नहीं, बस।", "Bas", "Bas itna hi", "Aur kuch nahi", "Nahi, kuch nahi", "Nothing else, bas"])
+def test_enough_moves_the_call_on(demo: TestClient, words: str) -> None:
+    call = Call(demo)
+    call.says("haan")
+    call.says("pata nahi")
+    assert "khatam" in call.says(words)
+    call.says(words)
+    assert call.last["ended"]
+
+
+def test_a_call_that_understands_nothing_does_not_go_on_for_ever(demo: TestClient) -> None:
+    call = Call(demo)
+    call.says("haan")
+    call.says("pata nahi")
+    for _ in range(6):
+        if not call.last["ended"]:
+            call.says("tring tring")
+    assert call.last["ended"]
+
+
 def test_unfinished_cards_come_first(demo: TestClient) -> None:
     only_card(demo, "Ramesh ko do teen sau ka saman udhaar diya")
     call = Call(demo)

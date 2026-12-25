@@ -26,8 +26,8 @@ CREDIT = _w("udhaar udhar udhari baaki baki credit khate")
 CASH = _w("nakad cash naqad")
 BANK = _w("upi online bank gpay phonepe paytm khate-mein account")
 BACK = _w("wapas vapas lautaya lauta lautaye chukaya chukaye chukta jama")
-GAVE = _w("diya diye di dila dedi dili dile gave paid")
-TOOK = _w("liya liye li le ghetla ghetle took")
+GAVE = _w("diya diye die di dila dedi dili dile gave paid")
+TOOK = _w("liya liye lie li le ghetla ghetle took")
 CAME = _w("aaya aayi aaye mila mile mili received")
 WILL = _w("dega degi denge dena deni dunga doonga padega deil dyaycha")
 KG = _w("kilo kg gram gm litre liter packet pkt carton dabba peti bori dozen darjan piece pcs tin wala vala")
@@ -47,7 +47,7 @@ _NOT_A_NAME = (
     PARTICLES | GOODS | CREDIT | CASH | BANK | BACK | GAVE | TOOK | CAME | WILL | KG | SPEND | HOME | OWN | SALES
     | LOSS | QUESTION | OLD_DEBT | ORDER | INTEREST | NOT | ANY_DATE_WORD
     | _w("aaj ab aur phir to toh bhi hi hai hain tha thi mein me par liye customer galla galle rupaye rupees rs paisa"
-         " paise paisay naya wala usko uska usne wo woh maine humne mera sab sabka i the a to from dukan dukaan")
+         " paise paisay naya wala lie usko uska usne wo woh maine humne mera sab sabka i the a to from dukan dukaan")
 )
 
 
@@ -94,6 +94,8 @@ def _amount(clause: Clause) -> tuple[str, range] | None:
         if following == "ke" and i + 1 < len(clause.words) and clause.words[start].count("-"):
             if is_amount_word(clause.words[i + 1]):
                 i += 2
+        elif following in _w("mein में me") and clause.keys[i + 1:i + 2] == [key("se")]:
+            continue  # "2000 mein se 1500 diye": the first number is the whole debt
         elif following in KG or following in _w("tareekh tarikh din hafte january december"):
             continue
         if only_digits(clause.text) and not clause.words[start][0].isdigit():
