@@ -8,6 +8,7 @@ import { firstTime } from "./howto";
 import { HomeScreen } from "./screens/home";
 import { HowToScreen } from "./screens/howto";
 import { Khata } from "./screens/khata";
+import { MoneyScreen } from "./screens/money";
 import { PersonScreen } from "./screens/person";
 import { SettingsScreen } from "./screens/settings";
 import { Start } from "./screens/start";
@@ -85,6 +86,7 @@ export function Root() {
         <Route path="/khata"><Khata /></Route>
         <Route path="/khata/:id">{({ id }) => <PersonScreen key={id} id={id} />}</Route>
         <Route path="/stock"><Stock /></Route>
+        <Route path="/money"><MoneyScreen /></Route>
         <Route path="/howto"><HowToScreen /></Route>
         <Route path="/settings"><SettingsScreen /></Route>
         <Route><HomeScreen /></Route>

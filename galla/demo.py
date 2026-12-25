@@ -53,4 +53,5 @@ def fill(store: ShopStore, user_id: UUID, now: datetime) -> None:
 
     stock("Maggi", ("arrived", 15, "2 carton"), ("ran_out", 11, None), ("arrived", 9, "2 carton"), ("ran_out", 4, None))
     stock("Oats", ("asked_for", 9, None), ("asked_for", 5, None), ("asked_for", 2, None))
+    stock("Tel", ("arrived", 5, "5 litre"), ("arrived", 3, "5 litre"), ("arrived", 1, "5 litre"))
     stock("Biscuit", ("arrived", 41, "3 carton"), ("still_there", 2, None))

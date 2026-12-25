@@ -6,7 +6,8 @@ A voice helper for small Indian shopkeepers. (A galla is a shop's cash box.) The
 
 Being built for the Sarvam Year-End Hackathon 2026, "Save More Money" track.
 
-![Speak, check the card, see tomorrow's money](docs/screens/speak-check-plan.png)
+![Say it, check the card, and see how short tomorrow is](docs/screens/speak-check-plan.png)
+![Where the last 7 days' money went, and a tip, in Hinglish, Tamil and Kannada](docs/screens/money.png)
 ![The khata, one person's history, and undo](docs/screens/khata.png)
 ![A card in Bengali, a khata in Tamil, a saved entry in Marathi and a parchi in Punjabi](docs/screens/languages.png)
 ![The how-to video in Hindi, Tamil, Malayalam and Kannada, and where to open it again](docs/screens/howto.png)
@@ -23,9 +24,11 @@ These are screenshots of the running app with made-up names and money.
 - Photo or PDF of a bill, EMI or loan paper becomes a card with the name, amount and last date
 - Tomorrow's plan: money needed, money in hand, the shortfall, and up to 3 people to ask
 - Saved entries are never changed. A mistake is undone by a new entry
+- "Paisa kahan gaya?" shows what came in and went out over the last 7 days. It says so when a day's sales are missing, and it never calls the result profit
+- One tip a day from the shop's own khata, on that screen and at the end of the evening check. If nothing in the khata supports a tip, there is none
 - Questions such as "Ramesh ka kitna baaki hai?"
 - Order list, and what sells fast, is stuck, or customers ask for
-- The evening check, inside the app
+- The evening check, inside the app with our own voice loop. It does not ring a phone yet
 - Notes taken without network are kept on the phone and sent later
 - Download or delete everything
 

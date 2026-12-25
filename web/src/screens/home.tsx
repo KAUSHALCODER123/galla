@@ -10,7 +10,7 @@ import { TalkBar } from "../talk";
 import { Loaded, Page, Problem, useAction, useLoad } from "../ui";
 import { sayAloud } from "../voice";
 
-const TILES = [["/bill", "camera", "bill"], ["/call", "chat", "talk_to_galla"], ["/khata", "khata", "khata"], ["/stock", "stock", "stock"], ["/day", "mic", "day"]] as const;
+const TILES = [["/bill", "camera", "bill"], ["/call", "chat", "talk_to_galla"], ["/khata", "khata", "khata"], ["/stock", "stock", "stock"], ["/money", "money", "money"], ["/day", "mic", "day"]] as const;
 
 export function HomeScreen() {
   const { say, me, hidden, setHidden } = useApp();

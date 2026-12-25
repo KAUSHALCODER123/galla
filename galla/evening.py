@@ -53,11 +53,13 @@ def in_distress(words: str) -> bool:
 
 
 class EveningCall:
-    def __init__(self, desk: Desk, current_plan: Callable[[], Plan], now: Callable[[], datetime], owner: str) -> None:
+    def __init__(self, desk: Desk, current_plan: Callable[[], Plan], now: Callable[[], datetime], owner: str,
+                 tip: Callable[[], Phrase | None]) -> None:
         self._desk = desk
         self._plan = current_plan
         self._now = now
         self._owner = owner
+        self._tip = tip
 
     def hello(self) -> tuple[CallState, tuple[Phrase, ...]]:
         return CallState(), (phrase("call_hello", name=self._owner),)
@@ -178,10 +180,10 @@ class EveningCall:
             return self._next(state)
         return (*plan_phrases(self._plan()), phrase("call_more"))
 
-    @staticmethod
-    def _next(state: CallState) -> tuple[Phrase, ...]:
+    def _next(self, state: CallState) -> tuple[Phrase, ...]:
         if state.step is Step.MORE:
             state.step = Step.STOCK
             return (phrase("call_stock"),)
         state.step = Step.ENDED
-        return (phrase("call_bye"),)
+        tip = self._tip()
+        return (tip, phrase("call_bye")) if tip else (phrase("call_bye"),)

@@ -13,6 +13,7 @@ export type Task = S["TaskOut"];
 export type Person = S["PersonOut"];
 export type PersonPage = S["PersonPage"];
 export type StockPage = S["StockPage"];
+export type WeekPage = S["WeekPage"];
 export type Insight = S["ItemInsight"];
 export type CallTurn = S["CallTurn"];
 
@@ -97,6 +98,8 @@ export const api = {
   changePerson: (id: string, change: S["PersonChange"]) => done("PUT", `/people/${id}`, change),
   asked: (id: string) => done("POST", `/people/${id}/asked`),
   dueDone: (id: string) => done("POST", `/dues/${id}/done`),
+  week: () => json<WeekPage>("GET", "/week"),
+  putTipAway: () => json<void>("POST", "/tip/put-away"),
   stock: () => json<StockPage>("GET", "/stock"),
   order: (id: string, status: "ordered" | "removed") => done("POST", `/orders/${id}`, { status }),
 

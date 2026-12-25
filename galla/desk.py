@@ -17,6 +17,9 @@ from .core.phrase import Phrase, Rupees, phrase
 from .core.plan import Ask, Debtor, Due, Order, Plan, Reason, make_plan, rank, still_open
 from .core.reply import Reply, read_reply
 from .core.script import key
+from .core.tips import Shop as TipFacts
+from .core.tips import Tip, tip
+from .core.week import Moved, Week, first_day, week
 from .providers.base import Provider, ProviderDown
 from .store.shop import NewEntry, Row, ShopStore
 from .understand import rules, settle
@@ -150,6 +153,26 @@ def plan(store: ShopStore, now: datetime) -> Plan:
     )
 
 
+def money_week(store: ShopStore, now: datetime) -> Week | None:
+    today = shop_day(now)
+    since = first_day(today)
+    moved = [Moved(E(r["type"]), r["money"], r["amount"]) for r in store.moved_by_type(since)]
+    return week(moved, today, store.began(), store.sales_days(since))
+
+
+def tip_today(store: ShopStore, now: datetime) -> Tip | None:
+    today = shop_day(now)
+    people = {p["id"]: p for p in store.people()}
+    dues = _dues_left(store, {pid: int(p["balance"]) for pid, p in people.items()})
+    facts = TipFacts(
+        bought=[(e["name"], shop_day(e["happened_at"])) for e in store.stock_events() if e["type"] == "arrived"],
+        owed={p["name"]: int(p["balance"]) for p in people.values()},
+        dues=[d for left in dues.values() for d in left],
+        udhaar=store.udhaar_by_day(today - timedelta(days=13)),
+    )
+    return tip(facts, today, store.tips_put_away())
+
+
 # --- what to say ----------------------------------------------------------------------------
 
 
@@ -184,6 +207,21 @@ def plan_phrases(p: Plan) -> tuple[Phrase, ...]:
     said.append(phrase("plan_covers" if p.covered else "plan_not_covered"))
     if not p.bank_known:
         said.append(phrase("plan_no_bank"))
+    return tuple(said)
+
+
+def week_phrases(w: Week | None) -> tuple[Phrase, ...]:
+    if w is None:
+        return (phrase("week_unknown"),)
+    said = [phrase("week_total", came=Rupees(w.came), went=Rupees(w.went))]
+    out = [(part, -paise) for part, paise in w.parts if paise < 0]
+    said += [phrase("week_part", what=phrase(f"week_{part.value}"), amount=Rupees(paise)) for part, paise in out]
+    if w.left:
+        said.append(phrase("week_more" if w.left > 0 else "week_less", amount=Rupees(abs(w.left))))
+    if w.new_udhaar > 0:
+        said.append(phrase("week_udhaar", amount=Rupees(w.new_udhaar)))
+    if w.missing_days:
+        said.append(phrase("week_missing", count=w.missing_days))
     return tuple(said)
 
 
@@ -684,6 +722,8 @@ class Desk:
         if kind is QuestionKind.SPENT:
             since = _span_start(question.when_text, facts.today)
             return (phrase("ans_spent", day=since, amount=Rupees(store.spent_since(since))),)
+        if kind is QuestionKind.MONEY_WENT:
+            return week_phrases(money_week(store, facts.spoken_at))
         if kind is QuestionKind.CASH:
             cash = expected_cash(store)
             return (phrase("ans_cash_unknown") if cash is None else phrase("ans_cash", amount=Rupees(cash)),)

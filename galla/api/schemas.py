@@ -234,6 +234,20 @@ class StockPage(BaseModel):
     wanted: list[ItemInsight]
 
 
+class WeekRow(BaseModel):
+    title: str
+    amount: int
+
+
+class WeekPage(BaseModel):
+    rows: list[WeekRow]  # + came in, - went out; they add up to `left`
+    left: int | None
+    new_udhaar: int
+    missing: str | None
+    say: Spoken
+    tip: Spoken | None
+
+
 class CallTurn(BaseModel):
     id: UUID
     say: Spoken

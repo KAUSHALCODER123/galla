@@ -36,7 +36,7 @@ HOME = _w("ghar gharche home")
 OWN = _w("apne apni khud")
 SALES = _w("bikri sale sales vikri")
 LOSS = _w("chhod chhoda maaf discount")
-QUESTION = _w("kitna kitni kitne kisko kiska kiski kisse kaun kya kab kiti")
+QUESTION = _w("kitna kitni kitne kisko kiska kiski kisse kaun kya kab kiti kahan")
 OLD_DEBT = _w("purana purane purani pehle")
 ORDER = _w("mangwana mangwao mangao order mangana mangwa")
 INTEREST = _w("byaaj byaj vyaj interest")
@@ -47,7 +47,7 @@ _NOT_A_NAME = (
     PARTICLES | GOODS | CREDIT | CASH | BANK | BACK | GAVE | TOOK | CAME | WILL | KG | SPEND | HOME | OWN | SALES
     | LOSS | QUESTION | OLD_DEBT | ORDER | INTEREST | NOT | ANY_DATE_WORD
     | _w("aaj ab aur phir to toh bhi hi hai hain tha thi mein me par liye customer galla galle rupaye rupees rs paisa"
-         " paise paisay naya wala usko uska usne wo woh maine humne mera sab sabka i the a to from")
+         " paise paisay naya wala usko uska usne wo woh maine humne mera sab sabka i the a to from dukan dukaan")
 )
 
 
@@ -284,7 +284,9 @@ def _question(clause: Clause) -> HeardQuestion:
     if party is None and only_digits(clause.text) and has(_w("dena lena")):
         party = _first_name(clause)
     kind = QuestionKind.UNSUPPORTED
-    if has(_w("kisko")) and has(_w("dena deni")):
+    if has(_w("kahan")) and has(_w("gaya gaye")):
+        kind = QuestionKind.MONEY_WENT
+    elif has(_w("kisko")) and has(_w("dena deni")):
         kind = QuestionKind.WHO_TO_PAY
     elif has(_w("kisse")):
         kind = QuestionKind.WHO_TO_ASK

@@ -74,7 +74,8 @@ class ShopStore:
         """Delete everything about this shop. The only path that may delete entries."""
         self._one("SELECT set_config('galla.erase_shop', %(id)s, true)", id=str(self.shop_id))
         for table in (
-            "calls", "unanswered_questions", "order_items", "stock_events", "items", "cash_counts", "asks", "dues",
+            "tips_put_away", "calls", "unanswered_questions", "order_items",
+            "stock_events", "items", "cash_counts", "asks", "dues",
         ):
             self._run(f"DELETE FROM {table} WHERE shop_id = %(shop)s")
         self._run("DELETE FROM entries WHERE shop_id = %(shop)s AND reverses_entry_id IS NOT NULL")
@@ -268,6 +269,45 @@ class ShopStore:
             day=day,
         )
         return int(row["paise"]) if row else 0
+
+    def moved_by_type(self, since: date) -> list[Row]:
+        """Money moved and amounts written per type. An undone entry and its undo cancel out."""
+        return self._all(
+            """SELECT type, sum(cash_change_paise + bank_change_paise)::bigint AS money,
+                      sum(CASE WHEN reverses_entry_id IS NULL THEN amount_paise ELSE -amount_paise END)::bigint AS amount
+               FROM entries WHERE shop_id = %(shop)s AND shop_day >= %(day)s GROUP BY type""",
+            day=since,
+        )
+
+    def began(self) -> date | None:
+        row = self._one("SELECT min(shop_day) AS day FROM entries WHERE shop_id = %(shop)s")
+        return row["day"] if row else None
+
+    def sales_days(self, since: date) -> list[date]:
+        rows = self._all(
+            """SELECT shop_day FROM entries WHERE shop_id = %(shop)s AND type = 'daily_sales' AND shop_day >= %(day)s
+               GROUP BY shop_day HAVING sum(cash_change_paise + bank_change_paise) > 0""",
+            day=since,
+        )
+        return [r["shop_day"] for r in rows]
+
+    def udhaar_by_day(self, since: date) -> list[tuple[date, int]]:
+        rows = self._all(
+            """SELECT shop_day, sum(balance_change_paise)::bigint AS paise FROM entries
+               WHERE shop_id = %(shop)s AND shop_day >= %(day)s
+                 AND type IN ('credit_sale', 'cash_lent', 'payment_received', 'customer_return') GROUP BY shop_day""",
+            day=since,
+        )
+        return [(r["shop_day"], r["paise"]) for r in rows]
+
+    def tips_put_away(self) -> list[tuple[str, date]]:
+        return [(r["kind"], r["day"]) for r in self._all("SELECT kind, day FROM tips_put_away WHERE shop_id = %(shop)s")]
+
+    def put_tip_away(self, kind: str, day: date) -> None:
+        self._run(
+            "INSERT INTO tips_put_away (shop_id, kind, day) VALUES (%(shop)s, %(kind)s, %(day)s) ON CONFLICT DO NOTHING",
+            kind=kind, day=day,
+        )
 
     # --- cash ---
 

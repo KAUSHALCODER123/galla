@@ -32,6 +32,7 @@ class QuestionKind(StrEnum):
     TOP_DEBTOR = "top_debtor"
     TOTAL_UDHAAR = "total_udhaar"
     SPENT = "spent"
+    MONEY_WENT = "money_went"
     CASH = "cash"
     LAST_ARRIVAL = "last_arrival"
     UNSUPPORTED = "unsupported"

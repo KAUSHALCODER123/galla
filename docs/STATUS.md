@@ -26,8 +26,8 @@ Updated with every feature commit. "Done" means it works in the running app and 
 |---|---|---|
 | Photo of a bill or loan paper | Done | Read live by Document AI. Not tried on a crumpled, handwritten or real bill |
 | Bill aur message (example inbox, "Galla ko bhejo") | Not started | |
-| "Paisa kahan gaya?" | Not started | |
-| One daily tip | Not started | |
+| "Paisa kahan gaya?" | Done | |
+| One daily tip | Partly | Four of the five rules. "Buying price rose" needs item prices, which we don't save yet |
 | Export | Done | CSV |
 | Weak connection | Done | |
 | Shopkeeper calls Galla | Not started | Needs a phone number |

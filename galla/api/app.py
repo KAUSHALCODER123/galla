@@ -14,7 +14,7 @@ from pypdf.errors import PyPdfError
 
 from .. import desk as desks
 from ..core.dates import shop_day
-from ..core.phrase import phrase
+from ..core.phrase import Phrase, phrase
 from ..core.plan import Plan, still_open
 from ..core.stock import Insight, Signal, insight, wanted_count
 from ..demo import fill
@@ -382,6 +382,30 @@ def stock(shop: ShopDep) -> s.StockPage:
     )
 
 
+@get("/api/week")
+def money_week(shop: ShopDep) -> s.WeekPage:
+    now = shop.services.now()
+    with shop.open() as store:
+        week, tip = desks.money_week(store, now), desks.tip_today(store, now)
+    return s.WeekPage(
+        rows=[s.WeekRow(title=show(phrase(f"week_{part.value}"), shop.lang), amount=paise) for part, paise in week.parts]
+        if week else [],
+        left=week.left if week else None,
+        new_udhaar=week.new_udhaar if week else 0,
+        missing=show(phrase("week_missing", count=week.missing_days), shop.lang) if week and week.missing_days else None,
+        say=view.spoken(desks.week_phrases(week), shop.lang),
+        tip=view.spoken((tip.say,), shop.lang) if tip else None,
+    )
+
+
+@post("/api/tip/put-away", status_code=204)
+def put_tip_away(shop: ShopDep) -> None:
+    now = shop.services.now()
+    with shop.open() as store:
+        if tip := desks.tip_today(store, now):
+            store.put_tip_away(tip.kind, shop_day(now))
+
+
 @post("/api/orders/{order_id}", status_code=204)
 def change_order(order_id: UUID, body: s.OrderChange, shop: ShopDep) -> None:
     with shop.open() as store:
@@ -397,7 +421,12 @@ def _evening(shop: Shop) -> EveningCall:
         with shop.open() as store:
             return desks.plan(store, shop.services.now())
 
-    return EveningCall(shop.desk(), current_plan, shop.services.now, shop.owner)
+    def tip() -> Phrase | None:
+        with shop.open() as store:
+            found = desks.tip_today(store, shop.services.now())
+        return found.say if found else None
+
+    return EveningCall(shop.desk(), current_plan, shop.services.now, shop.owner, tip)
 
 
 @post("/api/calls")

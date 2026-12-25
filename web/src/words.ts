@@ -47,6 +47,16 @@ const WORDS = {
   slip_paid: ["Jama", "जमा", "Paid"],
   slip_left: ["Kul baaki", "कुल बाकी", "Balance to pay"],
 
+  money: ["Paisa kahan gaya", "पैसा कहाँ गया", "Where the money went"],
+  money_help: ["Pichle 7 din ka paisa. Yeh munafa nahi hai.", "पिछले 7 दिन का पैसा। यह मुनाफ़ा नहीं है।", "Money over the last 7 days. This is not profit."],
+  money_in: ["Aaya", "आया", "Came in"],
+  money_out: ["Gaya", "गया", "Went out"],
+  money_more: ["Dukaan mein badha", "दुकान में बढ़ा", "More in the shop"],
+  money_less: ["Dukaan mein kam hua", "दुकान में कम हुआ", "Less in the shop"],
+  money_udhaar: ["Naya udhaar diya", "नया उधार दिया", "New credit given"],
+  tip: ["Aaj ki salaah", "आज की सलाह", "Today's tip"],
+  tip_away: ["Kaam ki nahi", "काम की नहीं", "Not useful"],
+
   need: ["Kal dena hai", "कल देना है", "To pay tomorrow"],
   set_aside: ["Alag rakhna hai", "अलग रखना है", "To set aside"],
   have: ["Abhi haath mein", "अभी हाथ में", "In hand now"],
