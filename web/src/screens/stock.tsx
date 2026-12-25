@@ -1,11 +1,13 @@
 import { useLocation } from "wouter";
 import { api, type Insight } from "../api";
 import { useApp } from "../app";
+import { Icon } from "../icons";
+import { orderText, whatsapp } from "../order";
 import { Loaded, Page, Problem, useAction, useLoad } from "../ui";
 import type { Word } from "../words";
 
 export function Stock() {
-  const { say } = useApp();
+  const { say, me } = useApp();
   const [, go] = useLocation();
   const stock = useLoad(api.stock);
   const { busy, error, run } = useAction();
@@ -33,6 +35,9 @@ export function Stock() {
                   </li>
                 ))}
               </ul>
+              {orders.length > 0 && (
+                <a className="button wide" href={whatsapp(orderText(me.shop, orders))} target="_blank" rel="noreferrer"><Icon name="share" />{say("order_share")}</a>
+              )}
             </section>
             {known.length === 0 && <p className="note">{say("no_insight")}</p>}
             {known.map(([word, items]) => (

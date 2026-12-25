@@ -134,6 +134,7 @@ const WORDS = {
   no_orders: ["List khaali hai. Boliye: cheeni khatam ho rahi hai.", "लिस्ट ख़ाली है। बोलिए: चीनी ख़त्म हो रही है।", "Nothing to order. Say: cheeni khatam ho rahi hai."],
   ordered: ["Mangwa liya", "मँगवा लिया", "Ordered"],
   remove: ["Hatayein", "हटाएँ", "Remove"],
+  order_share: ["WhatsApp par bhejein", "WhatsApp पर भेजें", "Send on WhatsApp"],
   fast: ["Jaldi khatam hota hai", "जल्दी ख़त्म होता है", "Runs out fast"],
   stuck: ["Pada hua hai", "पड़ा हुआ है", "Not selling"],
   wanted: ["Log maang rahe hain", "लोग माँग रहे हैं", "People ask for"],

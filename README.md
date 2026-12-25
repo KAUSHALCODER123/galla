@@ -27,7 +27,7 @@ These are screenshots of the running app with made-up names and money.
 - "Paisa kahan gaya?" shows what came in and went out over the last 7 days. It says so when a day's sales are missing, and it never calls the result profit
 - One tip a day from the shop's own khata, on that screen and at the end of the evening check. If nothing in the khata supports a tip, there is none
 - Questions such as "Ramesh ka kitna baaki hai?"
-- Order list, and what sells fast, is stuck, or customers ask for
+- Order list the shopkeeper can send on WhatsApp, and what sells fast, is stuck, or customers ask for
 - The evening check, inside the app with our own voice loop. It does not ring a phone yet
 - Notes taken without network are kept on the phone and sent later
 - Download or delete everything

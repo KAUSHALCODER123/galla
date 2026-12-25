@@ -31,7 +31,7 @@ Updated with every feature commit. "Done" means it works in the running app and 
 | Export | Done | CSV |
 | Weak connection | Done | |
 | Shopkeeper calls Galla | Not started | Needs a phone number |
-| Order list on WhatsApp | Not started | |
+| Order list on WhatsApp | Done | Opens WhatsApp with the list filled in. Not tried on a real phone |
 | "Roz call karo": time, days, pause, stop, past calls | Not started | |
 | Play the original voice note | Not started | |
 | Parchi: a receipt picture to share | Done | Not tried on a real phone's share menu |
