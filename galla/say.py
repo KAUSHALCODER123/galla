@@ -1,0 +1,228 @@
+"""Every sentence Galla says. One place, so tone and safety rules are easy to check.
+
+Each row is (Hinglish, Hindi, English). Hinglish is shown in Roman letters and spoken from the Hindi row.
+Never accuse anyone, never say "defaulter", never call money movement profit.
+"""
+from datetime import date
+from enum import StrEnum
+
+from pydantic import BaseModel
+
+from .core.amounts import in_digits, in_words
+from .core.phrase import Phrase, Rupees, Value
+
+
+class Lang(StrEnum):
+    HINGLISH = "hi-Latn"
+    HINDI = "hi"
+    ENGLISH = "en"
+
+
+class Spoken(BaseModel):
+    """What to show, and what to send to the voice."""
+
+    text: str
+    speech: str
+
+
+_COLUMN = {Lang.HINGLISH: 0, Lang.HINDI: 1, Lang.ENGLISH: 2}
+
+MESSAGES: dict[str, tuple[str, str, str]] = {
+    # Plain values
+    "just_amount": ("{amount}", "{amount}", "{amount}"),
+    "just_date": ("{day}", "{day}", "{day}"),
+    "yes": ("Haan", "हाँ", "Yes"),
+    "no": ("Nahi", "नहीं", "No"),
+    "name_detail": ("{name}, {detail}", "{name}, {detail}", "{name}, {detail}"),
+    "name_balance": ("{name}, {amount} ka hisaab", "{name}, {amount} का हिसाब", "{name}, {amount} in khata"),
+    # Questions
+    "ask_amount": ("Kitna paisa? Amount phir se boliye.", "कितना पैसा? रकम फिर से बोलिए।", "How much? Please say the amount again."),
+    "ask_cash": ("Galle mein kitna cash hai?", "गल्ले में कितना कैश है?", "How much cash is in the box?"),
+    "ask_name": ("Kiska naam likhoon?", "किसका नाम लिखूँ?", "Whose name should I write?"),
+    "ask_which": ("Kaun se {name}?", "कौन से {name}?", "Which {name}?"),
+    "ask_new": ("Naya naam hai: {name}. Jodoon?", "नया नाम है: {name}। जोड़ूँ?", "{name} is a new name. Add them?"),
+    "ask_new_or_close": ("{name} naya naam hai, ya inmein se koi?", "{name} नया नाम है, या इनमें से कोई?", "Is {name} new, or one of these?"),
+    "add_new": ("Naya: {name}", "नया: {name}", "New: {name}"),
+    "ask_what_happened": ("Yeh kya tha?", "यह क्या था?", "What was this for?"),
+    "ask_goods_or_cash": ("Saman ya nakad?", "सामान या नकद?", "Goods or cash?"),
+    "ask_side": ("Kisko kisse lena hai?", "किसको किससे लेना है?", "Who owes whom?"),
+    "side_they_owe": ("Mujhe unse lena hai", "मुझे उनसे लेना है", "They owe me"),
+    "side_shop_owes": ("Mujhe unko dena hai", "मुझे उनको देना है", "I owe them"),
+    "ask_transfer": ("Paisa kahan gaya?", "पैसा कहाँ गया?", "Where did the money go?"),
+    "side_to_bank": ("Galle se bank", "गल्ले से बैंक", "Cash box to bank"),
+    "side_to_cash": ("Bank se galla", "बैंक से गल्ला", "Bank to cash box"),
+    "ask_when_happened": ("Yeh kab hua?", "यह कब हुआ?", "When did this happen?"),
+    "ask_which_day": ("Kaun sa din?", "कौन सा दिन?", "Which day?"),
+    "ask_reminder_day": ("\"{words}\" likh liya. Kis din yaad dilaoon?", "\"{words}\" लिख लिया। किस दिन याद दिलाऊँ?", "Noted \"{words}\". Which day should I remind you?"),
+    "ask_due_day": ("Kis din?", "किस दिन?", "Which day?"),
+    "no_day": ("Abhi pata nahi", "अभी पता नहीं", "Not sure yet"),
+    "ask_in_count": ("Yeh galle ke {amount} mein shaamil hai?", "यह गल्ले के {amount} में शामिल है?", "Is this already in the {amount} you counted?"),
+    "in_count_yes": ("Haan, shaamil hai", "हाँ, शामिल है", "Yes, already in it"),
+    "in_count_no": ("Nahi, alag hai", "नहीं, अलग है", "No, it is extra"),
+    "ask_write_off": ("{name} ka poora {amount} chhod doon? Yeh paisa phir nahi maangenge.", "{name} का पूरा {amount} छोड़ दूँ? यह पैसा फिर नहीं माँगेंगे।", "Let go of all {amount} from {name}? We won't ask for it again."),
+    "nothing_owed": ("{name} ka kuch baaki nahi hai.", "{name} का कुछ बाकी नहीं है।", "{name} owes nothing."),
+    "ask_add_to_khata": ("Khate mein {name} ka {known} hi hai. Baaki {missing} purana hisaab maan kar jodoon?", "खाते में {name} का {known} ही है। बाकी {missing} पुराना हिसाब मान कर जोड़ूँ?", "The khata shows only {known} for {name}. Add the other {missing} as an old balance?"),
+    "add_to_khata_yes": ("Haan, jodo", "हाँ, जोड़ो", "Yes, add it"),
+    "add_to_khata_no": ("Sirf yaad dilana", "सिर्फ याद दिलाना", "Only remind me"),
+    # Choices of what happened
+    "choose_payment_received": ("Unhone paisa chukaya ya advance diya", "उन्होंने पैसा चुकाया या एडवांस दिया", "They paid me back, or paid in advance"),
+    "choose_loan_taken": ("Maine unse udhaar liya", "मैंने उनसे उधार लिया", "I borrowed from them"),
+    "choose_credit_sale": ("Udhaar par saman", "उधार पर सामान", "Goods on credit"),
+    "choose_cash_lent": ("Nakad udhaar diya", "नकद उधार दिया", "Lent them cash"),
+    "choose_supplier_paid": ("Maal ka paisa diya", "माल का पैसा दिया", "Paid for stock"),
+    "choose_loan_repaid": ("Apna udhaar chukaya", "अपना उधार चुकाया", "Paid back my loan"),
+    "choose_expense": ("Dukaan ka kharcha", "दुकान का खर्चा", "Shop expense"),
+    # What a card says happened
+    "did_credit_sale": ("{name} ko udhaar saman", "{name} को उधार सामान", "Goods on credit to {name}"),
+    "did_cash_lent": ("{name} ko nakad udhaar", "{name} को नकद उधार", "Cash lent to {name}"),
+    "did_payment_received": ("{name} se paisa mila", "{name} से पैसा मिला", "Money from {name}"),
+    "did_daily_sales": ("Aaj ki cash aur UPI bikri", "आज की कैश और UPI बिक्री", "Today's cash and UPI sales"),
+    "did_loan_taken": ("{name} se udhaar liya", "{name} से उधार लिया", "Borrowed from {name}"),
+    "did_loan_repaid": ("{name} ka udhaar chukaya", "{name} का उधार चुकाया", "Paid back {name}"),
+    "did_interest_paid": ("Byaaj diya", "ब्याज दिया", "Interest paid"),
+    "did_purchase_credit": ("{name} se udhaar maal", "{name} से उधार माल", "Stock on credit from {name}"),
+    "did_purchase_cash": ("Nakad maal kharida", "नकद माल खरीदा", "Stock bought and paid for"),
+    "did_supplier_paid": ("{name} ko maal ka paisa diya", "{name} को माल का पैसा दिया", "Paid {name} for stock"),
+    "did_expense": ("Dukaan ka kharcha", "दुकान का खर्चा", "Shop expense"),
+    "did_owner_took": ("Ghar ke liye liya", "घर के लिए लिया", "Taken for home"),
+    "did_owner_added": ("Apne paas se daala", "अपने पास से डाला", "Your own money added"),
+    "did_customer_return": ("{name} ne saman lautaya", "{name} ने सामान लौटाया", "{name} returned goods"),
+    "did_supplier_return": ("{name} ko maal wapas", "{name} को माल वापस", "Stock returned to {name}"),
+    "did_discount_given": ("{name} ko chhoot di", "{name} को छूट दी", "Amount let go for {name}"),
+    "did_discount_received": ("{name} ne chhoot di", "{name} ने छूट दी", "{name} let an amount go"),
+    "did_write_off": ("{name} ka paisa chhoda", "{name} का पैसा छोड़ा", "Balance let go for {name}"),
+    "did_opening_balance": ("{name} ka purana hisaab", "{name} का पुराना हिसाब", "Old balance for {name}"),
+    "did_transfer": ("Galle aur bank ke beech", "गल्ले और बैंक के बीच", "Between cash box and bank"),
+    "did_count_adjustment": ("Galle ka farak", "गल्ले का फ़र्क", "Cash count difference"),
+    "did_unknown": ("Abhi saaf nahi", "अभी साफ़ नहीं", "Not clear yet"),
+    "did_due_pay": ("{name} ko dena hai", "{name} को देना है", "To pay {name}"),
+    "did_due_receive": ("{name} dega", "{name} देगा", "{name} will pay"),
+    "did_count": ("Galle mein cash", "गल्ले में कैश", "Cash in the box"),
+    "did_arrived": ("{item} aaya", "{item} आया", "{item} came in"),
+    "did_ran_out": ("{item} khatam", "{item} खत्म", "{item} ran out"),
+    "did_running_low": ("{item} khatam ho raha hai", "{item} खत्म हो रहा है", "{item} is running low"),
+    "did_asked_for": ("Customer ne {item} maanga", "ग्राहक ने {item} माँगा", "A customer asked for {item}"),
+    "did_expired": ("{item} expire ho gaya", "{item} एक्सपायर हो गया", "{item} expired"),
+    "did_still_there": ("{item} abhi bhi pada hai", "{item} अभी भी पड़ा है", "{item} is still on the shelf"),
+    # Reading a card aloud
+    "read_entry": ("{what}: {amount}. Likh doon?", "{what}: {amount}। लिख दूँ?", "{what}: {amount}. Shall I write it?"),
+    "read_dated": ("{what}: {amount}, {day}. Likh doon?", "{what}: {amount}, {day}। लिख दूँ?", "{what}: {amount}, {day}. Shall I write it?"),
+    "read_count": ("Galle mein {amount}. Sahi hai?", "गल्ले में {amount}। सही है?", "{amount} in the cash box. Is that right?"),
+    "read_stock": ("{what}. Likh doon?", "{what}। लिख दूँ?", "{what}. Shall I write it?"),
+    "read_order": ("{what}. Order list mein daal doon?", "{what}। ऑर्डर लिस्ट में डाल दूँ?", "{what}. Put it on the order list?"),
+    "card_due": ("{day} ko dega", "{day} को देगा", "Will pay on {day}"),
+    "card_pay_on": ("{day} ko dena hai", "{day} को देना है", "Pay on {day}"),
+    "card_due_words": ("Kab: {words}", "कब: {words}", "When: {words}"),
+    "card_on_day": ("{day} ki baat", "{day} की बात", "Happened on {day}"),
+    "card_to_order": ("Order list mein jayega", "ऑर्डर लिस्ट में जाएगा", "Goes on the order list"),
+    "card_quantity": ("Kitna: {quantity}", "कितना: {quantity}", "Quantity: {quantity}"),
+    "warn_twice": ("Yahi entry abhi likhi thi. Phir se likhni hai?", "यही एंट्री अभी लिखी थी। फिर से लिखनी है?", "You wrote this same entry just now. Write it again?"),
+    "warn_sales": ("Sirf cash aur UPI bikri. Udhaar isme mat jodiye.", "सिर्फ कैश और UPI बिक्री। उधार इसमें मत जोड़िए।", "Cash and UPI sales only. Leave credit sales out."),
+    # Balances
+    "owes": ("Ab {name} ka {amount} baaki hai.", "अब {name} का {amount} बाकी है।", "{name} now owes you {amount}."),
+    "owed": ("Ab {name} ko {amount} dena hai.", "अब {name} को {amount} देना है।", "You now owe {name} {amount}."),
+    "level": ("{name} ka hisaab barabar.", "{name} का हिसाब बराबर।", "You and {name} are even."),
+    # After saving
+    "saved": ("Likh diya.", "लिख दिया।", "Written."),
+    "saved_with": ("Likh diya. {then}", "लिख दिया। {then}", "Written. {then}"),
+    "count_matches": ("Hisaab mil gaya.", "हिसाब मिल गया।", "It matches the khata."),
+    "count_off": ("{amount} ka hisaab nahi mil raha. Kuch likhna reh gaya?", "{amount} का हिसाब नहीं मिल रहा। कुछ लिखना रह गया?", "{amount} doesn't match the khata. Did something go unwritten?"),
+    "rejected": ("Theek hai, nahi likha.", "ठीक है, नहीं लिखा।", "Okay, not written."),
+    "undone": ("Hata diya. Purani entry history mein rahegi.", "हटा दिया। पुरानी एंट्री हिस्ट्री में रहेगी।", "Undone. The old entry stays in the history."),
+    "not_heard": ("Awaaz nahi aayi, phir se boliye.", "आवाज़ नहीं आई, फिर से बोलिए।", "I didn't hear anything. Please say it again."),
+    "not_understood": ("Samajh nahi aaya. Jaise boliye: Ramesh ko 200 ka saman udhaar diya.", "समझ नहीं आया। जैसे बोलिए: रमेश को 200 का सामान उधार दिया।", "I didn't get that. Try: gave Ramesh goods worth 200 on credit."),
+    "say_yes_or_no": ("Likh doon? Haan ya nahi boliye.", "लिख दूँ? हाँ या नहीं बोलिए।", "Shall I write it? Say yes or no."),
+    # Answers
+    "ans_owes": ("{name} ka {amount} baaki hai.", "{name} का {amount} बाकी है।", "{name} owes you {amount}."),
+    "ans_owed": ("{name} ko {amount} dena hai.", "{name} को {amount} देना है।", "You owe {name} {amount}."),
+    "ans_level": ("{name} ka kuch baaki nahi hai.", "{name} का कुछ बाकी नहीं है।", "Nothing is owed either way with {name}."),
+    "ans_unknown_person": ("{name} naam khate mein nahi mila.", "{name} नाम खाते में नहीं मिला।", "I couldn't find {name} in the khata."),
+    "ans_pay": ("{day} tak {name} ko {amount} dena hai.", "{day} तक {name} को {amount} देना है।", "Pay {name} {amount} by {day}."),
+    "ans_pay_none": ("Kal tak kisi ko dena likha nahi hai.", "कल तक किसी को देना लिखा नहीं है।", "Nothing is written to pay by tomorrow."),
+    "ans_ask": ("Pehle {name} se {amount} maang lijiye. {why}", "पहले {name} से {amount} माँग लीजिए। {why}", "Ask {name} for {amount} first. {why}"),
+    "ans_ask_none": ("Abhi kisi se maangne ki zaroorat nahi.", "अभी किसी से माँगने की ज़रूरत नहीं।", "Nobody needs asking right now."),
+    "ans_top": ("Sabse zyada {name} ka baaki hai: {amount}.", "सबसे ज़्यादा {name} का बाकी है: {amount}।", "{name} owes the most: {amount}."),
+    "ans_total": ("Kul {amount} udhaar baaki hai.", "कुल {amount} उधार बाकी है।", "{amount} is owed to you in total."),
+    "ans_spent": ("{day} se ab tak {amount} kharcha likha hai.", "{day} से अब तक {amount} खर्चा लिखा है।", "{amount} spent since {day}, going by the khata."),
+    "ans_cash": ("Galle mein {amount} hona chahiye.", "गल्ले में {amount} होना चाहिए।", "There should be {amount} in the cash box."),
+    "ans_cash_unknown": ("Abhi galla gina nahi hai, isliye pata nahi.", "अभी गल्ला गिना नहीं है, इसलिए पता नहीं।", "The cash hasn't been counted, so I don't know."),
+    "ans_arrival": ("{item} pichli baar {day} ko aaya tha.", "{item} पिछली बार {day} को आया था।", "{item} last came in on {day}."),
+    "ans_arrival_none": ("{item} kab aaya, abhi pata nahi.", "{item} कब आया, अभी पता नहीं।", "I don't know yet when {item} last came in."),
+    "ans_unsupported": ("Yeh abhi main nahi bata sakta. Kisi ka baaki, kal ka dena ya kharcha pooch sakte hain.", "यह अभी मैं नहीं बता सकता। किसी का बाकी, कल का देना या खर्चा पूछ सकते हैं।", "I can't answer that yet. Ask about a balance, tomorrow's payments or spending."),
+    # Why this person
+    "why_promised": ("{day} ka vaada tha.", "{day} का वादा था।", "Promised for {day}."),
+    "why_overdue": ("{day} ko dena tha.", "{day} को देना था।", "It was due on {day}."),
+    "why_broken": ("{day} ko dena tha, pehle bhi din badla tha.", "{day} को देना था, पहले भी दिन बदला था।", "It was due on {day}, and the day has moved before."),
+    "why_old": ("{day} se baaki hai.", "{day} से बाकी है।", "Owed since {day}."),
+    "why_biggest": ("Inka baaki zyada hai.", "इनका बाकी ज़्यादा है।", "They owe a larger amount."),
+    "why_pay": ("{day} ko dena hai.", "{day} को देना है।", "Due on {day}."),
+    "why_order": ("Khatam ho raha hai.", "खत्म हो रहा है।", "Running out."),
+    # The plan
+    "plan_unknown": ("Kal {need} chahiye. Galle ka cash bataiye, phir plan banega.", "कल {need} चाहिए। गल्ले का कैश बताइए, फिर प्लान बनेगा।", "You need {need} tomorrow. Tell me the cash in the box and I'll make the plan."),
+    "plan_count_first": ("Galle ka cash bataiye, phir plan banega.", "गल्ले का कैश बताइए, फिर प्लान बनेगा।", "Tell me the cash in the box and I'll make the plan."),
+    "plan_enough": ("Kal ke liye paisa kaafi hai.", "कल के लिए पैसा काफी है।", "You have enough for tomorrow."),
+    "plan_short": ("Kal {need} dena hai. {gap} kam pad raha hai.", "कल {need} देना है। {gap} कम पड़ रहा है।", "You need {need} tomorrow. You are {gap} short."),
+    "plan_ask": ("{name} se {amount} maang lijiye.", "{name} से {amount} माँग लीजिए।", "Ask {name} for {amount}."),
+    "plan_covers": ("Toh kaam ho jayega.", "तो काम हो जाएगा।", "That will cover it."),
+    "plan_not_covered": ("Phir bhi poora nahi hoga. Supplier se thoda samay maang lijiye.", "फिर भी पूरा नहीं होगा। सप्लायर से थोड़ा समय माँग लीजिए।", "That still won't cover it. Ask the supplier for a little more time."),
+    "plan_old_count": ("Galle ki ginti purani hai. Phir se gin lijiye.", "गल्ले की गिनती पुरानी है। फिर से गिन लीजिए।", "The cash count is old. Please count again."),
+    "plan_no_bank": ("Bank ka paisa isme nahi hai.", "बैंक का पैसा इसमें नहीं है।", "Money in the bank is not included."),
+    # The evening call
+    "call_hello": ("Namaste {name} ji. Main Galla, aapka AI helper. Do minute baat kar sakte hain?", "नमस्ते {name} जी। मैं गल्ला, आपका AI हेल्पर। दो मिनट बात कर सकते हैं?", "Namaste {name} ji. I'm Galla, your AI helper. Do you have two minutes?"),
+    "call_repeat_hello": ("Abhi baat kar sakte hain? Haan ya nahi boliye.", "अभी बात कर सकते हैं? हाँ या नहीं बोलिए।", "Can you talk now? Say yes or no."),
+    "call_later": ("Theek hai, baad mein baat karte hain. Plan app mein dekh lijiye.", "ठीक है, बाद में बात करते हैं। प्लान ऐप में देख लीजिए।", "Okay, we'll talk later. The plan is in the app."),
+    "call_draft": ("Ek baat adhoori thi. {then}", "एक बात अधूरी थी। {then}", "One thing was left unfinished. {then}"),
+    "call_cash": ("Aaj galle mein kitna cash hai?", "आज गल्ले में कितना कैश है?", "How much cash is in the box today?"),
+    "call_cash_again": ("Kitna cash hai? Sirf amount boliye, ya bolo pata nahi.", "कितना कैश है? सिर्फ रकम बोलिए, या बोलिए पता नहीं।", "How much cash? Say just the amount, or say you don't know."),
+    "call_more": ("Aur kuch likhna hai?", "और कुछ लिखना है?", "Anything else to write?"),
+    "call_stock": ("Koi saman khatam ho raha hai?", "कोई सामान खत्म हो रहा है?", "Is anything running out?"),
+    "call_left_draft": ("Theek hai, yeh app mein rakh diya. Baad mein dekh lijiye.", "ठीक है, यह ऐप में रख दिया। बाद में देख लीजिए।", "Okay, I've kept it in the app for later."),
+    "call_bye": ("Theek hai. Dukaan aap sambhaliye, hisaab hum. Shubh raatri.", "ठीक है। दुकान आप सँभालिए, हिसाब हम। शुभ रात्रि।", "All right. You run the shop, I'll keep the khata. Good night."),
+    "call_distress": ("Main dukaan ki baat rok raha hoon. Aap theek hain? Abhi kisi apne ko phone kijiye. Tele-MANAS 14416 par din raat, muft baat kar sakte hain.", "मैं दुकान की बात रोक रहा हूँ। आप ठीक हैं? अभी किसी अपने को फ़ोन कीजिए। टेली मानस एक चार चार एक छह पर दिन रात, मुफ़्त बात कर सकते हैं।", "I'm stopping the shop talk. Are you safe? Please call someone you trust now. You can also call Tele-MANAS on 14416, free, day or night."),
+    # Stock
+    "stock_fast": ("Yeh jaldi bikta hai.", "यह जल्दी बिकता है।", "This sells fast."),
+    "stock_stuck": ("Yeh shayad atka hua hai.", "यह शायद अटका हुआ है।", "This may be stuck."),
+    "stock_wanted": ("{count} baar maanga gaya. Rakh ke dekho.", "{count} बार माँगा गया। रख के देखो।", "Asked for {count} times. Try stocking it."),
+}
+
+_WEEKDAYS = (
+    ("Somvar", "सोमवार", "Monday"), ("Mangalvar", "मंगलवार", "Tuesday"), ("Budhvar", "बुधवार", "Wednesday"),
+    ("Guruvar", "गुरुवार", "Thursday"), ("Shukravar", "शुक्रवार", "Friday"), ("Shanivar", "शनिवार", "Saturday"),
+    ("Ravivar", "रविवार", "Sunday"),
+)
+_MONTHS = (
+    ("Jan", "जनवरी"), ("Feb", "फ़रवरी"), ("Mar", "मार्च"), ("Apr", "अप्रैल"), ("May", "मई"), ("Jun", "जून"),
+    ("Jul", "जुलाई"), ("Aug", "अगस्त"), ("Sep", "सितंबर"), ("Oct", "अक्टूबर"), ("Nov", "नवंबर"), ("Dec", "दिसंबर"),
+)
+
+
+def show_date(day: date, lang: Lang) -> str:
+    month = _MONTHS[day.month - 1][1 if lang is Lang.HINDI else 0]
+    return f"{_WEEKDAYS[day.weekday()][_COLUMN[lang]]} {day.day} {month}"
+
+
+def _value(value: Value, lang: Lang, aloud: bool) -> str:
+    if isinstance(value, Phrase):
+        return _fill(value, lang, aloud)
+    if isinstance(value, Rupees):
+        return in_words(value) if aloud and lang is not Lang.ENGLISH else in_digits(value)
+    if isinstance(value, date):
+        return show_date(value, lang)
+    return str(value)
+
+
+def _fill(phrase: Phrase, lang: Lang, aloud: bool) -> str:
+    template = MESSAGES[phrase.key][_COLUMN[lang]]
+    return template.format(**{name: _value(value, lang, aloud) for name, value in phrase.args.items()})
+
+
+def show(phrase: Phrase, lang: Lang) -> str:
+    return _fill(phrase, lang, aloud=False)
+
+
+def say(lang: Lang, *phrases: Phrase) -> Spoken:
+    voice = Lang.HINDI if lang is Lang.HINGLISH else lang
+    return Spoken(
+        text=" ".join(_fill(p, lang, aloud=False) for p in phrases),
+        speech=" ".join(_fill(p, voice, aloud=True) for p in phrases),
+    )

@@ -1,0 +1,406 @@
+"""All SQL for one shop. The shop_id is fixed when the store is opened, so no caller can pass another."""
+import json
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date, datetime
+from typing import Any
+from uuid import UUID, uuid4
+
+from psycopg import Connection
+from psycopg.rows import DictRow
+from psycopg.types.json import Jsonb
+
+from ..core.entries import Effect, EntryType
+from ..core.plan import CashCount, Due
+
+type Row = dict[str, Any]
+
+
+@dataclass(frozen=True)
+class NewEntry:
+    type: EntryType
+    amount: int
+    effect: Effect
+    party_id: UUID | None
+    happened_at: datetime
+    shop_day: date
+
+
+class ShopStore:
+    def __init__(self, conn: Connection[DictRow], shop_id: UUID) -> None:
+        self._conn = conn
+        self.shop_id = shop_id
+
+    def _all(self, sql: Any, **values: Any) -> list[Row]:
+        return self._conn.execute(sql, {"shop": self.shop_id, **values}).fetchall()
+
+    def _one(self, sql: Any, **values: Any) -> Row | None:
+        return self._conn.execute(sql, {"shop": self.shop_id, **values}).fetchone()
+
+    def _run(self, sql: Any, **values: Any) -> int:
+        return self._conn.execute(sql, {"shop": self.shop_id, **values}).rowcount
+
+    # --- shop ---
+
+    def lock(self) -> None:
+        """Writes to one shop wait for each other, so a balance can't change halfway through a save."""
+        self._one("SELECT id FROM shops WHERE id = %(shop)s FOR UPDATE")
+
+    def settings(self) -> Row:
+        row = self._one("SELECT name, language, call_time, keep_aside_paise, is_demo FROM shops WHERE id = %(shop)s")
+        assert row
+        return row
+
+    def change_settings(self, *, language: str, call_time: str, keep_aside: int) -> None:
+        self._run(
+            "UPDATE shops SET language = %(lang)s, call_time = %(at)s, keep_aside_paise = %(keep)s WHERE id = %(shop)s",
+            lang=language, at=call_time, keep=keep_aside,
+        )
+
+    def add_consent(self, user_id: UUID, kind: str, version: str) -> None:
+        self._run(
+            """INSERT INTO consents (id, shop_id, user_id, kind, text_version)
+               VALUES (%(id)s, %(shop)s, %(user)s, %(kind)s, %(v)s)""",
+            id=uuid4(), user=user_id, kind=kind, v=version,
+        )
+
+    def has_consent(self, kind: str) -> bool:
+        return self._one(
+            "SELECT 1 AS yes FROM consents WHERE shop_id = %(shop)s AND kind = %(kind)s AND withdrawn_at IS NULL LIMIT 1",
+            kind=kind,
+        ) is not None
+
+    def erase(self) -> None:
+        """Delete everything about this shop. The only path that may delete entries."""
+        self._one("SELECT set_config('galla.erase_shop', %(id)s, true)", id=str(self.shop_id))
+        for table in (
+            "calls", "unanswered_questions", "order_items", "stock_events", "items", "cash_counts", "asks", "dues",
+        ):
+            self._run(f"DELETE FROM {table} WHERE shop_id = %(shop)s")
+        self._run("DELETE FROM entries WHERE shop_id = %(shop)s AND reverses_entry_id IS NOT NULL")
+        for table in ("entries", "drafts", "utterances", "parties", "consents", "sessions", "users"):
+            self._run(f"DELETE FROM {table} WHERE shop_id = %(shop)s")
+        self._run("DELETE FROM shops WHERE id = %(shop)s")
+
+    # --- people ---
+
+    def people(self) -> list[Row]:
+        return self._all(
+            """SELECT p.id, p.name, p.detail, p.roles, p.dont_remind, COALESCE(sum(e.balance_change_paise), 0)::bigint AS balance
+               FROM parties p LEFT JOIN entries e ON e.shop_id = p.shop_id AND e.party_id = p.id
+               WHERE p.shop_id = %(shop)s GROUP BY p.id ORDER BY lower(p.name), p.id"""
+        )
+
+    def person(self, party_id: UUID) -> Row | None:
+        return next((p for p in self.people() if p["id"] == party_id), None)
+
+    def add_person(self, name: str, detail: str | None = None) -> UUID:
+        party_id = uuid4()
+        self._run(
+            "INSERT INTO parties (id, shop_id, name, detail) VALUES (%(id)s, %(shop)s, %(name)s, %(detail)s)",
+            id=party_id, name=name, detail=detail,
+        )
+        return party_id
+
+    def add_role(self, party_id: UUID, role: str) -> None:
+        self._run(
+            """UPDATE parties SET roles = array_append(roles, %(role)s)
+               WHERE shop_id = %(shop)s AND id = %(id)s AND NOT %(role)s = ANY (roles)""",
+            id=party_id, role=role,
+        )
+
+    def change_person(self, party_id: UUID, *, detail: str | None, dont_remind: bool) -> bool:
+        return self._run(
+            "UPDATE parties SET detail = %(detail)s, dont_remind = %(quiet)s WHERE shop_id = %(shop)s AND id = %(id)s",
+            id=party_id, detail=detail, quiet=dont_remind,
+        ) == 1
+
+    def recent_names(self) -> list[str]:
+        rows = self._all(
+            """SELECT p.name, max(e.created_at) AS last FROM parties p
+               LEFT JOIN entries e ON e.shop_id = p.shop_id AND e.party_id = p.id
+               WHERE p.shop_id = %(shop)s GROUP BY p.id ORDER BY last DESC NULLS LAST LIMIT 40"""
+        )
+        items = self._all("SELECT name FROM items WHERE shop_id = %(shop)s ORDER BY name LIMIT 10")
+        return [r["name"] for r in (*rows, *items)]
+
+    def payment_facts(self) -> dict[UUID, Row]:
+        """Per person: since when they have owed, and when they last paid."""
+        rows = self._all(
+            """WITH running AS (
+                 SELECT party_id, shop_day, type, balance_change_paise AS change,
+                        row_number() OVER w AS n, sum(balance_change_paise) OVER w AS balance,
+                        reverses_entry_id IS NOT NULL
+                          OR EXISTS (SELECT 1 FROM entries r WHERE r.shop_id = e.shop_id AND r.reverses_entry_id = e.id) AS undone
+                 FROM entries e WHERE shop_id = %(shop)s AND party_id IS NOT NULL
+                 WINDOW w AS (PARTITION BY party_id ORDER BY happened_at, created_at, id)
+               ), cleared AS (
+                 SELECT party_id, max(n) FILTER (WHERE balance <= 0) AS n FROM running GROUP BY party_id
+               )
+               SELECT r.party_id,
+                      min(r.shop_day) FILTER (WHERE r.n > COALESCE(c.n, 0) AND r.change > 0) AS owed_since,
+                      max(r.shop_day) FILTER (WHERE r.type = 'payment_received' AND NOT r.undone) AS last_paid
+               FROM running r JOIN cleared c USING (party_id) GROUP BY r.party_id"""
+        )
+        return {r["party_id"]: r for r in rows}
+
+    def mark_asked(self, party_id: UUID, day: date) -> None:
+        self._run(
+            """INSERT INTO asks (id, shop_id, party_id, asked_on) VALUES (%(id)s, %(shop)s, %(party)s, %(day)s)
+               ON CONFLICT DO NOTHING""",
+            id=uuid4(), party=party_id, day=day,
+        )
+
+    def last_asked(self) -> dict[UUID, date]:
+        rows = self._all("SELECT party_id, max(asked_on) AS day FROM asks WHERE shop_id = %(shop)s GROUP BY party_id")
+        return {r["party_id"]: r["day"] for r in rows}
+
+    # --- words and drafts ---
+
+    def utterance(self, client_id: str) -> Row | None:
+        return self._one(
+            "SELECT id, words FROM utterances WHERE shop_id = %(shop)s AND client_id = %(client)s", client=client_id
+        )
+
+    def add_utterance(self, client_id: str, channel: str, spoken_at: datetime, words: str, output: str) -> UUID | None:
+        """None when the same note was saved a moment ago by another request."""
+        utterance_id = uuid4()
+        added = self._run(
+            """INSERT INTO utterances (id, shop_id, client_id, channel, spoken_at, words, model_output)
+               VALUES (%(id)s, %(shop)s, %(client)s, %(channel)s, %(at)s, %(words)s, %(out)s)
+               ON CONFLICT (shop_id, client_id) DO NOTHING""",
+            id=utterance_id, client=client_id, channel=channel, at=spoken_at, words=words, out=Jsonb(json.loads(output)),
+        )
+        return utterance_id if added else None
+
+    def add_draft(self, utterance_id: UUID, position: int, payload: str) -> UUID:
+        draft_id = uuid4()
+        self._run(
+            """INSERT INTO drafts (id, shop_id, utterance_id, position, payload)
+               VALUES (%(id)s, %(shop)s, %(utterance)s, %(position)s, %(payload)s)""",
+            id=draft_id, utterance=utterance_id, position=position, payload=Jsonb(json.loads(payload)),
+        )
+        return draft_id
+
+    _DRAFT = """SELECT d.id, d.payload, d.status, d.version, u.words
+                FROM drafts d JOIN utterances u ON u.shop_id = d.shop_id AND u.id = d.utterance_id
+                WHERE d.shop_id = %(shop)s"""
+
+    def draft(self, draft_id: UUID, *, lock: bool = False) -> Row | None:
+        return self._one(f"{self._DRAFT} AND d.id = %(id)s{' FOR UPDATE OF d' if lock else ''}", id=draft_id)
+
+    def drafts_of(self, utterance_id: UUID) -> list[Row]:
+        return self._all(f"{self._DRAFT} AND d.utterance_id = %(id)s ORDER BY d.position", id=utterance_id)
+
+    def open_drafts(self) -> list[Row]:
+        return self._all(f"{self._DRAFT} AND d.status = 'open' ORDER BY d.created_at, d.position LIMIT 50")
+
+    def save_draft(self, draft_id: UUID, payload: str) -> None:
+        self._run(
+            "UPDATE drafts SET payload = %(payload)s, version = version + 1 WHERE shop_id = %(shop)s AND id = %(id)s",
+            id=draft_id, payload=Jsonb(json.loads(payload)),
+        )
+
+    def close_draft(self, draft_id: UUID, status: str) -> None:
+        self._run("UPDATE drafts SET status = %(status)s WHERE shop_id = %(shop)s AND id = %(id)s", id=draft_id, status=status)
+
+    # --- entries ---
+
+    def add_entry(
+        self, entry: NewEntry, *, user_id: UUID, via: str, draft_id: UUID | None = None, line_no: int = 1,
+        reverses: UUID | None = None,
+    ) -> UUID:
+        entry_id = uuid4()
+        self._run(
+            """INSERT INTO entries (id, shop_id, draft_id, line_no, type, party_id, amount_paise, cash_change_paise,
+                 bank_change_paise, balance_change_paise, happened_at, shop_day, reverses_entry_id, confirmed_by, confirmed_via)
+               VALUES (%(id)s, %(shop)s, %(draft)s, %(line)s, %(type)s, %(party)s, %(amount)s, %(cash)s, %(bank)s,
+                 %(balance)s, %(at)s, %(day)s, %(reverses)s, %(user)s, %(via)s)""",
+            id=entry_id, draft=draft_id, line=line_no, type=entry.type.value, party=entry.party_id, amount=entry.amount,
+            cash=entry.effect.cash, bank=entry.effect.bank, balance=entry.effect.balance, at=entry.happened_at,
+            day=entry.shop_day, reverses=reverses, user=user_id, via=via,
+        )
+        return entry_id
+
+    _ENTRY = """SELECT e.id, e.draft_id, e.type, e.party_id, p.name, e.amount_paise AS amount, e.cash_change_paise AS cash,
+                  e.bank_change_paise AS bank, e.balance_change_paise AS balance, e.happened_at, e.shop_day,
+                  e.reverses_entry_id AS reverses, r.id AS reversed_by, e.created_at
+                FROM entries e LEFT JOIN parties p ON p.shop_id = e.shop_id AND p.id = e.party_id
+                LEFT JOIN entries r ON r.shop_id = e.shop_id AND r.reverses_entry_id = e.id
+                WHERE e.shop_id = %(shop)s"""
+
+    def entry(self, entry_id: UUID) -> Row | None:
+        return self._one(f"{self._ENTRY} AND e.id = %(id)s", id=entry_id)
+
+    def entries_of_draft(self, draft_id: UUID) -> list[Row]:
+        return self._all(f"{self._ENTRY} AND e.draft_id = %(id)s AND e.reverses_entry_id IS NULL ORDER BY e.line_no", id=draft_id)
+
+    def entries(self, party_id: UUID | None = None, limit: int = 200) -> list[Row]:
+        return self._all(
+            f"""{self._ENTRY} AND (%(party)s::uuid IS NULL OR e.party_id = %(party)s)
+                ORDER BY e.happened_at DESC, e.created_at DESC LIMIT %(limit)s""",
+            party=party_id, limit=limit,
+        )
+
+    def written_since(self, kind: EntryType, party_id: UUID | None, amount: int, since: datetime) -> bool:
+        return self._one(
+            """SELECT 1 AS yes FROM entries e WHERE shop_id = %(shop)s AND type = %(type)s AND amount_paise = %(amount)s
+                 AND party_id IS NOT DISTINCT FROM %(party)s AND created_at > %(since)s AND reverses_entry_id IS NULL
+                 AND NOT EXISTS (SELECT 1 FROM entries r WHERE r.shop_id = e.shop_id AND r.reverses_entry_id = e.id)
+               LIMIT 1""",
+            type=kind.value, amount=amount, party=party_id, since=since,
+        ) is not None
+
+    def spent_since(self, day: date) -> int:
+        row = self._one(
+            """SELECT COALESCE(-sum(cash_change_paise + bank_change_paise), 0)::bigint AS paise FROM entries
+               WHERE shop_id = %(shop)s AND type IN ('expense', 'interest_paid') AND shop_day >= %(day)s""",
+            day=day,
+        )
+        return int(row["paise"]) if row else 0
+
+    # --- cash ---
+
+    def last_count(self) -> tuple[CashCount, date] | None:
+        row = self._one(
+            """SELECT cash_paise, bank_paise, counted_at, shop_day FROM cash_counts WHERE shop_id = %(shop)s
+               ORDER BY counted_at DESC LIMIT 1"""
+        )
+        return (CashCount(row["counted_at"], row["cash_paise"], row["bank_paise"]), row["shop_day"]) if row else None
+
+    def moved_since(self, moment: datetime) -> tuple[int, int]:
+        """Cash and bank changes after a count. Entries from before it are already in the box."""
+        row = self._one(
+            """SELECT COALESCE(sum(cash_change_paise), 0)::bigint AS cash, COALESCE(sum(bank_change_paise), 0)::bigint AS bank
+               FROM entries WHERE shop_id = %(shop)s AND happened_at > %(at)s""",
+            at=moment,
+        )
+        assert row
+        return row["cash"], row["bank"]
+
+    def add_count(self, *, cash: int, bank: int | None, expected: int | None, at: datetime, day: date, draft_id: UUID) -> None:
+        self._run(
+            """INSERT INTO cash_counts (id, shop_id, draft_id, cash_paise, bank_paise, expected_cash_paise, counted_at, shop_day)
+               VALUES (%(id)s, %(shop)s, %(draft)s, %(cash)s, %(bank)s, %(expected)s, %(at)s, %(day)s)""",
+            id=uuid4(), draft=draft_id, cash=cash, bank=bank, expected=expected, at=at, day=day,
+        )
+
+    # --- dues ---
+
+    def add_due(
+        self, *, party_id: UUID, to_pay: bool, amount: int, day: date | None, words: str | None,
+        in_khata: bool = True, entry_id: UUID | None = None, moved_from: UUID | None = None,
+    ) -> None:
+        self._run(
+            """INSERT INTO dues (id, shop_id, party_id, entry_id, to_pay, amount_paise, due_day, spoken_date,
+                 in_khata, moved_from)
+               VALUES (%(id)s, %(shop)s, %(party)s, %(entry)s, %(pay)s, %(amount)s, %(day)s, %(words)s, %(khata)s, %(moved)s)""",
+            id=uuid4(), party=party_id, entry=entry_id, pay=to_pay, amount=amount, day=day, words=words,
+            khata=in_khata, moved=moved_from,
+        )
+
+    def open_dues(self, party_id: UUID | None = None) -> list[Due]:
+        rows = self._all(
+            """SELECT id, party_id, to_pay, amount_paise, due_day, in_khata FROM dues
+               WHERE shop_id = %(shop)s AND status = 'open' AND (%(party)s::uuid IS NULL OR party_id = %(party)s)""",
+            party=party_id,
+        )
+        return [Due(r["id"], r["party_id"], r["to_pay"], r["amount_paise"], r["due_day"], r["in_khata"]) for r in rows]
+
+    def close_dues(self, due_ids: Sequence[UUID], status: str) -> int:
+        return self._run(
+            "UPDATE dues SET status = %(status)s WHERE shop_id = %(shop)s AND id = ANY(%(ids)s) AND status = 'open'",
+            ids=list(due_ids), status=status,
+        )
+
+    def cancel_dues_of(self, entry_id: UUID) -> None:
+        self._run(
+            "UPDATE dues SET status = 'cancelled' WHERE shop_id = %(shop)s AND entry_id = %(id)s AND status = 'open'",
+            id=entry_id,
+        )
+
+    def broken_promises(self) -> dict[UUID, int]:
+        rows = self._all(
+            "SELECT party_id, count(*) AS n FROM dues WHERE shop_id = %(shop)s AND status = 'broken' GROUP BY party_id"
+        )
+        return {r["party_id"]: r["n"] for r in rows}
+
+    # --- stock ---
+
+    def item(self, name: str, match_key: str) -> UUID:
+        self._run(
+            """INSERT INTO items (id, shop_id, name, match_key) VALUES (%(id)s, %(shop)s, %(name)s, %(key)s)
+               ON CONFLICT (shop_id, match_key) DO NOTHING""",
+            id=uuid4(), name=name, key=match_key,
+        )
+        row = self._one("SELECT id FROM items WHERE shop_id = %(shop)s AND match_key = %(key)s", key=match_key)
+        assert row
+        found: UUID = row["id"]
+        return found
+
+    def add_stock_event(self, item_id: UUID, kind: str, quantity: str | None, at: datetime, draft_id: UUID | None) -> None:
+        self._run(
+            """INSERT INTO stock_events (id, shop_id, item_id, draft_id, type, quantity, happened_at)
+               VALUES (%(id)s, %(shop)s, %(item)s, %(draft)s, %(type)s, %(quantity)s, %(at)s)""",
+            id=uuid4(), item=item_id, draft=draft_id, type=kind, quantity=quantity, at=at,
+        )
+
+    def stock_events(self) -> list[Row]:
+        return self._all(
+            """SELECT i.id AS item_id, i.name, i.match_key, s.type, s.quantity, s.happened_at FROM stock_events s
+               JOIN items i ON i.shop_id = s.shop_id AND i.id = s.item_id
+               WHERE s.shop_id = %(shop)s ORDER BY s.happened_at"""
+        )
+
+    def add_order(self, item_id: UUID, quantity: str | None) -> None:
+        self._run(
+            """INSERT INTO order_items (id, shop_id, item_id, quantity) VALUES (%(id)s, %(shop)s, %(item)s, %(quantity)s)
+               ON CONFLICT (shop_id, item_id) WHERE status = 'open'
+               DO UPDATE SET quantity = COALESCE(EXCLUDED.quantity, order_items.quantity)""",
+            id=uuid4(), item=item_id, quantity=quantity,
+        )
+
+    def open_orders(self) -> list[Row]:
+        return self._all(
+            """SELECT o.id, o.item_id, i.name, o.quantity FROM order_items o
+               JOIN items i ON i.shop_id = o.shop_id AND i.id = o.item_id
+               WHERE o.shop_id = %(shop)s AND o.status = 'open' ORDER BY o.created_at"""
+        )
+
+    def close_order(self, order_id: UUID, status: str) -> bool:
+        return self._run(
+            "UPDATE order_items SET status = %(status)s WHERE shop_id = %(shop)s AND id = %(id)s AND status = 'open'",
+            id=order_id, status=status,
+        ) == 1
+
+    # --- calls and questions ---
+
+    def add_call(self, state: str) -> UUID:
+        call_id = uuid4()
+        self._run(
+            "INSERT INTO calls (id, shop_id, state) VALUES (%(id)s, %(shop)s, %(state)s)",
+            id=call_id, state=Jsonb(json.loads(state)),
+        )
+        return call_id
+
+    def call(self, call_id: UUID) -> Row | None:
+        return self._one(
+            "SELECT id, state, turns, started_at, ended_at FROM calls WHERE shop_id = %(shop)s AND id = %(id)s FOR UPDATE",
+            id=call_id,
+        )
+
+    def save_call(self, call_id: UUID, state: str, turns: list[Row], ended_at: datetime | None) -> None:
+        self._run(
+            "UPDATE calls SET state = %(state)s, turns = %(turns)s, ended_at = %(end)s WHERE shop_id = %(shop)s AND id = %(id)s",
+            id=call_id, state=Jsonb(json.loads(state)), turns=Jsonb(turns), end=ended_at,
+        )
+
+    def calls(self) -> list[Row]:
+        return self._all(
+            "SELECT id, turns, started_at, ended_at FROM calls WHERE shop_id = %(shop)s ORDER BY started_at DESC LIMIT 30"
+        )
+
+    def add_unanswered(self, words: str) -> None:
+        self._run(
+            "INSERT INTO unanswered_questions (id, shop_id, words) VALUES (%(id)s, %(shop)s, %(words)s)", id=uuid4(), words=words
+        )

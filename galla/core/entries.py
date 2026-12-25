@@ -41,7 +41,7 @@ class Effect:
     bank: int = 0
     balance: int = 0
 
-    def reversed(self) -> "Effect":
+    def reversed(self) -> Effect:
         return Effect(-self.cash, -self.bank, -self.balance)
 
 

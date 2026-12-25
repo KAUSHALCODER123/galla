@@ -1,0 +1,122 @@
+"""Who is asking. Every shop route gets its shop from the session cookie and from nowhere else."""
+import threading
+from collections import defaultdict, deque
+from collections.abc import Callable
+from contextlib import AbstractContextManager
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from time import monotonic
+from typing import Annotated
+from uuid import UUID
+
+from argon2 import PasswordHasher
+from argon2.exceptions import VerifyMismatchError
+from fastapi import Cookie, Depends, Request, Response
+
+from ..config import Config
+from ..desk import Desk, DeskError
+from ..providers.base import Provider
+from ..say import Lang
+from ..store.db import Database
+from ..store.shop import ShopStore
+
+COOKIE = "galla_session"
+_hasher = PasswordHasher()
+
+
+def utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+class RateLimit:
+    """At most `times` in `seconds` for each visitor. Kept in memory: Galla runs as one server."""
+
+    def __init__(self, times: int, seconds: float) -> None:
+        self._times, self._seconds = times, seconds
+        self._seen: dict[str, deque[float]] = defaultdict(deque)
+        self._lock = threading.Lock()
+
+    def check(self, who: str) -> None:
+        now = monotonic()
+        with self._lock:
+            for name in [n for n, seen in self._seen.items() if not seen or now - seen[-1] > self._seconds]:
+                del self._seen[name]
+            seen = self._seen[who]
+            while seen and now - seen[0] > self._seconds:
+                seen.popleft()
+            if len(seen) >= self._times:
+                raise DeskError("too_many")
+            seen.append(now)
+
+
+@dataclass(eq=False)  # compared by identity, so it can key the speech cache
+class Services:
+    config: Config
+    db: Database
+    provider: Provider
+    now: Callable[[], datetime] = utc_now
+    new_shops: RateLimit = field(default_factory=lambda: RateLimit(20, 3600))
+    voice: RateLimit = field(default_factory=lambda: RateLimit(30, 60))
+
+
+def hash_pin(pin: str) -> str:
+    return _hasher.hash(pin)
+
+
+def pin_matches(pin_hash: str | None, pin: str) -> bool:
+    try:
+        return bool(pin_hash) and _hasher.verify(pin_hash or "", pin)
+    except VerifyMismatchError:
+        return False
+
+
+@dataclass(frozen=True)
+class Shop:
+    """The signed-in shop and everything a route may do with it."""
+
+    id: UUID
+    user_id: UUID
+    name: str
+    owner: str
+    lang: Lang
+    is_demo: bool
+    services: Services
+
+    def open(self) -> AbstractContextManager[ShopStore]:
+        return self.services.db.shop(self.id)
+
+    def desk(self) -> Desk:
+        return Desk(self.open, self.services.provider, self.user_id, self.services.now)
+
+
+def services(request: Request) -> Services:
+    found: Services = request.app.state.services
+    return found
+
+
+ServicesDep = Annotated[Services, Depends(services)]
+
+
+def signed_in(use: ServicesDep, galla_session: Annotated[str | None, Cookie()] = None) -> Shop:
+    row = None
+    if galla_session:
+        with use.db.accounts() as accounts:
+            row = accounts.session(galla_session, use.now())
+    if row is None:
+        raise DeskError("signed_out")
+    return Shop(row["shop_id"], row["user_id"], row["shop"], row["owner"], Lang(row["language"]), row["is_demo"], use)
+
+
+ShopDep = Annotated[Shop, Depends(signed_in)]
+
+
+def visitor(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+def set_session(response: Response, use: Services, shop_id: UUID, user_id: UUID) -> None:
+    with use.db.accounts() as accounts:
+        token = accounts.start_session(shop_id, user_id, use.now())
+    response.set_cookie(
+        COOKIE, token, max_age=60 * 24 * 3600, httponly=True, samesite="lax", secure=use.config.secure_cookies
+    )

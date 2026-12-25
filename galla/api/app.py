@@ -1,0 +1,432 @@
+"""The web server: API routes, and the built web app from the same address."""
+import csv
+import io
+from datetime import timedelta
+from functools import lru_cache
+from pathlib import Path
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import FastAPI, File, Form, Request, Response, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
+
+from .. import desk as desks
+from ..core.dates import shop_day
+from ..core.phrase import phrase
+from ..core.plan import Plan, still_open
+from ..core.stock import Insight, Signal, insight, wanted_count
+from ..demo import fill
+from ..desk import DeskError, Reaction
+from ..evening import CallState, EveningCall, Step
+from ..providers.base import ProviderDown
+from ..say import Lang, show, show_date
+from ..store.accounts import PhoneTaken
+from . import schemas as s
+from . import show as view
+from .session import COOKIE, Services, ServicesDep, Shop, ShopDep, hash_pin, pin_matches, set_session, visitor
+
+CONSENT_VERSION = "2026-12-25"
+MAX_AUDIO = 2_000_000
+AUDIO_TYPES = {"audio/webm", "audio/ogg", "audio/mp4", "audio/wav", "audio/x-wav", "audio/mpeg", "audio/aac"}
+WEB = Path(__file__).parents[2] / "web" / "dist"
+STATUS = {
+    "signed_out": 401, "wrong_pin": 401, "locked": 429, "too_many": 429, "not_found": 404, "phone_taken": 409,
+    "changed_elsewhere": 409, "already_closed": 409, "already_an_undo": 409, "not_clear_yet": 409,
+    "no_voice_consent": 403, "voice_down": 503, "bad_audio": 415, "call_ended": 409,
+}
+
+app_routes = FastAPI(title="Galla", docs_url=None, redoc_url=None)
+get, post, put, delete = app_routes.get, app_routes.post, app_routes.put, app_routes.delete
+
+
+# --- signing in -----------------------------------------------------------------------------
+
+
+@post("/api/shops")
+def create_shop(body: s.NewShop, request: Request, response: Response, use: ServicesDep) -> s.Me:
+    use.new_shops.check(visitor(request))
+    pin_hash = hash_pin(body.pin)
+    try:
+        with use.db.accounts() as accounts:
+            shop_id, user_id = accounts.create_shop(
+                shop=body.shop, owner=body.owner, phone=f"+91{body.phone}", pin_hash=pin_hash, language=body.language
+            )
+    except PhoneTaken as error:
+        raise DeskError("phone_taken") from error
+    with use.db.shop(shop_id) as store:
+        store.add_consent(user_id, "data_use", CONSENT_VERSION)
+        if body.voice_ok:
+            store.add_consent(user_id, "voice_recording", CONSENT_VERSION)
+    set_session(response, use, shop_id, user_id)
+    return me(Shop(shop_id, user_id, body.shop, body.owner, body.language, False, use))
+
+
+@post("/api/demo")
+def start_demo(body: s.DemoStart, request: Request, response: Response, use: ServicesDep) -> s.Me:
+    """A private copy of the demo shop for this visitor."""
+    use.new_shops.check(visitor(request))
+    with use.db.accounts() as accounts:
+        shop_id, user_id = accounts.create_shop(
+            shop="Sharma General Store", owner="Sharma", phone=None, pin_hash=None, language=body.language, demo=True
+        )
+    with use.db.shop(shop_id) as store:
+        store.add_consent(user_id, "data_use", CONSENT_VERSION)
+        store.add_consent(user_id, "voice_recording", CONSENT_VERSION)
+        fill(store, user_id, use.now())
+    set_session(response, use, shop_id, user_id)
+    return me(Shop(shop_id, user_id, "Sharma General Store", "Sharma", body.language, True, use))
+
+
+@post("/api/login")
+def login(body: s.Login, response: Response, use: ServicesDep) -> s.Me:
+    problem = "wrong_pin"
+    user = None
+    with use.db.accounts() as accounts:
+        user = accounts.user_by_phone(f"+91{body.phone}")
+        if user and user["locked_until"] and user["locked_until"] > use.now():
+            problem, user = "locked", None
+        elif user and not pin_matches(user["pin_hash"], body.pin):
+            accounts.wrong_pin(user["id"], use.now())
+            user = None
+        elif user:
+            accounts.right_pin(user["id"])
+    if user is None:
+        raise DeskError(problem)
+    set_session(response, use, user["shop_id"], user["id"])
+    with use.db.accounts() as accounts:
+        row = accounts.shop_of(user["id"])
+    return me(Shop(user["shop_id"], user["id"], row["shop"], row["owner"], Lang(row["language"]), row["is_demo"], use))
+
+
+@post("/api/logout", status_code=204)
+def logout(request: Request, response: Response, use: ServicesDep) -> None:
+    if token := request.cookies.get(COOKIE):
+        with use.db.accounts() as accounts:
+            accounts.end_session(token)
+    response.delete_cookie(COOKIE)
+
+
+@get("/api/me")
+def me(shop: ShopDep) -> s.Me:
+    with shop.open() as store:
+        settings, voice_ok = store.settings(), store.has_consent("voice_recording")
+    return s.Me(
+        shop=shop.name, owner=shop.owner, language=Lang(settings["language"]), is_demo=shop.is_demo, voice_ok=voice_ok,
+        mock=shop.services.config.mock_sarvam, call_time=settings["call_time"].strftime("%H:%M"),
+        keep_aside_rupees=settings["keep_aside_paise"] // 100,
+    )
+
+
+# --- saying things --------------------------------------------------------------------------
+
+
+def _heard(reaction: Reaction, lang: Lang) -> s.Heard:
+    return s.Heard(
+        words=reaction.words,
+        cards=[view.card(c, lang) for c in reaction.cards if c.status == "open"],
+        reply=view.spoken(reaction.reply, lang) if reaction.reply else None,
+    )
+
+
+@post("/api/words")
+def say_words(body: s.Say, shop: ShopDep) -> s.Heard:
+    shop.services.voice.check(str(shop.id))
+    spoken_at = shop.services.now() - timedelta(seconds=body.age_seconds)
+    reaction = shop.desk().hear(body.words, client_id=body.client_id, channel="app_text", spoken_at=spoken_at)
+    return _heard(reaction, shop.lang)
+
+
+def _listen(shop: Shop, audio: UploadFile) -> str:
+    """Speech to text. The audio is never stored."""
+    shop.services.voice.check(str(shop.id))
+    with shop.open() as store:
+        if not store.has_consent("voice_recording"):
+            raise DeskError("no_voice_consent")
+    mime = (audio.content_type or "").split(";")[0]
+    data = audio.file.read(MAX_AUDIO + 1)
+    if mime not in AUDIO_TYPES or not data or len(data) > MAX_AUDIO:
+        raise DeskError("bad_audio")
+    try:
+        return shop.services.provider.transcribe(data, mime, shop.desk().names())
+    except ProviderDown as error:
+        raise DeskError("voice_down") from error
+
+
+@post("/api/voice")
+def say_voice(
+    audio: Annotated[UploadFile, File()],
+    client_id: Annotated[s.ClientId, Form()],
+    shop: ShopDep,
+    age_seconds: Annotated[s.Age, Form()] = 0,
+) -> s.Heard:
+    desk = shop.desk()
+    if repeat := desk.already_heard(client_id):
+        return _heard(repeat, shop.lang)
+    spoken_at = shop.services.now() - timedelta(seconds=age_seconds)
+    words = _listen(shop, audio)
+    return _heard(desk.hear(words, client_id=client_id, channel="app_voice", spoken_at=spoken_at), shop.lang)
+
+
+@post("/api/transcripts")
+def transcribe(audio: Annotated[UploadFile, File()], shop: ShopDep) -> s.CallWords:
+    """Words only, for answering a card or the evening call by voice."""
+    return s.CallWords(words=_listen(shop, audio)[:600])
+
+
+@lru_cache(maxsize=256)
+def _speech(use: Services, speech: str, english: bool) -> bytes | None:
+    return use.provider.speak(speech, english)
+
+
+@post("/api/speech", response_class=Response, responses={200: {"content": {"audio/wav": {}}}, 204: {}})
+def speech(body: s.SpeechIn, shop: ShopDep) -> Response:
+    """Audio for a sentence. 204 means: use the phone's own voice."""
+    shop.services.voice.check(str(shop.id))
+    try:
+        audio = _speech(shop.services, body.speech, shop.lang is Lang.ENGLISH)
+    except ProviderDown:
+        audio = None
+    return Response(audio, media_type="audio/wav") if audio else Response(status_code=204)
+
+
+# --- cards ----------------------------------------------------------------------------------
+
+
+@post("/api/drafts/{draft_id}/answer")
+def answer(draft_id: UUID, body: s.Answer, shop: ShopDep) -> s.Answered:
+    card, understood = shop.desk().answer(draft_id, body.version, body.words)
+    return s.Answered(card=view.card(card, shop.lang), understood=understood)
+
+
+@post("/api/drafts/{draft_id}/pot")
+def choose_pot(draft_id: UUID, body: s.PotChoice, shop: ShopDep) -> s.CardOut:
+    return view.card(shop.desk().set_pot(draft_id, body.version, body.bank), shop.lang)
+
+
+@post("/api/drafts/{draft_id}/confirm")
+def confirm(draft_id: UUID, body: s.Version, shop: ShopDep) -> s.Done:
+    return s.Done(say=view.spoken(shop.desk().confirm(draft_id, body.version, "app"), shop.lang))
+
+
+@post("/api/drafts/{draft_id}/reject")
+def reject(draft_id: UUID, shop: ShopDep) -> s.Done:
+    return s.Done(say=view.spoken(shop.desk().reject(draft_id), shop.lang))
+
+
+@post("/api/entries/{entry_id}/reverse")
+def reverse(entry_id: UUID, shop: ShopDep) -> s.Done:
+    return s.Done(say=view.spoken(shop.desk().reverse(entry_id, "app"), shop.lang))
+
+
+# --- screens --------------------------------------------------------------------------------
+
+
+@get("/api/home")
+def home(shop: ShopDep) -> s.Home:
+    with shop.open() as store:
+        plan = desks.plan(store, shop.services.now())
+    cards = shop.desk().open_cards()
+    return s.Home(plan=view.plan(plan, shop.lang), open_cards=[view.card(c, shop.lang) for c in cards])
+
+
+@get("/api/people")
+def people(shop: ShopDep) -> list[s.PersonOut]:
+    with shop.open() as store:
+        return [view.person(p) for p in store.people()]
+
+
+@get("/api/people/{party_id}")
+def person_page(party_id: UUID, shop: ShopDep) -> s.PersonPage:
+    with shop.open() as store:
+        person = store.person(party_id)
+        if person is None:
+            raise DeskError("not_found")
+        dues = still_open(store.open_dues(party_id), int(person["balance"]))
+        entries = store.entries(party_id)
+    return s.PersonPage(
+        person=view.person(person),
+        dues=[
+            s.DueOut(id=d.id, to_pay=d.to_pay, amount=d.amount, day=show_date(d.day, shop.lang) if d.day else None)
+            for d in dues
+        ],
+        entries=[view.entry(e, shop.lang) for e in entries],
+    )
+
+
+@put("/api/people/{party_id}", status_code=204)
+def change_person(party_id: UUID, body: s.PersonChange, shop: ShopDep) -> None:
+    with shop.open() as store:
+        if not store.change_person(party_id, detail=body.detail or None, dont_remind=body.dont_remind):
+            raise DeskError("not_found")
+
+
+@post("/api/people/{party_id}/asked", status_code=204)
+def asked(party_id: UUID, shop: ShopDep) -> None:
+    with shop.open() as store:
+        if store.person(party_id) is None:
+            raise DeskError("not_found")
+        store.mark_asked(party_id, shop_day(shop.services.now()))
+
+
+@post("/api/dues/{due_id}/done", status_code=204)
+def due_done(due_id: UUID, shop: ShopDep) -> None:
+    with shop.open() as store:
+        if not store.close_dues([due_id], "done"):
+            raise DeskError("not_found")
+
+
+@get("/api/stock")
+def stock(shop: ShopDep) -> s.StockPage:
+    now = shop.services.now()
+    with shop.open() as store:
+        orders, events = store.open_orders(), store.stock_events()
+    signals: dict[str, list[Signal]] = {}
+    for event in events:
+        signals.setdefault(event["name"], []).append(Signal(event["type"], event["happened_at"]))
+    found: dict[Insight, list[s.ItemInsight]] = {kind: [] for kind in Insight}
+    for name, seen in signals.items():
+        if kind := insight(seen, now):
+            args = {"count": wanted_count(seen, now)} if kind is Insight.WANTED else {}
+            found[kind].append(s.ItemInsight(name=name, say=show(phrase(f"stock_{kind.value}", **args), shop.lang)))
+    return s.StockPage(
+        orders=[s.OrderOut(id=o["id"], name=o["name"], quantity=o["quantity"]) for o in orders],
+        fast=found[Insight.FAST], stuck=found[Insight.STUCK], wanted=found[Insight.WANTED],
+    )
+
+
+@post("/api/orders/{order_id}", status_code=204)
+def change_order(order_id: UUID, body: s.OrderChange, shop: ShopDep) -> None:
+    with shop.open() as store:
+        if not store.close_order(order_id, body.status):
+            raise DeskError("not_found")
+
+
+# --- evening call ---------------------------------------------------------------------------
+
+
+def _evening(shop: Shop) -> EveningCall:
+    def current_plan() -> Plan:
+        with shop.open() as store:
+            return desks.plan(store, shop.services.now())
+
+    return EveningCall(shop.desk(), current_plan, shop.services.now, shop.owner)
+
+
+@post("/api/calls")
+def start_call(shop: ShopDep) -> s.CallTurn:
+    state, said = _evening(shop).hello()
+    spoken = view.spoken(said, shop.lang)
+    with shop.open() as store:
+        call_id = store.add_call(state.model_dump_json())
+        store.save_call(call_id, state.model_dump_json(), [{"who": "galla", "text": spoken.text}], None)
+    return s.CallTurn(id=call_id, say=spoken, ended=False)
+
+
+@post("/api/calls/{call_id}/turn")
+def call_turn(call_id: UUID, body: s.CallWords, shop: ShopDep) -> s.CallTurn:
+    shop.services.voice.check(str(shop.id))
+    with shop.open() as store:
+        row = store.call(call_id)
+    if row is None:
+        raise DeskError("not_found")
+    state = CallState.model_validate(row["state"])
+    if row["ended_at"]:
+        raise DeskError("call_ended")
+    spoken = view.spoken(_evening(shop).turn(state, body.words), shop.lang)
+    ended = state.step is Step.ENDED
+    turns = [*row["turns"], {"who": "shopkeeper", "text": body.words}, {"who": "galla", "text": spoken.text}]
+    with shop.open() as store:
+        store.save_call(call_id, state.model_dump_json(), turns, shop.services.now() if ended else None)
+    return s.CallTurn(id=call_id, say=spoken, ended=ended)
+
+
+@get("/api/calls")
+def calls(shop: ShopDep) -> list[s.CallOut]:
+    with shop.open() as store:
+        return [s.CallOut(id=c["id"], started_at=c["started_at"], turns=c["turns"]) for c in store.calls()]
+
+
+# --- settings and data ----------------------------------------------------------------------
+
+
+@put("/api/settings", status_code=204)
+def settings(body: s.Settings, shop: ShopDep) -> None:
+    with shop.open() as store:
+        store.change_settings(language=body.language, call_time=body.call_time, keep_aside=body.keep_aside_rupees * 100)
+
+
+def _safe_cell(value: str) -> str:
+    """Spreadsheets run cells that start like a formula, so make them plain text."""
+    return f"'{value}" if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
+
+
+@get("/api/export", response_class=Response)
+def export(shop: ShopDep) -> Response:
+    with shop.open() as store:
+        rows = store.entries(limit=1_000_000)
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(["day", "type", "name", "amount_rupees", "cash_change", "bank_change", "balance_change", "undo"])
+    for r in reversed(rows):
+        money = [f"{r[k] / 100:.2f}" for k in ("amount", "cash", "bank", "balance")]
+        writer.writerow([r["shop_day"], r["type"], _safe_cell(r["name"] or ""), *money, "yes" if r["reverses"] else ""])
+    # The BOM lets Excel show Hindi names correctly.
+    return Response(
+        "\ufeff" + out.getvalue(), media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="galla-khata.csv"'},
+    )
+
+
+@delete("/api/shop", status_code=204)
+def erase(body: s.Erase, shop: ShopDep, response: Response) -> None:
+    with shop.services.db.accounts() as accounts:
+        pin_hash = accounts.shop_of(shop.user_id)["pin_hash"]
+    if pin_hash and not pin_matches(pin_hash, body.pin or ""):
+        raise DeskError("wrong_pin")
+    with shop.open() as store:
+        store.erase()
+    response.delete_cookie(COOKIE)
+
+
+@get("/api/health")
+def health(use: ServicesDep) -> dict[str, bool]:
+    with use.db.accounts() as accounts:
+        accounts.ping()
+    return {"ok": True, "mock": use.config.mock_sarvam}
+
+
+@get("/api/{rest:path}", include_in_schema=False)
+def no_such_route(rest: str) -> None:
+    raise DeskError("not_found")
+
+
+@get("/{path:path}", include_in_schema=False)
+def web(path: str) -> Response:
+    file = (WEB / path).resolve()
+    if path and file.is_relative_to(WEB) and file.is_file():
+        return FileResponse(file)
+    if not (WEB / "index.html").exists():
+        return JSONResponse({"code": "web_not_built"}, status_code=404)
+    return FileResponse(WEB / "index.html", headers={"Cache-Control": "no-cache"})
+
+
+@app_routes.exception_handler(DeskError)
+def on_desk_error(_: Request, error: Exception) -> JSONResponse:
+    code = error.code if isinstance(error, DeskError) else "error"
+    return JSONResponse({"code": code}, status_code=STATUS.get(code, 400))
+
+
+@app_routes.middleware("http")
+async def headers(request: Request, call_next):  # type: ignore[no-untyped-def]
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "same-origin"
+    response.headers["X-Frame-Options"] = "DENY"
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def with_services(use: Services) -> FastAPI:
+    app_routes.state.services = use
+    return app_routes

@@ -1,0 +1,74 @@
+"""Desk results to API shapes, in the shop's language."""
+from collections.abc import Iterable
+
+from ..core.entries import moves_money
+from ..core.phrase import Phrase, phrase
+from ..core.plan import Ask, Pay, Plan
+from ..desk import Card, plan_phrases, why
+from ..say import Lang, Spoken, say, show, show_date
+from ..store.shop import Row
+from ..understand.lines import EntryLine
+from . import schemas as s
+
+
+def spoken(phrases: Iterable[Phrase], lang: Lang) -> Spoken:
+    return say(lang, *phrases)
+
+
+def card(c: Card, lang: Lang) -> s.CardOut:
+    question = None
+    if c.question:
+        options = [s.OptionOut(value=o.value, label=show(o.label, lang)) for o in c.question.options]
+        question = s.QuestionOut(id=c.question.id, text=show(c.question.ask, lang), options=options)
+    lines = []
+    for view in c.lines:
+        line = view.line
+        moves = isinstance(line, EntryLine) and line.type is not None and moves_money(line.type, line.refunded)
+        lines.append(
+            s.LineOut(
+                kind=line.kind,
+                title=show(view.title, lang),
+                amount=view.amount,
+                pot=line.pot.value if isinstance(line, EntryLine) and moves else None,
+                notes=[show(n, lang) for n in view.notes],
+                after=show(view.after, lang) if view.after else None,
+            )
+        )
+    return s.CardOut(
+        id=c.id, version=c.version, words=c.words, lines=lines, question=question,
+        warnings=[show(w, lang) for w in c.warnings], say=spoken(c.read_aloud, lang),
+    )
+
+
+def plan(p: Plan, lang: Lang) -> s.PlanOut:
+    tasks = []
+    for task in p.tasks:
+        if isinstance(task, Ask):
+            reason = show(why(task), lang)
+            tasks.append(s.TaskOut(kind="ask", id=task.party_id, name=task.name, amount=task.amount, quantity=None, why=reason))
+        elif isinstance(task, Pay):
+            reason = show(phrase("why_pay", day=task.day), lang)
+            tasks.append(s.TaskOut(kind="pay", id=task.party_id, name=task.name, amount=task.amount, quantity=None, why=reason))
+        else:
+            reason = show(phrase("why_order"), lang)
+            tasks.append(
+                s.TaskOut(kind="order", id=task.item_id, name=task.name, amount=None, quantity=task.quantity, why=reason)
+            )
+    return s.PlanOut(
+        for_day=show_date(p.for_day, lang), will_get=p.will_get, to_pay=p.to_pay, keep_aside=p.keep_aside,
+        in_hand=p.in_hand, gap=p.gap, covered=p.covered, bank_known=p.bank_known, say=spoken(plan_phrases(p), lang), tasks=tasks,
+    )
+
+
+def person(row: Row) -> s.PersonOut:
+    return s.PersonOut(
+        id=row["id"], name=row["name"], detail=row["detail"], balance=int(row["balance"]), dont_remind=row["dont_remind"]
+    )
+
+
+def entry(row: Row, lang: Lang) -> s.EntryOut:
+    return s.EntryOut(
+        id=row["id"], title=show(phrase(f"did_{row['type']}", name=row["name"] or ""), lang), amount=row["amount"],
+        balance_change=row["balance"], day=show_date(row["shop_day"], lang), is_undo=row["reverses"] is not None,
+        undone=row["reversed_by"] is not None,
+    )

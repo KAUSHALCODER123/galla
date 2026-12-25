@@ -27,7 +27,7 @@ E = EntryType
     ("एक हजार दो सौ पचास", 1250), ("निन्यानवे", 99), ("पंद्रह सौ", 1500), ("सोलह सौ", 1600),
     ("अडीच हजार", 2500), ("दीड हजार", 1500), ("साडेतीन हजार", 3500), ("पावणेदोन हजार", 1750),
     ("सव्वा लाख", 125000), ("paanch-paanch sau ke do", 1000), ("five hundred rupees", 500),
-    ("do sau teen", 203), ("paanch sau rupaye", 500), ("pachpan", 55), ("pachhattar", 75),
+    ("hazaar", 1000), ("sau", 100), ("do sau teen", 203), ("paanch sau rupaye", 500), ("pachpan", 55), ("pachhattar", 75),
 ])
 def test_amounts(words: str, rupees: int) -> None:
     assert parse_amount(words) == rupees
@@ -160,10 +160,10 @@ def plan_for(people: list[Debtor], pay: int, cash: int | None, since: int = 0, *
     dues = [d for p in people for d in p.dues]
     if pay:
         dues.append(Due(uuid4(), suresh, True, rupees(pay), FRIDAY + timedelta(days=1)))
-    facts = dict(
-        now=NOW, today=FRIDAY, cash_since=rupees(since), bank_since=0, keep_aside=0, people=people, names=names,
-        dues=dues, orders=[], count=None if cash is None else CashCount(NOW, rupees(cash)),
-    )
+    facts = {
+        "now": NOW, "today": FRIDAY, "cash_since": rupees(since), "bank_since": 0, "keep_aside": 0, "people": people,
+        "names": names, "dues": dues, "orders": [], "count": None if cash is None else CashCount(NOW, rupees(cash)),
+    }
     return make_plan(**{**facts, **more})  # type: ignore[arg-type]
 
 

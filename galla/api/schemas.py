@@ -1,0 +1,247 @@
+"""What the web app sends and receives. web/src/api-types.ts is generated from these."""
+from datetime import date, datetime
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from ..say import Lang, Spoken
+
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+Pin = Annotated[str, StringConstraints(pattern=r"^\d{4,6}$")]
+Phone = Annotated[str, StringConstraints(pattern=r"^[6-9]\d{9}$")]
+Words = Annotated[str, StringConstraints(strip_whitespace=True, max_length=600)]
+ClientId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9-]{8,64}$")]
+# How long ago it was said. An age survives a phone with the wrong clock; a time would not.
+Age = Annotated[int, Field(ge=0, le=14 * 24 * 3600)]
+
+
+class _In(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class NewShop(_In):
+    shop: Name
+    owner: Name
+    phone: Phone
+    pin: Pin
+    language: Lang
+    voice_ok: bool
+    data_ok: Literal[True]
+
+
+class Login(_In):
+    phone: Phone
+    pin: Pin
+
+
+class DemoStart(_In):
+    language: Lang
+
+
+class Say(_In):
+    words: Words
+    client_id: ClientId
+    age_seconds: Age = 0
+
+
+class Answer(_In):
+    version: int
+    words: Words
+
+
+class Version(_In):
+    version: int
+
+
+class PotChoice(_In):
+    version: int
+    bank: bool
+
+
+class Settings(_In):
+    language: Lang
+    call_time: Annotated[str, StringConstraints(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
+    keep_aside_rupees: Annotated[int, Field(ge=0, le=1_000_000)]
+
+
+class PersonChange(_In):
+    detail: Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)]
+    dont_remind: bool
+
+
+class OrderChange(_In):
+    status: Literal["ordered", "removed"]
+
+
+class Erase(_In):
+    pin: Pin | None = None
+
+
+class SpeechIn(_In):
+    speech: Annotated[str, StringConstraints(min_length=1, max_length=900)]
+
+
+class CallWords(_In):
+    words: Words
+
+
+class Me(BaseModel):
+    shop: str
+    owner: str
+    language: Lang
+    is_demo: bool
+    voice_ok: bool
+    mock: bool
+    call_time: str
+    keep_aside_rupees: int
+
+
+class OptionOut(BaseModel):
+    value: str
+    label: str
+
+
+class QuestionOut(BaseModel):
+    id: str
+    text: str
+    options: list[OptionOut]
+
+
+class LineOut(BaseModel):
+    kind: Literal["entry", "due", "count", "stock"]
+    title: str
+    amount: int | None
+    pot: Literal["cash", "bank"] | None
+    notes: list[str]
+    after: str | None
+
+
+class CardOut(BaseModel):
+    id: UUID
+    version: int
+    words: str
+    lines: list[LineOut]
+    question: QuestionOut | None
+    warnings: list[str]
+    say: Spoken
+
+
+class Heard(BaseModel):
+    words: str
+    cards: list[CardOut]
+    reply: Spoken | None
+
+
+class Answered(BaseModel):
+    card: CardOut
+    understood: bool
+
+
+class Done(BaseModel):
+    say: Spoken
+
+
+class TaskOut(BaseModel):
+    kind: Literal["ask", "pay", "order"]
+    id: UUID
+    name: str
+    amount: int | None
+    quantity: str | None
+    why: str
+
+
+class DayMoney(BaseModel):
+    id: UUID
+    name: str
+    amount: int
+    day: date
+    day_text: str
+
+
+class PlanOut(BaseModel):
+    for_day: str
+    will_get: int
+    to_pay: int
+    keep_aside: int
+    in_hand: int | None
+    gap: int | None
+    covered: bool
+    bank_known: bool
+    say: Spoken
+    tasks: list[TaskOut]
+
+
+class Home(BaseModel):
+    plan: PlanOut
+    open_cards: list[CardOut]
+
+
+class PersonOut(BaseModel):
+    id: UUID
+    name: str
+    detail: str | None
+    balance: int
+    dont_remind: bool
+
+
+class EntryOut(BaseModel):
+    id: UUID
+    title: str
+    amount: int
+    balance_change: int
+    day: str
+    is_undo: bool
+    undone: bool
+
+
+class DueOut(BaseModel):
+    id: UUID
+    to_pay: bool
+    amount: int
+    day: str | None
+
+
+class PersonPage(BaseModel):
+    person: PersonOut
+    dues: list[DueOut]
+    entries: list[EntryOut]
+
+
+class OrderOut(BaseModel):
+    id: UUID
+    name: str
+    quantity: str | None
+
+
+class ItemInsight(BaseModel):
+    name: str
+    say: str
+
+
+class StockPage(BaseModel):
+    orders: list[OrderOut]
+    fast: list[ItemInsight]
+    stuck: list[ItemInsight]
+    wanted: list[ItemInsight]
+
+
+class CallTurn(BaseModel):
+    id: UUID
+    say: Spoken
+    ended: bool
+
+
+class TurnOut(BaseModel):
+    who: Literal["galla", "shopkeeper"]
+    text: str
+
+
+class CallOut(BaseModel):
+    id: UUID
+    started_at: datetime
+    turns: list[TurnOut]
+
+
+class Problem(BaseModel):
+    code: str

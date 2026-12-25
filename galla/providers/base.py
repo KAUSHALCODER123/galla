@@ -1,0 +1,22 @@
+"""What Galla needs from an AI provider. sarvam.py is the real one, mock.py runs without keys."""
+from typing import Protocol
+
+from ..understand.heard import Heard
+
+
+class ProviderDown(Exception):
+    """Slow, down, out of credits, or over our own daily limit. The caller must have a way to carry on."""
+
+
+class Provider(Protocol):
+    def transcribe(self, audio: bytes, mime: str, names: list[str]) -> str: ...
+
+    def understand(self, words: str) -> Heard: ...
+
+    def movements(self, sentences: list[str]) -> list[tuple[str, float] | None]:
+        """For each sentence: which way money or goods moved, and how sure. None: no opinion."""
+        ...
+
+    def speak(self, speech: str, english: bool) -> bytes | None:
+        """WAV audio, or None when the browser should use its own voice."""
+        ...

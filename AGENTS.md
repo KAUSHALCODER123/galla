@@ -15,7 +15,7 @@ Changing any of these needs Kaushal's yes. The last column is what stops you.
 | 1 | Nothing is saved without a clear yes. Silence, "hmm" and unclear replies are not a yes | `core/reply.py`, `tests/test_desk.py` |
 | 2 | Code does all the maths. The model never supplies a number that is spoken or shown | `understand/settle.py` re-reads every amount |
 | 3 | Unclear name, amount, direction or date: ask one short question | `understand/settle.py` |
-| 4 | Saved entries are never edited or deleted. Mistakes are reversed by a new entry | Postgres trigger in `store/schema.sql` |
+| 4 | Saved entries are never edited or deleted. Mistakes are reversed by a new entry | Postgres trigger in `store/migrations/` |
 | 5 | Money is whole paise in integers | `BIGINT` columns, `mypy --strict` |
 | 6 | Galla contacts only the shopkeeper, never a customer | no such code path exists; don't add one |
 | 7 | One shop never sees another shop's data | `ShopStore` is bound to one `shop_id`; `tests/test_tenancy.py` |

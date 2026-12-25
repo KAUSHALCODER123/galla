@@ -187,6 +187,7 @@ def make_plan(
         asks = [a for a in ranked if a.reason is not Reason.BIGGEST and a.score > 0][:1]
     covered = not gap or sum(a.amount for a in asks) >= gap
 
+    tasks: list[Ask | Pay | Order] = [*asks, *pays, *orders]
     return Plan(
         for_day=tomorrow,
         will_get=sum(d.amount for d in soon if not d.to_pay),
@@ -199,5 +200,5 @@ def make_plan(
         covered=covered,
         asks=tuple(asks),
         pays=pays,
-        tasks=(*asks, *pays, *orders)[:MAX_TASKS],
+        tasks=tuple(tasks[:MAX_TASKS]),
     )

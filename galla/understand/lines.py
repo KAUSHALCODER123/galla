@@ -1,0 +1,146 @@
+"""Draft lines: the state a card is in while its questions are being answered."""
+from datetime import date, datetime
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+
+from ..core.entries import EntryType, Pot
+from ..core.script import keys
+from .heard import Heard, HeardEntry, StockType
+
+
+class PartyRef(BaseModel):
+    """A person named in a draft. `id` is set once we are sure who it is."""
+
+    text: str
+    id: UUID | None = None
+    is_new: bool = False
+
+
+class EntryLine(BaseModel):
+    kind: Literal["entry"] = "entry"
+    type: EntryType | None
+    type_checked: bool = False  # the shopkeeper told us the direction
+    party: PartyRef | None = None
+    amount_text: str | None = None
+    model_rupees: int | None = None
+    amount_paise: int | None = None
+    pot: Pot = Pot.CASH
+    pot_said: bool = False
+    refunded: bool = False
+    positive: bool | None = None
+    due_text: str | None = None
+    due_day: date | None = None
+    due_checked: bool = False
+    happened_text: str | None = None
+    day: date | None = None  # None: today
+    in_last_count: bool | None = None
+    write_off_checked: bool = False
+    source_words: str = ""
+
+
+class DueLine(BaseModel):
+    kind: Literal["due"] = "due"
+    to_pay: bool
+    party: PartyRef | None = None
+    amount_text: str | None = None
+    model_rupees: int | None = None
+    amount_paise: int | None = None
+    due_text: str | None = None
+    due_day: date | None = None
+    due_checked: bool = False
+    add_to_khata: bool | None = None  # the khata does not show this debt yet: add it?
+    source_words: str = ""
+
+
+class CountLine(BaseModel):
+    kind: Literal["count"] = "count"
+    amount_text: str | None = None
+    model_rupees: int | None = None
+    amount_paise: int | None = None
+    source_words: str = ""
+
+
+class StockLine(BaseModel):
+    kind: Literal["stock"] = "stock"
+    type: StockType
+    item: str
+    quantity: str | None = None
+    order: bool = False
+
+
+Line = Annotated[EntryLine | DueLine | CountLine | StockLine, Field(discriminator="kind")]
+
+
+class Draft(BaseModel):
+    """One card. Its lines are saved together or not at all."""
+
+    lines: list[Line]
+    spoken_at: datetime
+
+
+def _spoken(text: str | None, transcript: str) -> str | None:
+    """The model must copy words, so drop any it did not hear. Dropped means we ask."""
+    said = set(keys(transcript))
+    return text.strip() if text and text.strip() and set(keys(text)) <= said else None
+
+
+def _line(heard: HeardEntry, transcript: str) -> Line:
+    name = _spoken(heard.party_text, transcript)
+    party = PartyRef(text=name) if name else None
+    amount_text = _spoken(heard.amount_text, transcript)
+    if heard.type == "cash_count":
+        return CountLine(
+            amount_text=amount_text, model_rupees=heard.amount_rupees, source_words=heard.source_words
+        )
+    if heard.type in ("due_to_pay", "due_to_receive"):
+        return DueLine(
+            to_pay=heard.type == "due_to_pay",
+            party=party,
+            amount_text=amount_text,
+            model_rupees=heard.amount_rupees,
+            due_text=heard.due_text,
+            source_words=heard.source_words,
+        )
+    side = {"they_owe_shop": True, "to_bank": True, "shop_owes_them": False, "to_cash": False}
+    return EntryLine(
+        type=None if heard.type == "unclear" else EntryType(heard.type),
+        party=party,
+        amount_text=amount_text,
+        model_rupees=heard.amount_rupees,
+        pot=Pot.BANK if heard.money_pot == "bank" else Pot.CASH,
+        pot_said=heard.money_pot != "unknown",
+        refunded=heard.refunded,
+        positive=side.get(heard.side),
+        due_text=heard.due_text,
+        happened_text=heard.happened_text,
+        source_words=heard.source_words,
+    )
+
+
+def to_drafts(heard: Heard, transcript: str, spoken_at: datetime) -> list[Draft]:
+    """One card per thing that happened. A part-paid sale stays on one card."""
+    drafts: list[Draft] = []
+    last: EntryLine | None = None
+    for item in heard.entries:
+        line = _line(item, transcript)
+        if (
+            isinstance(line, EntryLine)
+            and line.type is EntryType.PAYMENT_RECEIVED
+            and last is not None
+            and last.type is EntryType.CREDIT_SALE
+            and last.source_words == line.source_words
+        ):
+            line.type_checked = True  # "500 ka saman diya, 200 diya": the sale makes the direction clear
+            drafts[-1].lines.append(line)
+        else:
+            drafts.append(Draft(lines=[line], spoken_at=spoken_at))
+        last = line if isinstance(line, EntryLine) else None
+    for signal in heard.stock:
+        if signal.item_text.strip():
+            stock = StockLine(
+                type=signal.type, item=signal.item_text.strip(), quantity=signal.quantity_text, order=signal.order
+            )
+            drafts.append(Draft(lines=[stock], spoken_at=spoken_at))
+    return drafts

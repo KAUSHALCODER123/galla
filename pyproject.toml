@@ -1,0 +1,27 @@
+[tool.ruff]
+line-length = 130
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "C4", "SIM", "RUF", "DTZ", "S", "T20", "PLE", "PGH"]
+ignore = [
+  "RUF001", "RUF002", "RUF003", # Devanagari letters look like others on purpose
+  "S101", # asserts tell the type checker what the database guarantees
+  "S608", # SQL is put together from constants only; tests/test_boundaries.py keeps it in store/
+  "SIM905", # "a b c".split() reads better for long word lists
+  "S311", # random is used for retry timing
+]
+
+[tool.ruff.lint.per-file-ignores]
+"galla/__main__.py" = ["T20"]
+"galla/say.py" = ["E501"] # one message per row
+"tests/*" = ["S"]
+
+[tool.mypy]
+strict = true
+python_version = "3.14"
+files = ["galla", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

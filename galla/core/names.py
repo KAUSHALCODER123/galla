@@ -13,7 +13,6 @@ HONORIFICS = {key(w) for w in "bhai ji seth sir madam uncle aunty wala vala wale
 class Known:
     id: UUID
     name: str
-    aliases: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -34,12 +33,12 @@ def find(name: str, people: Iterable[Known]) -> Match:
     same: list[UUID] = []
     close: list[tuple[float, UUID]] = []
     for person in people:
-        spellings = {normal(person.name), *person.aliases}
+        spelling = normal(person.name)
         # "Gupta" is enough for "Gupta Traders", but two Guptas are then two matches.
-        if wanted in spellings or any(wanted == s.split()[0] for s in spellings if s):
+        if wanted in (spelling, spelling.split(" ")[0]):
             same.append(person.id)
             continue
-        score = max(SequenceMatcher(None, wanted, s).ratio() for s in spellings)
+        score = SequenceMatcher(None, wanted, spelling).ratio()
         if score >= 0.72:
             close.append((score, person.id))
     close.sort(key=lambda pair: -pair[0])
