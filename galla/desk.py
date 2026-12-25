@@ -13,6 +13,7 @@ from .core.entries import ROLE_FOR, Effect, EntryType, Pot, effect
 from .core.names import Known, find, normal
 from .core.phrase import Phrase, Rupees, phrase
 from .core.plan import Ask, Debtor, Due, Order, Plan, Reason, make_plan, rank, still_open
+from .core.reply import Reply, read_reply
 from .core.script import key
 from .providers.base import Provider, ProviderDown
 from .store.shop import NewEntry, Row, ShopStore
@@ -64,6 +65,15 @@ class Reaction:
     intent: Intent
     cards: tuple[Card, ...] = ()
     reply: tuple[Phrase, ...] = ()
+
+
+@dataclass(frozen=True)
+class Reacted:
+    """After a reply to a card: the changed card, or what was said when it closed."""
+
+    card: Card | None
+    understood: bool
+    done: tuple[Phrase, ...] = ()
 
 
 # --- facts ----------------------------------------------------------------------------------
@@ -293,16 +303,15 @@ class Desk:
             heard = rules.understand(words)
         drafts = to_drafts(heard, words, spoken_at)
         entries = [line for d in drafts for line in d.lines if isinstance(line, EntryLine) and wants_opinion(line)]
-        for line in entries:
-            check_with_rules(line)
-        unsure = [line for line in entries if line.type]
+        agreed = [check_with_rules(line) for line in entries]
+        unsure = [(line, same) for line, same in zip(entries, agreed, strict=True) if line.type]
         try:
-            opinions = self._provider.movements([line.source_words or words for line in unsure])
+            opinions = self._provider.movements([line.source_words or words for line, _ in unsure])
         except ProviderDown:
             opinions = []  # two signals already agree; the third is a bonus
-        for line, opinion in zip(unsure, opinions, strict=False):
+        for (line, same), opinion in zip(unsure, opinions, strict=False):
             if opinion:
-                check_with_prism(line, *opinion)
+                check_with_prism(line, *opinion, agreed=same)
         return heard, drafts
 
     # cards
@@ -369,6 +378,18 @@ class Desk:
                     settle.settle(line, facts)
                 store.save_draft(draft_id, draft.model_dump_json())
             return self._reload(store, draft_id), understood
+
+    def reply(self, draft_id: UUID, version: int, words: str) -> Reacted:
+        """A spoken reply to a card. A clear yes or no closes it, but only when nothing is left to ask."""
+        said = read_reply(words)
+        if said is not Reply.UNCLEAR:
+            with self._open() as store:
+                ready = self._card(store, self._open_draft(store, draft_id, version)).question is None
+            if ready:
+                done = self.confirm(draft_id, version, "app_voice") if said is Reply.YES else self.reject(draft_id)
+                return Reacted(None, True, done)
+        card, understood = self.answer(draft_id, version, words)
+        return Reacted(card, understood)
 
     @staticmethod
     def _same_person(draft: Draft, changed: Line) -> None:

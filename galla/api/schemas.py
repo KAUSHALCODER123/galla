@@ -134,8 +134,11 @@ class Heard(BaseModel):
 
 
 class Answered(BaseModel):
-    card: CardOut
+    """`card` is None once the reply closed it; `done` then says what happened."""
+
+    card: CardOut | None
     understood: bool
+    done: Spoken | None
 
 
 class Done(BaseModel):

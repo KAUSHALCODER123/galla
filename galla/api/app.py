@@ -194,8 +194,12 @@ def speech(body: s.SpeechIn, shop: ShopDep) -> Response:
 
 @post("/api/drafts/{draft_id}/answer")
 def answer(draft_id: UUID, body: s.Answer, shop: ShopDep) -> s.Answered:
-    card, understood = shop.desk().answer(draft_id, body.version, body.words)
-    return s.Answered(card=view.card(card, shop.lang), understood=understood)
+    after = shop.desk().reply(draft_id, body.version, body.words)
+    return s.Answered(
+        card=view.card(after.card, shop.lang) if after.card else None,
+        understood=after.understood,
+        done=view.spoken(after.done, shop.lang) if after.done else None,
+    )
 
 
 @post("/api/drafts/{draft_id}/pot")

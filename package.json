@@ -1,13 +1,30 @@
 {
-  "name": "galla-dev",
+  "name": "galla",
   "private": true,
   "type": "module",
   "scripts": {
     "db": "node scripts/db.mjs",
     "dev": "node scripts/dev.mjs",
-    "check": "node scripts/check.mjs"
+    "check": "node scripts/check.mjs",
+    "types": "node scripts/api-types.mjs",
+    "build": "vite build web"
   },
   "devDependencies": {
-    "embedded-postgres": "19.0.0-beta.20"
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "embedded-postgres": "19.0.0-beta.20",
+    "openapi-typescript": "^7.13.0",
+    "oxlint": "^1.99.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "5.9",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@fontsource/mukta": "^6.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "wouter": "^3.13.0"
   }
 }

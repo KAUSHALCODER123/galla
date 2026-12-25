@@ -1,0 +1,95 @@
+import { useState, type FormEvent } from "react";
+import { useLocation } from "wouter";
+import { api, type Person, type PersonPage } from "../api";
+import { useApp } from "../app";
+import { Balance, Loaded, Page, Problem, useAction, useLoad } from "../ui";
+
+export function PersonScreen({ id }: { id: string }) {
+  const { say, money } = useApp();
+  const page = useLoad(() => api.person(id));
+  const { busy, error, run } = useAction();
+  const [, go] = useLocation();
+  return (
+    <Page title={page.data?.person.name ?? say("khata")} back={() => go("/khata")}>
+      <Problem code={error} />
+      <Loaded from={page}>{({ person, dues, entries }) => (
+        <>
+          <p className="big"><Balance paise={person.balance} /></p>
+          {dues.length > 0 && (
+            <section>
+              <h2>{say("dues")}</h2>
+              <ul className="list">
+                {dues.map((due) => (
+                  <li key={due.id}>
+                    <span><b>{due.day ?? say("no_day")}</b><small>{say(due.to_pay ? "you_owe" : "they_owe")}</small></span>
+                    <span className="end">
+                      <b>{money(due.amount)}</b>
+                      <button className="chip" disabled={busy} onClick={() => void run(async () => { await api.dueDone(due.id); await page.reload(); })}>{say("due_done")}</button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          <section>
+            <h2>{say("history")}</h2>
+            {entries.length === 0 && <p>{say("no_history")}</p>}
+            <ul className="list">
+              {entries.map((entry) => (
+                <EntryRow key={entry.id} entry={entry} busy={busy}
+                  onUndo={() => void run(async () => { await api.undo(entry.id); await page.reload(); })} />
+              ))}
+            </ul>
+          </section>
+          <About person={person} onSaved={page.reload} />
+        </>
+      )}</Loaded>
+    </Page>
+  );
+}
+
+function EntryRow({ entry, busy, onUndo }: { entry: PersonPage["entries"][number]; busy: boolean; onUndo: () => void }) {
+  const { say, money } = useApp();
+  const [asking, setAsking] = useState(false);
+  const closed = entry.undone || entry.is_undo;
+  return (
+    <li className={entry.undone ? "undone" : ""}>
+      <span><b>{entry.title}</b><small>{entry.day}{entry.undone && `, ${say("undone")}`}{entry.is_undo && `, ${say("is_undo")}`}</small></span>
+      <span className="end">
+        <b>{money(entry.amount)}</b>
+        {!closed && !asking && <button className="chip" onClick={() => setAsking(true)}>{say("undo")}</button>}
+      </span>
+      {asking && !closed && (
+        <div className="sure">
+          <p>{say("undo_sure")}</p>
+          <button className="button" disabled={busy} onClick={onUndo}>{say("undo_yes")}</button>
+          <button className="plain" onClick={() => setAsking(false)}>{say("cancel")}</button>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function About({ person, onSaved }: { person: Person; onSaved: () => Promise<void> }) {
+  const { say } = useApp();
+  const { busy, error, run } = useAction();
+  const [detail, setDetail] = useState(person.detail ?? "");
+  const [quiet, setQuiet] = useState(person.dont_remind);
+  const [saved, setSaved] = useState(false);
+  const save = (event: FormEvent) => {
+    event.preventDefault();
+    void run(async () => {
+      await api.changePerson(person.id, { detail, dont_remind: quiet });
+      await onSaved();
+      setSaved(true);
+    });
+  };
+  return (
+    <form className="fields" onSubmit={save} onChange={() => setSaved(false)}>
+      <label>{say("detail")}<input value={detail} onChange={(e) => setDetail(e.target.value)} maxLength={60} /></label>
+      <label className="tick"><input type="checkbox" checked={quiet} onChange={(e) => setQuiet(e.target.checked)} />{say("dont_remind")}</label>
+      <Problem code={error} />
+      <button className="button" disabled={busy}>{say(saved ? "saved" : "save")}</button>
+    </form>
+  );
+}

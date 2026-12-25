@@ -1,0 +1,97 @@
+// The only file that talks to the server.
+import type { components } from "./api-types";
+
+type S = components["schemas"];
+export type Lang = S["Lang"];
+export type Me = S["Me"];
+export type Card = S["CardOut"];
+export type Spoken = S["Spoken"];
+export type Heard = S["Heard"];
+export type Home = S["Home"];
+export type Plan = S["PlanOut"];
+export type Task = S["TaskOut"];
+export type Person = S["PersonOut"];
+export type PersonPage = S["PersonPage"];
+export type StockPage = S["StockPage"];
+export type Insight = S["ItemInsight"];
+export type CallTurn = S["CallTurn"];
+
+/** `code` is one of the server's codes, or "offline" when it could not be reached. */
+export class ApiError extends Error {
+  constructor(readonly code: string) {
+    super(code);
+  }
+}
+
+async function send(method: string, path: string, body?: unknown): Promise<Response> {
+  const form = body instanceof FormData;
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      headers: body && !form ? { "Content-Type": "application/json" } : {},
+      body: form ? body : body ? JSON.stringify(body) : null,
+    });
+  } catch {
+    throw new ApiError("offline");
+  }
+  if (response.ok) return response;
+  const problem = (await response.json().catch(() => ({}))) as { code?: string };
+  const code = problem.code ?? (response.status >= 502 ? "offline" : "error");
+  if (code === "signed_out") window.dispatchEvent(new Event("signed-out"));
+  throw new ApiError(code);
+}
+
+async function json<T>(method: string, path: string, body?: unknown): Promise<T> {
+  return (await (await send(method, path, body)).json()) as T;
+}
+async function done(method: string, path: string, body?: unknown): Promise<void> {
+  await send(method, path, body);
+}
+
+function audioForm(audio: Blob, more: Record<string, string> = {}): FormData {
+  const form = new FormData();
+  form.append("audio", audio, "note");
+  for (const [name, value] of Object.entries(more)) form.append(name, value);
+  return form;
+}
+
+export const api = {
+  me: () => json<Me>("GET", "/me"),
+  demo: (language: Lang) => json<Me>("POST", "/demo", { language }),
+  login: (phone: string, pin: string) => json<Me>("POST", "/login", { phone, pin }),
+  createShop: (shop: S["NewShop"]) => json<Me>("POST", "/shops", shop),
+  logout: () => done("POST", "/logout"),
+  settings: (settings: S["Settings"]) => done("PUT", "/settings", settings),
+  erase: (pin: string | null) => done("DELETE", "/shop", { pin }),
+
+  words: (words: string, clientId: string, ageSeconds: number) =>
+    json<Heard>("POST", "/words", { words, client_id: clientId, age_seconds: ageSeconds }),
+  voice: (audio: Blob, clientId: string, ageSeconds: number) =>
+    json<Heard>("POST", "/voice", audioForm(audio, { client_id: clientId, age_seconds: String(ageSeconds) })),
+  transcript: (audio: Blob) => json<{ words: string }>("POST", "/transcripts", audioForm(audio)),
+  /** Null means: use the phone's own voice. */
+  speech: async (speech: string) => {
+    const response = await send("POST", "/speech", { speech });
+    return response.status === 204 ? null : response.blob();
+  },
+
+  answer: (card: Card, words: string) =>
+    json<S["Answered"]>("POST", `/drafts/${card.id}/answer`, { version: card.version, words }),
+  pot: (card: Card, bank: boolean) => json<Card>("POST", `/drafts/${card.id}/pot`, { version: card.version, bank }),
+  confirm: (card: Card) => json<S["Done"]>("POST", `/drafts/${card.id}/confirm`, { version: card.version }),
+  reject: (card: Card) => json<unknown>("POST", `/drafts/${card.id}/reject`),
+  undo: (entryId: string) => json<unknown>("POST", `/entries/${entryId}/reverse`),
+
+  home: () => json<Home>("GET", "/home"),
+  people: () => json<Person[]>("GET", "/people"),
+  person: (id: string) => json<PersonPage>("GET", `/people/${id}`),
+  changePerson: (id: string, change: S["PersonChange"]) => done("PUT", `/people/${id}`, change),
+  asked: (id: string) => done("POST", `/people/${id}/asked`),
+  dueDone: (id: string) => done("POST", `/dues/${id}/done`),
+  stock: () => json<StockPage>("GET", "/stock"),
+  order: (id: string, status: "ordered" | "removed") => done("POST", `/orders/${id}`, { status }),
+
+  startCall: () => json<CallTurn>("POST", "/calls"),
+  callTurn: (id: string, words: string) => json<CallTurn>("POST", `/calls/${id}/turn`, { words }),
+};

@@ -46,6 +46,21 @@ def test_an_unclear_card_cannot_be_saved(demo: TestClient) -> None:
     assert balance(demo, "Ramesh") == 2800
 
 
+@pytest.mark.parametrize("words, saved, open_after", [
+    ("haan", 500, 0), ("हाँ लिख दो", 500, 0), ("nahi", 0, 0), ("hmm", 0, 1), ("", 0, 1), ("haan nahi", 0, 1),
+])
+def test_a_spoken_reply_to_a_clear_card(demo: TestClient, words: str, saved: int, open_after: int) -> None:
+    answer(demo, only_card(demo, CREDIT), words)
+    assert balance(demo, "Ramesh") == 2500 + saved
+    assert len(demo.get("/api/home").json()["open_cards"]) == open_after
+
+
+def test_a_spoken_yes_never_saves_an_unclear_card(demo: TestClient) -> None:
+    card = only_card(demo, "Ramesh ko do teen sau ka saman udhaar diya")
+    assert answer(demo, card, "haan")["card"]["question"]["id"] == "amount"
+    assert balance(demo, "Ramesh") == 2500
+
+
 def test_confirming_twice_at_once_saves_once(demo: TestClient) -> None:
     card = only_card(demo, CREDIT)
     with ThreadPoolExecutor(6) as pool:
@@ -134,8 +149,8 @@ def test_when_sarvam_is_down_typing_still_works(demo: TestClient, services: Serv
 def test_prism_disagreeing_means_a_question(demo: TestClient, services: Services, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(services.provider, "movements", lambda sentences: [("money_came_in_from_person", 0.97)] * len(sentences))
     assert only_card(demo, CREDIT)["question"]["id"] == "type"
-    monkeypatch.setattr(services.provider, "movements", lambda sentences: [("goods_went_out", 0.6)] * len(sentences))
-    assert only_card(demo, CREDIT)["question"]["id"] == "type"
+    monkeypatch.setattr(services.provider, "movements", lambda sentences: [("other", 0.6)] * len(sentences))
+    assert only_card(demo, CREDIT)["question"] is None  # the model and our rules agree, and Prism is unsure
     monkeypatch.setattr(services.provider, "movements", lambda sentences: [("goods_went_out", 0.97)] * len(sentences))
     assert only_card(demo, CREDIT)["question"] is None
 
