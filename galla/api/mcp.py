@@ -4,7 +4,7 @@ It has two tools. One reads tomorrow's plan. The other turns one message into a 
 There is no tool that says yes, so a helper can never save an entry. The key opens one shop and no other.
 """
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from hashlib import sha256
 from typing import Any
 
@@ -141,9 +141,10 @@ def _answer(shop: Shop, method: str, given: dict[str, Any]) -> dict[str, Any]:
     raise Refused(-32601, "method not found", 404)
 
 
-def _handle(use: Services, header: str | None, version: str | None, who: str, raw: bytes) -> Response:
+def _handle(use: Services, headers: Mapping[str, str], who: str, raw: bytes) -> Response:
+    version = headers.get("mcp-protocol-version")
     try:
-        shop = _shop(use, header, who)
+        shop = _shop(use, headers.get("authorization"), who)
         if shop is None:
             return JSONResponse({"code": "wrong_key"}, 401, {"WWW-Authenticate": "Bearer"})
         use.helpers.check(str(shop.id))
@@ -153,15 +154,27 @@ def _handle(use: Services, header: str | None, version: str | None, who: str, ra
     try:
         try:
             ask = json.loads(raw)
-        except ValueError as error:
+            json.dumps(ask, allow_nan=False, ensure_ascii=False).encode()  # endless numbers and broken letters
+        except (ValueError, RecursionError) as error:
+            ask = None
             raise Refused(-32700, "not JSON", 400) from error
         given = ask.get("params") or {} if isinstance(ask, dict) else None
         if not isinstance(given, dict) or not isinstance(method := ask.get("method"), str):
             raise Refused(-32600, "send one JSON-RPC request", 400)
         if ask.get("id") is None:
             return Response(status_code=202)  # a notification needs no answer
+        if not isinstance(ask["id"], str | int):
+            ask["id"] = None
+            raise Refused(-32600, "id must be text or a whole number", 400)
         meta = given.get("_meta")
-        spoken = (meta.get(VERSION_KEY) if isinstance(meta, dict) else None) or version
+        inside = meta.get(VERSION_KEY) if isinstance(meta, dict) else None
+        spoken = inside or version
+        if NOW in (inside, version) and (
+            (inside and version and inside != version)
+            or headers.get("mcp-method", method) != method
+            or (method == "tools/call" and headers.get("mcp-name", given.get("name")) != given.get("name"))
+        ):
+            raise Refused(-32020, "the headers and the request do not match", 400)
         if spoken and spoken not in (NOW, *BEFORE) and method != "initialize":
             raise Refused(-32022, "Unsupported protocol version", 400, {"supported": [NOW, *BEFORE], "requested": spoken})
         result = _answer(shop, method, given)
@@ -186,7 +199,7 @@ async def mcp(request: Request, use: ServicesDep) -> Response:
         if len(raw) > MOST_BYTES:
             return JSONResponse({"code": "too_long"}, 413)
     return await run_in_threadpool(
-        _handle, use, request.headers.get("authorization"), request.headers.get("mcp-protocol-version"), visitor(request), raw
+        _handle, use, request.headers, visitor(request), raw
     )
 
 

@@ -27,7 +27,9 @@ def paste(client: TestClient, text: str, client_id: str | None = None) -> dict[s
 
 
 @pytest.mark.parametrize("text", [
-    "482913 is your OTP for Rs 9,999", "Your one-time password is 4821", "आपका ओटीपी 4821 है", "Never share your CVV",
+    "482913 is your OTP for Rs 9,999", "Your one-time password is 4821", "आपका ओटीपी 4821 है", "Your one-time code is 4821",
+    "আপনার ওটিপি 4821", "OTP4821 for login", "તમારો ઓટીપી 4821", "உங்கள் ஓடிபி 4821", "మీ ఓటిపి 4821",
+    "4821 is your Google verification code", "Login PIN: use code: 4821", "Never share your CVV",
 ])
 def test_an_otp_is_never_read_or_kept(demo: TestClient, services: Services, monkeypatch: pytest.MonkeyPatch, text: str) -> None:
     monkeypatch.setattr(services.provider, "read_message", lambda _: pytest.fail("sent an OTP"))

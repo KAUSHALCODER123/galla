@@ -33,6 +33,17 @@ def test_the_language_of_a_message(text: str, language: str) -> None:
     ("Rs 5 lakh", "5 हज़ार रुपये", "hi", False),
     ("Rs 500 by Monday", "मंगलवार तक 500 रुपये", "hi", False),
     ("Rs 500 and Rs 500", "500 रुपये", "hi", False),  # one went missing
+    ("Pay Rs 500 tomorrow", "कल 500 रुपये दें", "hi", True),
+    ("Pay Rs 500 tomorrow", "आज 500 रुपये दें", "hi", False),
+    ("Pay Rs 500 tomorrow", "நேற்று ரூ. 500 செலுத்தவும்", "ta", False),
+    ("Pay fifty rupees", "साठ रुपये दें", "hi", False),
+    ("Rupees Fifty only", "केवल साठ रुपये", "hi", False),
+    ("EMI Rs 500, fee Rs 20", "ईएमआई 500 रुपये, शुल्क 20 रुपये", "hi", True),
+    ("EMI Rs 500, fee Rs 20", "ईएमआई 20 रुपये, शुल्क 500 रुपये", "hi", False),  # they changed places
+    ("Bill 2 January, pay by 9 March", "9 मार्च का बिल, 2 जनवरी तक दें", "hi", False),
+    ("Bill 22 December 2026, Rs. 12,400", "22 दिसंबर 2026, 12,400 रुपये का बिल", "hi", True),
+    ("भाडे 8,500 रुपये 1 जानेवारी 2027 पर्यंत भरा आहे", "1 जनवरी, 2027 तक ₹8,500 दें", "hi", True),
+    ("Pay Rs 500 by 5. January", "5 जनवरी तक 500 रुपये दें", "hi", True),
     ("Four thousand rupees due", "चालीस हज़ार रुपये", "hi", False),  # in words, so it can't be compared
 ])
 def test_a_changed_amount_or_date_is_noticed(text: str, translated: str, language: str, same: bool) -> None:

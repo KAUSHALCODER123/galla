@@ -87,12 +87,15 @@ On 26 December 2026 we sent ten made-up messages to the real Sarvam Translate fo
 | Supplier's bill, written in Tamil | shown | shown | same language | shown | shown |
 
 - The first run hid nine correct translations and one wrong one. The nine were our mistakes: we took "may apply" for the
-  month May, and did not know Bengali date endings such as 5ই. Both are fixed, and the table is the second run.
+  month May, and did not know Bengali date endings such as 5ই. Both are fixed, and the table is the last run.
 - The wrong one was Tamil to Hinglish. "3 January 2027" came back as "every year by 3 January", and the check hid it.
   Hinglish shops now get such messages in Hindi letters from `sarvam-translate:v1`. English messages still come in
   Hinglish, from `mayura:v1`, because `sarvam-translate:v1` cannot write Hindi in English letters.
-- The check compares numbers, dates, months and weekdays. It cannot tell if other words changed, or if two amounts
-  swapped places. That is why the original stays above the translation, and why cards never come from it.
+- A second reviewer (another AI model) then found wrong translations the check would have shown: "tomorrow" turned into
+  "today", "fifty rupees" into "sixty rupees", and an EMI and a fee that changed places. All three are now hidden, and
+  each is a test. A message with its amount written in words is never shown translated.
+- The check compares amounts and dates in their order, other numbers, weekdays, and words such as "tomorrow". It cannot
+  tell if other words changed, such as "paid" and "not paid". That is why the original stays above the translation, and why cards never come from it.
 - Not tested: real messages from real banks, the other six languages, and native speakers reading the results.
 
 Run it again with `python -m scripts.try_translate --words`.

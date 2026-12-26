@@ -21,7 +21,10 @@ LONGEST = 4000
 MOST = 10
 # "or" alone, as in OTPs, would miss "one-time password". A false alarm only means: nothing is read.
 _OTP = re.compile(
-    r"\botp\b|one[\s-]?time[\s-]?pass|verification code|ओटीपी|ও টি পি|ஓடிபி|ఓటీపీ|\bcvv\b|\bupi pin\b",
+    r"(?<![a-z])otps?(?![a-z])|one[\s-]?time[\s-]?(?:pass|code|pin)|(?:verification|security|login|authentication) code|"
+    r"\bcode\s*(?:is|:)\s*\d|\d{4,8} is your\b.{0,40}\bcode|pass(?:word|code)\s*(?:is|:)|\bcvv\b|\b(?:upi |atm |m)pin\b|"
+    r"ओ\s?टी\s?पी|ओ\s?टि\s?पि|ও\s?টি\s?পি|ઓ\s?ટી\s?પી|ઓ\s?ટિ\s?પિ|[ಒಓ]\s?ಟಿ\s?ಪಿ|[ഒഓ]\s?ടി\s?പി|ଓ\s?ଟି\s?ପି|ਓ\s?ਟੀ\s?ਪੀ|"
+    r"ஓ\.?\s?டி\.?\s?பி|ఓ\s?ట[ిీ]\s?ప[ిీ]",
     re.IGNORECASE,
 )
 _LINK = re.compile(
@@ -61,7 +64,7 @@ def is_secret(text: str) -> bool:
 
 def clean(text: str) -> tuple[str, bool]:
     """What may be sent to be read, and whether a link was cut out of it."""
-    safe, links = _LINK.subn("[link]", text[:LONGEST])
+    safe, links = _LINK.subn("[link]", text[:LONGEST].replace("\0", " "))
     return hide_accounts(safe), links > 0
 
 

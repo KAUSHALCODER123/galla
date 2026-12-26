@@ -149,8 +149,24 @@ def test_broken_requests_do_not_crash(demo: TestClient) -> None:
     assert demo.post("/mcp", content=b"{", headers=auth).json()["error"]["code"] == -32700
     for body in ([], [1], "x", 5, {}, {"id": 1, "method": 5}, {"id": 1, "method": "ping", "params": [1]}):
         assert demo.post("/mcp", json=body, headers=auth).json()["error"]["code"] == -32600
+    for raw in (b'{"id":"\\ud800","method":"ping"}', b'{"id":1e999,"method":"ping"}', b"[" * 20_000 + b"]" * 20_000,
+                b'{"id":1,"method":"tools/call","params":{"name":"add_message","arguments":{"text":"\\ud800"}}}'):
+        assert demo.post("/mcp", content=raw, headers=auth).json()["error"]["code"] == -32700
+    for wrong_id in (1.5, True, [1], {"a": 1}):
+        assert demo.post("/mcp", json={"id": wrong_id, "method": "ping"}, headers=auth).status_code in (200, 400)
+    assert tool(demo, auth["Authorization"][7:], "add_message", text=EMI + "\0")["isError"] is False
     for text in ("", " ", "x" * 5000, 5, None):
         call = {"name": "add_message", "arguments": {"text": text}}
         assert ask(demo, auth["Authorization"][7:], "tools/call", call).json()["error"]["code"] == -32602
     assert demo.post("/mcp", content=b"x" * 70_000, headers=auth).status_code == 413
     assert demo.get("/mcp").status_code == 405 and demo.get("/.well-known/oauth-protected-resource").status_code == 404
+
+
+def test_headers_must_match_the_request(demo: TestClient) -> None:
+    """A gateway may allow a call by its headers, so they can't say one tool while the body says another."""
+    sent = {"Authorization": f"Bearer {new_key(demo)}", "MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/call"}
+    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+        "name": "add_message", "arguments": {"text": EMI}, "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28"}}}
+    refused = demo.post("/mcp", json=body, headers={**sent, "Mcp-Name": "tomorrow_plan"})
+    assert refused.status_code == 400 and refused.json()["error"]["code"] == -32020 and cards(demo) == []
+    assert demo.post("/mcp", json=body, headers={**sent, "Mcp-Name": "add_message"}).status_code == 200

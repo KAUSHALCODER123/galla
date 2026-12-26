@@ -1,11 +1,13 @@
 """A message shown in the shopkeeper's language, only to be read. Nothing here makes a card or an entry.
 
 A translation can change a number or a date without anyone noticing. So every number, month, weekday and "lakh"
-is compared with the message, and when one differs or can't be compared, the translation is not shown.
+is compared with the message, and when one differs or can't be compared, the translation is not shown. Amounts and
+dates must also come in the same order, or a fee and an EMI could change places.
 """
 import re
 import unicodedata
-from collections import Counter
+
+from ..core.native import WORDS as SHOP_WORDS
 
 LONGEST = 1500  # a translation is asked for in one go
 
@@ -46,6 +48,10 @@ _NAMES = {
         డిసెంబర్/డిసెంబరు | సోమవారం మంగళవారం బుధవారం గురువారం శుక్రవారం శనివారం ఆదివారం | లక్షలు/లక్షల/లక్ష కోట్ల/కోటి వేల/వెయ్యి వంద""",
 }
 _SCALES = 19  # names from here on are lakh, crore, thousand and hundred
+_DAYS = {
+    "today": "aaj", "tonight": "aaj", "aaj": "aaj", "आज": "aaj", "tomorrow": "tomorrow", "yesterday": "yesterday",
+    "kal": "kal", "कल": "kal", "parso": "parso", "परसों": "parso", "उद्या": "tomorrow", "काल": "yesterday", "परवा": "parso",
+} | {word: day for word, day in SHOP_WORDS.items() if day in ("aaj", "kal", "tomorrow", "yesterday", "parso")}
 
 
 def _plain(text: str) -> str:
@@ -58,9 +64,12 @@ def _names(table: str) -> dict[str, int]:
 
 _WORDS = {code: _names(table) for code, table in _NAMES.items()}
 _LETTERS = "a-z\u0900-\u0963\u0966-\u0d7f"
+_RUPEES = rf"(?:₹|(?<![{_LETTERS}])(?:(?:rs|inr|rupees?|rupaye|rupay)(?![a-z])|रु|টাকা|রুপি|રૂપિય|રૂ|ರೂ|രൂപ|ଟଙ୍କା|ਰੁਪ|ਰੁ|ரூ|రూ))"
+_RUPEES_BEFORE = re.compile(rf"({_RUPEES})[^\d\s]*\s*$")
+_RUPEES_AFTER = re.compile(rf"[\s-]*(?:([{_LETTERS}]+)[\s-]*)?{_RUPEES}")
 _WORD = re.compile(rf"[{_LETTERS}]+")
 _DATE = r"\d{1,4}(?:(?P<sep>[/.-])\d{1,2}(?P=sep)\d{1,4}|/\d{1,2})(?!\d)"
-_NUMBER = re.compile(rf"(?P<date>{_DATE})|\d[\d,]*(?:\.\d+)?")
+_NUMBER = re.compile(rf"(?P<date>{_DATE})|\d+(?:,\d+)*(?:\.\d+)?")
 
 
 def language_of(text: str) -> str:
@@ -85,37 +94,58 @@ def _digits(text: str) -> str:
     return "".join(str(unicodedata.digit(c)) if c.isdigit() else c for c in text)
 
 
-def _facts(text: str, language: str) -> Counter[str] | None:
-    """Every number, and each month, weekday and "lakh" with the number beside it. None: an amount is in words."""
+def _facts(text: str, language: str) -> tuple[list[str], list[str], list[str]] | None:
+    """The amounts in order, the dates in order, and every other number, weekday and "tomorrow". None: can't tell."""
     text = _digits(_plain(text))
     names = _WORDS["en"] | _WORDS[language]
-    facts: Counter[str] = Counter()
+    words = [(w, _name(w[0], names)) for w in _WORD.finditer(text)]
+    money: list[str] = []
+    dates: list[tuple[int, str]] = []
+    others: list[str] = []
+    paid: set[int] = set()  # where each rupee word that has its number ends
     for found in _NUMBER.finditer(text):
         if found["date"]:
-            facts["/".join(str(int(part)) for part in re.split(r"[/.-]", found[0]))] += 1
-        else:
-            whole, _, part = found[0].replace(",", "").partition(".")
-            facts[f"{int(whole)}.{part.rstrip('0')}"] += 1
-    for word in _WORD.finditer(text):
-        name = _name(word[0], names)
+            dates.append((found.start(), "/".join(str(int(part)) for part in re.split(r"[/.-]", found[0]))))
+            continue
+        whole, _, part = found[0].replace(",", "").partition(".")
+        number = f"{int(whole)}.{part.rstrip('0')}"
+        others.append(number)
+        after = _RUPEES_AFTER.match(text, found.end())
+        if after and (after[1] is None or (_name(after[1], names) or 0) >= _SCALES):
+            paid.add(after.end())
+            money.append(number)
+        elif (before := _RUPEES_BEFORE.search(text[:found.start()])) and before.end(1) not in paid:
+            paid.add(before.end(1))
+            money.append(number)
+    if any(rupees.end() not in paid for rupees in re.finditer(_RUPEES, text)):
+        return None  # "fifty rupees": the amount is in words, and we can't compare those
+    for word, name in words:
+        if day := _DAYS.get(word[0]):
+            others.append(day)
         if name is None:
             continue
         before = re.search(r"(\d[\d,.]*)(?:st|nd|rd|th|ই|শে|লা|রা|ঠা)?[\s-]*$", text[:word.start()])
         if name >= _SCALES:
             if not before:
                 return None
-            facts[f"{name}:{before[1]}"] += 1
+            others.append(f"{name}:{before[1]}")
         elif name >= 12:
-            facts[f"{name}"] = 1  # a weekday, however often it is said
+            others.append(f"weekday {name}")
         else:
-            after = re.match(r"[\s-]*(\d{1,2})(?!\d)", text[word.end():])
-            day = before if before and len(before[1]) <= 2 else after
-            if day or word[0] != "may":  # "a charge may apply" is not the month
-                facts[f"{name}:{int(day[1]) if day else ''}"] += 1
-    return facts
+            day_before = before if before and re.fullmatch(r"\d{1,2}[.,]?", before[1]) else None
+            number_of_day = day_before or re.match(r"[\s-]*(\d{1,2})(?!\d)", text[word.end():])
+            if number_of_day or word[0] != "may":  # "a charge may apply" is not the month
+                dates.append((word.start(), f"{name}:{int(number_of_day[1].rstrip('.,')) if number_of_day else ''}"))
+    return money, [what for _, what in sorted(dates)], sorted(others)
 
 
 def same_facts(text: str, translated: str, language: str) -> bool:
     """True when no amount or date changed. False also when that can't be told."""
-    said = _facts(text, language_of(text))
-    return said is not None and said == _facts(translated, language)
+    said, now = _facts(text, language_of(text)), _facts(translated, language)
+    if said is None or now is None:
+        return False
+    days = [set(side[2]) & {"kal", "tomorrow", "yesterday"} for side in (said, now)]
+    if any("kal" in side for side in days):  # Hindi has one word for tomorrow and yesterday
+        for side in (said, now):
+            side[2][:] = sorted("kal" if fact in ("tomorrow", "yesterday") else fact for fact in side[2])
+    return said == now
