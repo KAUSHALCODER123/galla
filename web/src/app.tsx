@@ -9,7 +9,6 @@ import { HomeScreen } from "./screens/home";
 import { HowToScreen } from "./screens/howto";
 import { Khata } from "./screens/khata";
 import { MoneyScreen } from "./screens/money";
-import { PersonScreen } from "./screens/person";
 import { SettingsScreen } from "./screens/settings";
 import { SetupScreen } from "./screens/setup";
 import { Start } from "./screens/start";
@@ -89,8 +88,7 @@ export function Root() {
         <Route path="/bill"><BillScreen /></Route>
         <Route path="/daily"><DailyScreen /></Route>
         <Route path="/day"><DayScreen /></Route>
-        <Route path="/khata"><Khata /></Route>
-        <Route path="/khata/:id">{({ id }) => <PersonScreen key={id} id={id} />}</Route>
+        <Route path="/khata/:id?">{({ id }) => <Khata id={id} />}</Route>
         <Route path="/stock"><Stock /></Route>
         <Route path="/money"><MoneyScreen /></Route>
         <Route path="/howto"><HowToScreen /></Route>

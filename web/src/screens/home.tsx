@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "wouter";
 import { useAnswer } from "../answer";
-import { api, type Card, type Heard, type Plan, type Spoken, type Task } from "../api";
+import { api, ApiError, type Card, type Heard, type Plan, type Spoken, type Task } from "../api";
 import { useApp } from "../app";
 import { ConfirmCard } from "../confirm-card";
 import { Icon } from "../icons";
@@ -9,7 +9,6 @@ import { canWait, deliver, keep, newNote, sendWaiting, waiting, type Note } from
 import { TalkBar } from "../talk";
 import { Loaded, Page, Problem, useAction, useLoad } from "../ui";
 import { sayAloud } from "../voice";
-
 import { reviewOrder } from "./cards";
 
 const TILES = [["/bill", "camera", "bill"], ["/call", "chat", "talk_to_galla"], ["/khata", "khata", "khata"], ["/stock", "stock", "stock"], ["/money", "money", "money"], ["/day", "mic", "day"]] as const;
@@ -56,6 +55,7 @@ export function HomeScreen() {
       if (!canWait(error)) throw error;
       await keep(note);
       setQueue(await waiting());
+      if (error instanceof ApiError && error.code === "offline") return;
       throw error;
     }
     setAloud(spoken);
@@ -67,8 +67,8 @@ export function HomeScreen() {
     setReply(heard.reply);
     const first = heard.reply ?? heard.cards[0]?.say;
     if (spoken && first) void sayAloud(first, me.language);
+    if (!heard.cards.length) window.scrollTo({ top: 0 });
     await reload();
-    window.scrollTo({ top: 0 });
   };
 
   // One card at a time. The mic answers it, and words that don't fit it are a new note.
@@ -100,7 +100,7 @@ export function HomeScreen() {
     }>
       <Problem code={talk.error ?? bar.error} />
       {queue.map((note) => (
-        <p className="note warn" key={note.id}>{say("waiting")}: {note.words ?? say("waiting_voice")}</p>
+        <p className="note warn" role="status" key={note.id}>{say("waiting")}: {note.words ?? say("waiting_voice")}</p>
       ))}
       {reply && <div className="note said" role="status">{reply.text}{savedFor && <Link className="button wide" href={`/khata/${savedFor}`}><Icon name="khata" />{say("parchi")}</Link>}</div>}
       <Loaded from={home}>{(data) => (

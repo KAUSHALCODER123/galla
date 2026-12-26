@@ -24,6 +24,24 @@ try {
   await type("haan");
   assert.match(await at(".said").innerText(), /Ramesh/);
   assert.match(await at(".card .heard").innerText(), /Gupta/);
+  await page.waitForFunction(() => document.querySelector(".card").getBoundingClientRect().bottom <=
+    document.querySelector(".talk").getBoundingClientRect().top);
+  await type("nahi");
+  await at(".plan").waitFor();
+  await at('a[href="/khata"]').click();
+  await at('input[type="search"]').fill("Ramesh");
+  await at("li a").click();
+  await at(".big").waitFor();
+  await at("header button").click();
+  assert.equal(await at('input[type="search"]').inputValue(), "Ramesh");
+  await page.goBack();
+  await at(".plan").waitFor();
+  await page.context().setOffline(true);
+  await type("Ramesh ko 320 ka saman udhaar diya");
+  await at(".warn").waitFor();
+  await page.context().setOffline(false);
+  await at(".card").waitFor();
+  assert.equal(await page.locator(".bad").count(), 0);
   await type("nahi");
   await at(".plan").waitFor();
 

@@ -36,8 +36,6 @@ export function BillScreen() {
 
   useEffect(() => () => { if (paper?.url) URL.revokeObjectURL(paper.url); }, [paper]);
 
-  useEffect(() => { if (card) document.querySelector(".card")?.scrollIntoView({ block: "end" }); }, [card]);
-
   const read = async (from: Paper) => {
     const { cards, reply, other_language } = "text" in from ? await api.message(from.text, from.id) : await api.bill(from.file, from.id);
     setForeign("text" in from && other_language ? from.text : undefined);

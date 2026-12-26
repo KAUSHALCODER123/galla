@@ -14,6 +14,7 @@ export function DayScreen() {
   const [, go] = useLocation();
   const work = useAction();
   const [recording, setRecording] = useState<{ stop: () => void }>();
+  const [starting, setStarting] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [note, setNote] = useState<Note>();
   const [noMic, setNoMic] = useState(false);
@@ -47,10 +48,12 @@ export function DayScreen() {
   });
 
   const start = async () => {
+    setStarting(true);
     setNoMic(false);
     setSeconds(0);
     try {
       const now = await record(LONGEST_SECONDS * 1000);
+      setStarting(false);
       live.current = now;
       if (gone.current) return now.stop();
       setRecording(now);
@@ -61,6 +64,8 @@ export function DayScreen() {
       setNote(next);
       send(next);
     } catch {
+      setStarting(false);
+      setRecording(undefined);
       setNoMic(true);
     }
   };
@@ -70,7 +75,7 @@ export function DayScreen() {
     <Page title={say("day")} back={() => go("/")}>
       <p>{say("day_help")}</p>
       {(recording || work.busy) && <p className="clock" role="timer">{clock}</p>}
-      <button className="button main wide mic" disabled={work.busy || !me.voice_ok} aria-pressed={!!recording}
+      <button className="button main wide mic" disabled={starting || work.busy || !me.voice_ok} aria-pressed={!!recording}
         onClick={() => (recording ? recording.stop() : void start())}>
         {!work.busy && <Icon name={recording ? "stop" : "mic"} />}
         <span aria-live="polite">{say(work.busy ? "day_working" : recording ? "stop" : "talk")}</span>

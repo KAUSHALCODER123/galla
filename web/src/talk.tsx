@@ -1,5 +1,5 @@
 // The one way to say something: hold a mic open, or type. Used at home, on the call and on cards.
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useApp } from "./app";
 import { Icon } from "./icons";
 import { hush, LONGEST_MS, record } from "./voice";
@@ -17,6 +17,21 @@ export function TalkBar({ onWords, onAudio, busy, hint }: Props) {
   const [error, setError] = useState<string>();
   const [left, setLeft] = useState(LONGEST_MS / 1000);
   const [full, setFull] = useState(false);
+  const bar = useRef<HTMLElement>(null);
+  // The mic warning, translated labels and safe area can all change the bar's height.
+  useLayoutEffect(() => {
+    const element = bar.current;
+    if (!element) return;
+    const root = document.documentElement;
+    const measure = () => root.style.setProperty("--talk-height", element.offsetHeight + "px");
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--talk-height");
+    };
+  }, []);
   const starting = useRef(false);
   const pressed = useRef(0);
   const gone = useRef(false);
@@ -80,7 +95,7 @@ export function TalkBar({ onWords, onAudio, busy, hint }: Props) {
   }
 
   return (
-    <section className="talk" aria-label={say("talk")}>
+    <section ref={bar} className="talk" aria-label={say("talk")}>
       {error && <p className="note bad" role="alert">{problem(say, error)}</p>}
       {full && !recording && <p className="note" role="status">{say("mic_full")}</p>}
       {me.voice_ok && me.mock && <p className="small">{say("mock_voice")}</p>}
