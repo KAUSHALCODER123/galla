@@ -4,17 +4,21 @@ import data from "./report.json";
 export type Row = {
   n: number; lang: string; group: string; noise: boolean; said: string; heard: string;
   want: string; got: string; result: string; seconds: number;
+  hearing: number; // the part of `seconds` spent in speech to text
 };
 export type Call = { about: string; result: string; talk: string[][] };
 export const report: { day: string; rows: Row[]; yes: { replies: number; saved: number }; calls: Call[] } = data;
 
 export function sums(rows: Row[]) {
   const count = (result: string) => rows.filter((r) => r.result === result).length;
-  const times = rows.filter((r) => r.result !== "down").map((r) => r.seconds).sort((a, b) => a - b);
+  const middle = (of: "seconds" | "hearing") => {
+    const times = rows.filter((r) => r.result !== "down").map((r) => r[of]).sort((a, b) => a - b);
+    return times[Math.floor(times.length / 2)] ?? 0;
+  };
   return {
     total: rows.length, right: count("right"), wrong: count("wrong"), missed: count("missed") + count("down"),
     asked: rows.filter((r) => r.got.includes("(asks:")).length,
-    middle: times[Math.floor(times.length / 2)] ?? 0,
+    middle: middle("seconds"), hearing: middle("hearing"),
   };
 }
 

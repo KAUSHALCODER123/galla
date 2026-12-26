@@ -44,9 +44,12 @@ export default function ReportScreen() {
           <li>"Kal Ramesh ne teen sau wapas diya" was once dated today, because the model left out "kal". Our own code now puts the day back.</li>
           <li>"Bank se teen hazaar nikale" was once read as money taken for home. Fixed.</li>
           <li>Speech recognition writes "paune do sau" as "पौने 200". Our code reads that as ₹175. The model said ₹199, so Galla asks.</li>
-          <li>Everyday phrases such as "de gaye", "chuka diya" and "le gayi" made Galla ask which way the money went. We taught it those. Less common ones, such as "thama diye" and "maal utra", still make it ask, so the new sentences score lower.</li>
-          <li>We wrote new sentences three times, and never fixed anything for a set before scoring it. The first two sets scored 13 of 24. This one scored {fresh.right} of {fresh.total}.</li>
-          <li>An earlier run of these same {all.total} sentences took 8.3 seconds in the middle, because the laptop's internet was sending slowly. We ran it again when the internet was normal. Each step on its own, middle value: hearing 0.3 seconds, understanding and checking 0.3 seconds.</li>
+          <li>Everyday phrases such as "de gaye", "chuka diya" and "le gayi" made Galla ask which way the money went. We taught it those, and then "thama diye" and "maal utra". There will always be more, so the new sentences score lower.</li>
+          <li>We wrote new sentences four times, and never fixed anything for a set before scoring it. The first two sets scored 13 of 24 and the third 16 of 24. This one scored {fresh.right} of {fresh.total}.</li>
+          <li>"Sabun ki aakhri peti khul gayi" was shown as finished. It means the last box is open, so now it says running low.</li>
+          <li>A cheque was shown as cash in hand. Now it goes to the bank side, and the card says to count on it only once the bank has the money.</li>
+          <li>With "Oats" in the shop's own list, speech recognition heard "diaper" as Oats. We no longer send it one-word items.</li>
+          <li>An earlier run took 8.3 seconds in the middle, because the laptop's internet was sending slowly. In this run, hearing took {all.hearing.toFixed(1)} seconds and the rest {(all.middle - all.hearing).toFixed(1)}.</li>
         </ul>
       </section>
 
