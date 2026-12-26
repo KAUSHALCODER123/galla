@@ -80,7 +80,7 @@ dl { display: grid; gap: 6px; } dl > div { display: flex; justify-content: space
 .after { color: var(--muted); } .ask { display: grid; gap: 14px; }
 .page:has(.talk) { padding-bottom: 140px; }
 .talk { display: grid; gap: 6px; position: fixed; z-index: 1; inset: auto 0 0; padding: 10px max(var(--space), calc(50% - 264px)) calc(18px + env(safe-area-inset-bottom)); background: var(--paper); border-top: 1px solid var(--rule); }
-.mic { min-height: 60px; } .mic.whole { grid-column: 1 / -1; font-size: var(--title); }
+.mic { min-height: 60px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .mic.whole { grid-column: 1 / -1; font-size: var(--title); }
 .mic[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); box-shadow: 0 5px 0 var(--muted); } .mic[aria-pressed="true"]:hover:not(:disabled) { background: var(--ink); }
 
 .chat { display: grid; gap: 14px; } .chat li { max-width: 86%; padding: 12px 16px; border-radius: 20px; background: var(--card); border: 1px solid var(--rule); justify-self: start; }

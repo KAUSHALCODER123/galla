@@ -34,6 +34,7 @@ const WORDS = {
   pin_help: ["4 se 6 number. Isse aap wapas aayenge.", "4 से 6 अंक। इससे आप वापस आएँगे।", "4 to 6 digits. You sign in with this."],
   data_ok: ["Galla mera khata sambhal kar rakhe. Main ise kabhi bhi mita sakta hoon.", "गल्ला मेरा खाता सँभाल कर रखे। मैं इसे कभी भी मिटा सकता हूँ।", "Galla may keep my khata. I can delete it at any time."],
   voice_ok: ["Meri awaaz Sarvam AI ko bheji ja sakti hai, shabd likhne ke liye. Recording tabhi rakhi jaati hai jab aap Settings mein kahen.", "मेरी आवाज़ शब्द लिखने के लिए Sarvam AI को भेजी जा सकती है। रिकॉर्डिंग तभी रखी जाती है जब आप सेटिंग में कहें।", "My voice may be sent to Sarvam AI to turn it into words. Recordings are kept only if you turn that on in Settings."],
+  mic_full: ["Itna sun liya. Aur bolna ho toh phir se mic dabayein.", "इतना सुन लिया। और बोलना हो तो फिर से माइक दबाएँ।", "I heard that much. Press the mic again to go on."],
   optional: ["Zaroori nahi", "ज़रूरी नहीं", "Optional"],
   setup_names: ["Kisse paisa lena hai?", "किससे पैसा लेना है?", "Who owes you money?"],
   setup_names_help: ["Sab naam ek saath boliye: Ramesh 2500, Sunita 2000.", "सब नाम एक साथ बोलिए: रमेश 2500, सुनीता 2000।", "Say all the names in one go: Ramesh 2500, Sunita 2000."],

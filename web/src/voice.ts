@@ -2,7 +2,7 @@
 import { api, type Lang, type Spoken } from "./api";
 import { webCode } from "./words";
 
-const LONGEST_MS = 28_000; // Sarvam's quick speech API takes up to 30 seconds
+export const LONGEST_MS = 28_000; // Sarvam's quick speech API takes up to 30 seconds
 const FORMATS = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"];
 
 let open = 0;
