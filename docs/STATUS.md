@@ -144,6 +144,12 @@ The live app stops calling Sarvam when the day's estimated cost reaches `DAILY_S
 - To change: `gcloud run services update galla --region asia-south1 --update-env-vars DAILY_SPEND_LIMIT_RUPEES=500`
 - Tests use a mock and refuse a database that is not local. Voice tests and filming must run on a local server.
 
+## The dubbed videos in Content Studio
+
+We made these with the Dubbing API. The jobs show up in our Content Studio workspace, under Dubbing. Screenshot below.
+
+![Our dubbing jobs in the Content Studio workspace, under Dubbing](content-studio-dubs.png)
+
 ## Reading a message in your own language
 
 On 26 December 2026 we sent ten made-up messages to the real Sarvam Translate for five kinds of reader.
