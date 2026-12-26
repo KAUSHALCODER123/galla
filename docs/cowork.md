@@ -21,7 +21,8 @@ the file.
 **The file has your customers' names and what they owe. When you attach it, it goes to Sarvam.** Galla does not send it.
 
 We ran it on [the demo shop's file](../cowork/sample/galla-khata.csv). The first run missed the daily sales. We
-fixed the instructions, and it then gave these totals for December 2026:
+fixed the instructions, and it then made [this page](../cowork/sample/galla-summary-december-2026.pdf), with these totals
+for December 2026:
 
 | Money in | Money out | Left | Udhaar given | Owed to the shop | Shop owes |
 |---|---|---|---|---|---|
