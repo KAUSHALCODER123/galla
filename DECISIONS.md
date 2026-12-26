@@ -33,5 +33,5 @@
 | 26 Dec 2026 | One private key for each shop opens `/mcp`, with no OAuth. Galla keeps only its hash | It is the smallest thing that can be switched off at once | If Cowork accepts only OAuth, it cannot connect until we add it |
 | 26 Dec 2026 | The live app may spend ₹500 a day, up from ₹100. Limits for each visitor stay the same | Our own checks and filming on the live link used up ₹100, and bills stopped being read for everyone | A bad day can now cost ₹500 |
 | 26 Dec 2026 | An amount from a pasted message counts when its whole figure is in the message, even if "Rs." is written another way | Sarvam changes ರೂ. to Rs., and a letter-by-letter check threw away correct bills | None seen. A part of a figure, a date or an account number no longer passes |
-| 27 Dec 2026 | One Cloud Run server stays on until the hackathon results are out | The first visitor after a quiet time waited 5 to 7 seconds | About $10 to 15 a month, by estimate. It must be turned off by hand |
+| 27 Dec 2026 | No Cloud Run server is kept on all the time | It would cost about $10 to 15 a month, by estimate | The first visitor after a quiet time waits 5 to 7 seconds |
 | 27 Dec 2026 | The helper's key may also come as `X-API-Key`, or without "Bearer" | Forms such as Cowork's differ in how they send an API key | None seen. The key itself is checked as before |

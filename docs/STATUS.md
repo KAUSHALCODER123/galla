@@ -114,9 +114,8 @@ The voice is computer-made. "Before" is the middle of 3 entries. "After" is two 
   screen again. Its voice is made while the card is on its way, and sent as MP3. Connections to Sarvam stay open.
 - One recording took 32 seconds to come back in a test. Now, if hearing or understanding takes over 2 seconds, Galla asks
   once more and the first answer wins. The second request counts in the daily limit.
-- After a quiet time the server used to sleep, and the next visitor waited 5 to 7 seconds. Since 27 December 2026 one server
-  stays on, until the hackathon results are out. An estimate for it is $10 to 15 a month. To turn it off:
-  `gcloud run services update galla --region asia-south1 --min-instances 0`
+- Not fixed: after a quiet time the server sleeps, and the next visitor waits 5 to 7 seconds. Keeping one server on would
+  cost about $10 to 15 a month, by estimate. Kaushal decided against it on 27 December 2026.
 - Not measured: a real phone on a real mobile network.
 
 ## The full walk through the app
