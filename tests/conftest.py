@@ -32,6 +32,8 @@ def database() -> Iterator[Database]:
     """A fresh database for each test worker, so workers can run side by side."""
     name = f"galla_test_{os.environ.get('PYTEST_XDIST_WORKER', 'one')}"
     base = os.environ.get("DATABASE_URL") or LOCAL_DATABASE
+    if psycopg.conninfo.conninfo_to_dict(base).get("host") not in ("127.0.0.1", "localhost"):
+        pytest.exit("Tests only run on a local database. DATABASE_URL points somewhere else.", returncode=2)
     try:
         with psycopg.connect(base, autocommit=True, connect_timeout=5) as conn:
             conn.execute(f"DROP DATABASE IF EXISTS {name} WITH (FORCE)")

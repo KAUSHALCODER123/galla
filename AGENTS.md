@@ -61,5 +61,7 @@ On macOS and Linux the Python path is `.venv/bin/python`.
 5. The live Sarvam docs win over this repo: https://docs.sarvam.ai/llms.txt.
    Do not use `saaras:v3`, `sarvam-30b`, `sarvam-m` or `/speech-to-text-translate`.
 6. Say what you did not test. The mock proves our code, not Sarvam's behaviour.
+7. Do not spend the live app's daily limit. Tests use the mock. Voice tests, filming and repeated checks
+   run on a local server with its own database. On the live link, do one short check after a deploy.
 
 Judge every idea with one question: *does this take pressure off a busy shopkeeper, or give them one more thing to do?*
