@@ -148,7 +148,7 @@ The live app stops calling Sarvam when the day's estimated cost reaches `DAILY_S
 
 ## The dubbed videos in Content Studio
 
-We made these with the Dubbing API. The jobs show up in our Content Studio workspace, under Dubbing. Screenshot below.
+We made these with the Dubbing API. The jobs show up in our Content Studio workspace, under Dubbing.
 
 ![Our dubbing jobs in the Content Studio workspace, under Dubbing](content-studio-dubs.png)
 

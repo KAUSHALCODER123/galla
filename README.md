@@ -118,7 +118,7 @@ Two how-to videos, each with one file per language. Content Studio dubbed the vo
 | Fix a wrong amount: "150 nahi 180" | 15 s | [fix-hi.mp4](web/public/howto/fix-hi.mp4) | [bn](web/public/howto/fix-bn.mp4), [en](web/public/howto/fix-en.mp4), [gu](web/public/howto/fix-gu.mp4), [kn](web/public/howto/fix-kn.mp4), [ml](web/public/howto/fix-ml.mp4), [mr](web/public/howto/fix-mr.mp4), [od](web/public/howto/fix-od.mp4), [pa](web/public/howto/fix-pa.mp4), [ta](web/public/howto/fix-ta.mp4), [te](web/public/howto/fix-te.mp4) |
 
 - Bulbul speaks in the two Hindi originals
-- We made these with the [Dubbing API](https://docs.sarvam.ai/creative/api/dubbing/overview). The jobs show up in our Content Studio workspace, under Dubbing. Screenshot below.
+- We made these with the [Dubbing API](https://docs.sarvam.ai/creative/api/dubbing/overview). The jobs show up in our Content Studio workspace, under Dubbing.
 - [content_studio/dubbing_api.py](content_studio/dubbing_api.py) makes the dub. The pictures are screenshots of Galla, and we put the two together ourselves
 - In the app: [web/src/screens/howto.tsx](web/src/screens/howto.tsx) plays both in the shopkeeper's language. It opens once when someone starts their own shop, and any time from Settings, "Galla kaise chalta hai"
 
