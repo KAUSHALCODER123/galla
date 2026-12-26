@@ -43,7 +43,7 @@ Updated with every feature commit. "Done" means it works in the running app and 
 |---|---|
 | Hindi and nine more Indian languages: speaking, card, voice reply, parchi | Done. Tested live with computer-made speech, not by native speakers. Galla's own sentences are written in advance, because Sarvam Translate changed who owed whom |
 | "Apni bhasha mein padhein": a pasted message in the shopkeeper's language, only to be read | Done. Ten made-up messages tried live, [results below](#reading-a-message-in-your-own-language). Not read by native speakers |
-| Bills from email become cards, through Sarvam Cowork | Partly. The MCP server at `/mcp`, its key in Settings and its limits work and are tested. It has not been run inside Cowork. [Steps and one test](cowork.md) |
+| Bills from email become cards, through Sarvam Cowork | Partly. The MCP server at `/mcp`, its key in Settings and its limits work and are tested. Not run in Cowork yet: its Check found the server but refused the key on 27 December. [Steps and one test](cowork.md) |
 | Long end-of-day recording (Dictate) | Done. Tested live in Hindi and Tamil with computer-made speech of up to 34 seconds, not a full 5 minutes |
 | Token Factory backup model (Gemma 4) | Done. Read the same 30 live test sentences right as Sarvam 105B. A real 105B outage was not seen, only simulated |
 | Voice Agents: the evening check as a live call | Done. Tested live in Hindi with computer-made speech: "haan" saves, "nahi", "hmm" and silence do not. Not tested with a real person, on a phone, on a loudspeaker, in a noisy shop or in the other languages |
@@ -114,7 +114,9 @@ The voice is computer-made. "Before" is the middle of 3 entries. "After" is two 
   screen again. Its voice is made while the card is on its way, and sent as MP3. Connections to Sarvam stay open.
 - One recording took 32 seconds to come back in a test. Now, if hearing or understanding takes over 2 seconds, Galla asks
   once more and the first answer wins. The second request counts in the daily limit.
-- Not fixed: after a quiet time the server sleeps, and the next visitor waits 5 to 7 seconds. Keeping it awake costs money.
+- After a quiet time the server used to sleep, and the next visitor waited 5 to 7 seconds. Since 27 December 2026 one server
+  stays on, until the hackathon results are out. An estimate for it is $10 to 15 a month. To turn it off:
+  `gcloud run services update galla --region asia-south1 --min-instances 0`
 - Not measured: a real phone on a real mobile network.
 
 ## The full walk through the app

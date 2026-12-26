@@ -23,6 +23,7 @@ from ..store.db import Database
 from ..store.shop import ShopStore
 
 COOKIE = "galla_session"
+KEY_START = "galla_"  # of the private key for an outside helper
 _hasher = PasswordHasher()
 
 

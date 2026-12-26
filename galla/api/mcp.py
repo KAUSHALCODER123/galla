@@ -4,6 +4,7 @@ It has two tools. One reads tomorrow's plan. The other turns one message into a 
 There is no tool that says yes, so a helper can never save an entry. The key opens one shop and no other.
 """
 import json
+import logging
 from collections.abc import Callable, Mapping
 from hashlib import sha256
 from typing import Any
@@ -19,7 +20,7 @@ from ..providers.base import ProviderDown
 from ..say import Lang
 from ..understand.message import LONGEST, is_secret
 from . import show as view
-from .session import Services, ServicesDep, Shop, visitor
+from .session import KEY_START, Services, ServicesDep, Shop, visitor
 
 NOW = "2026-07-28"  # asks for no handshake: every request stands alone
 BEFORE = ("2025-11-25", "2025-06-18", "2025-03-26")  # start with "initialize"
@@ -54,7 +55,9 @@ TOOLS: list[dict[str, Any]] = [
         "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
     },
 ]
+KEY_HEADERS = ("authorization", "x-api-key")
 router = APIRouter()
+log = logging.getLogger("galla.mcp")
 
 
 class Refused(Exception):
@@ -63,14 +66,46 @@ class Refused(Exception):
         self.code, self.why, self.status, self.data = code, why, status, data
 
 
-def _shop(use: Services, header: str | None, who: str) -> Shop | None:
-    kind, _, key = (header or "").partition(" ")
+def _words(header: str) -> list[str]:
+    """What follows "Bearer". People paste it along with the key, so it may be there twice, or not at all."""
+    words = header.split()
+    while words and words[0].lower() == "bearer":
+        words = words[1:]
+    return words
+
+
+def _key(headers: Mapping[str, str]) -> str | None:
+    """A helper's form may send the key as "Authorization: Bearer", as "Authorization" alone or as "X-API-Key"."""
+    for name in KEY_HEADERS:
+        words = _words(headers.get(name, ""))
+        if len(words) == 1 and words[0].startswith(KEY_START):
+            return words[0]
+    return None
+
+
+def _how_it_came(headers: Mapping[str, str]) -> str:
+    """For the log, to help someone whose key was refused. Never any part of a value."""
+    seen = []
+    for name in KEY_HEADERS:
+        if value := headers.get(name):
+            words = _words(value)
+            seen.append(
+                f"{name}: {len(value.split()) - len(words)} times Bearer, then {len(words)} words, "
+                f"{sum(map(len, words))} letters, "
+                f"{'starts' if words and words[0].startswith(KEY_START) else 'does not start'} like a Galla key"
+            )
+    others = [n for n in headers if n not in KEY_HEADERS and len(n) <= 30 and KEY_START.strip("_") not in n.lower()]
+    return "; ".join(seen or ["no key header"]) + ". Other headers: " + " ".join(sorted(others)[:30])
+
+
+def _shop(use: Services, headers: Mapping[str, str], who: str) -> Shop | None:
     row = None
-    if kind.lower() == "bearer" and key.strip():
+    if key := _key(headers):
         with use.db.accounts() as accounts:
-            row = accounts.shop_by_key(key.strip())
+            row = accounts.shop_by_key(key)
     if row is None:
         use.wrong_keys.check(who)
+        log.warning("key refused. %s", _how_it_came(headers))
         return None
     return Shop(row["shop_id"], row["user_id"], row["shop"], row["owner"], Lang(row["language"]), row["is_demo"], use)
 
@@ -144,7 +179,7 @@ def _answer(shop: Shop, method: str, given: dict[str, Any]) -> dict[str, Any]:
 def _handle(use: Services, headers: Mapping[str, str], who: str, raw: bytes) -> Response:
     version = headers.get("mcp-protocol-version")
     try:
-        shop = _shop(use, headers.get("authorization"), who)
+        shop = _shop(use, headers, who)
         if shop is None:
             return JSONResponse({"code": "wrong_key"}, 401, {"WWW-Authenticate": "Bearer"})
         use.helpers.check(str(shop.id))

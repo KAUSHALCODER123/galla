@@ -4,8 +4,9 @@ Cowork can read your email. Galla can turn a bill or EMI message into a card. Co
 becomes a card in Galla, and you say haan or nahi to it in the app.
 
 **Where this stands:** Not run in Cowork yet. Galla's side is built and tested. Cowork does have a place for your own
-server: **Connectors > Add Custom MCP > API key**. Up to 27 December 2026, 00:00 IST, the live app's logs show no tool
-call from Cowork, only from our own tests. We will change this line when the test in step 4 has worked.
+server: **Connectors > Add Custom MCP > API key > Each person adds their own key**. On 27 December 2026 its Check found
+the server, and then said "Key rejected". The agent has not answered anything yet. We will change this line when the test in
+step 4 has worked.
 
 ## What the helper can do
 
@@ -28,7 +29,8 @@ and can send you cards. **Band karein** stops it at once. **Nayi key banayein** 
 
 ## 2. Add Galla in Cowork
 
-In Cowork, open **Connectors**, press **Add Custom MCP**, and choose **API key** as the sign-in. Then enter what it asks
+In Cowork, open **Connectors**, press **Add Custom MCP**, choose **API key** as the sign-in, and then **Each person
+adds their own key**. Then enter what it asks
 for. The names of the fields inside may differ from these:
 
 | Field | Value |
@@ -38,8 +40,15 @@ for. The names of the fields inside may differ from these:
 | Header name, if asked | `Authorization` |
 | Value | `Bearer ` and then your key. If the field already says Bearer, enter only the key |
 
-Galla reads the key only from the `Authorization` header. If Cowork sends it in another one, Galla answers "wrong key"
-(HTTP 401).
+Galla takes the key as `Authorization: Bearer <key>`, as `Authorization: <key>` or as `X-API-Key: <key>`.
+
+If Check says "Key rejected", the key itself is most likely wrong:
+
+- It must come from step 1, on the live app. It starts with `galla_`. A Sarvam key does not work here.
+- Each press of **Nayi key banayein** ends the key before it. Copy the newest one, with nothing before or after it.
+- A demo shop has its own key, which ends when that shop is deleted.
+- Then the Cloud Run logs help. Each refusal writes a line that starts with "key refused" and says which header came,
+  if it had "Bearer", and how long the key was. The key itself is never written.
 
 Connect your email in Cowork as well, with read-only access if it offers that. Never share a screenshot of this form
 while the key is showing. If you did, press **Nayi key banayein** in Galla.

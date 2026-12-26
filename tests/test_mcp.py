@@ -56,6 +56,29 @@ def test_a_wrong_key_is_refused(demo: TestClient, key: str) -> None:
     assert cards(demo) == []
 
 
+@pytest.mark.parametrize("header, before", [
+    ("Authorization", "Bearer "), ("Authorization", "bearer  "), ("Authorization", ""), ("Authorization", "Bearer Bearer "),
+    ("X-API-Key", ""), ("X-API-Key", "Bearer "),
+])
+def test_the_key_may_come_in_any_of_these_ways(demo: TestClient, header: str, before: str) -> None:
+    call = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
+    key = new_key(demo)
+    assert demo.post("/mcp", json=call, headers={header: before + key}).status_code == 200
+    for wrong in (f"Basic {key}", f"{before}{key}x", f"{before}{key} {key}", before):
+        assert demo.post("/mcp", json=call, headers={header: wrong}).status_code == 401
+
+
+def test_a_refused_key_is_described_in_the_log_and_never_shown(demo: TestClient, caplog: pytest.LogCaptureFixture) -> None:
+    call = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
+    secret = "SeCrEt" * 5
+    demo.post("/mcp", json=call, headers={"Authorization": f"Bearer galla_{secret}"})
+    demo.post("/mcp", json=call, headers={"X-Token": secret, f"galla_{secret}": "x"})
+    first, second = [r.getMessage() for r in caplog.records if r.name == "galla.mcp"]
+    assert "authorization: 1 times Bearer, then 1 words, 36 letters, starts like a Galla key" in first
+    assert "no key header" in second and "x-token" in second
+    assert "secret" not in (first + second).lower()
+
+
 def test_a_key_opens_only_its_own_shop(demo: TestClient, visit: Callable[[], TestClient]) -> None:
     other = visit()
     other.post("/api/demo", json={"language": "hi-Latn", "empty": True})

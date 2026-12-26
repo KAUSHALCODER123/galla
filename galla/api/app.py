@@ -31,7 +31,7 @@ from ..understand.reading import language_of
 from . import mcp
 from . import schemas as s
 from . import show as view
-from .session import COOKIE, Services, ServicesDep, Shop, ShopDep, hash_pin, pin_matches, set_session, visitor
+from .session import COOKIE, KEY_START, Services, ServicesDep, Shop, ShopDep, hash_pin, pin_matches, set_session, visitor
 
 CONSENT_VERSION = "2026-12-25"
 MAX_AUDIO = 2_000_000
@@ -703,7 +703,7 @@ def keep_voice(body: s.KeepVoice, shop: ShopDep) -> None:
 @put("/api/settings/helper")
 def set_helper(body: s.HelperChange, shop: ShopDep) -> s.HelperKey:
     """On makes a new private key and ends the old one. Off ends it."""
-    key = f"galla_{token_urlsafe(32)}" if body.on else None
+    key = KEY_START + token_urlsafe(32) if body.on else None
     with shop.open() as store:
         store.set_helper_key(hash_token(key) if key else None)
     return s.HelperKey(key=key)
