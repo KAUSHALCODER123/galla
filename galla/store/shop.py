@@ -98,6 +98,15 @@ class ShopStore:
             self._run(f"DELETE FROM {table} WHERE shop_id = %(shop)s")
         self._run("DELETE FROM shops WHERE id = %(shop)s")
 
+    # --- an outside helper ---
+
+    def set_helper_key(self, key_hash: bytes | None) -> None:
+        """A new key ends the old one. None switches the helper off."""
+        self._run("UPDATE shops SET helper_key_hash = %(key)s WHERE id = %(shop)s", key=key_hash)
+
+    def has_helper_key(self) -> bool:
+        return self._one("SELECT 1 AS yes FROM shops WHERE id = %(shop)s AND helper_key_hash IS NOT NULL") is not None
+
     # --- people ---
 
     def people(self) -> list[Row]:

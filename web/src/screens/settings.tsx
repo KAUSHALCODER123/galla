@@ -48,6 +48,7 @@ export function SettingsScreen() {
           </label>
         </form>
       )}
+      <Helper />
       <div className="stack">
         <Link className="button wide" href="/daily"><Icon name="clock" />{say("daily")}</Link>
         <Link className="button wide" href="/howto">{say("howto")}</Link>
@@ -63,5 +64,38 @@ export function SettingsScreen() {
         )}
       </div>
     </Page>
+  );
+}
+
+/** The switch for an outside helper such as Sarvam Cowork. It can only make cards, so its key can't save anything. */
+function Helper() {
+  const { say, me, refresh } = useApp();
+  const { busy, error, run } = useAction();
+  const [key, setKey] = useState<string | null>(null);
+  const [copied, setCopied] = useState("");
+  const turn = (on: boolean) => void run(async () => { setCopied(""); setKey((await api.helper(on)).key); await refresh(); });
+  const copy = (text: string) => void navigator.clipboard.writeText(text).then(() => setCopied(text));
+  return (
+    <details className="helper">
+      <summary>{say("helper")}</summary>
+      <p className="small">{say("helper_help")}</p>
+      {me.helper_on && <p role="status">{say("helper_on")}</p>}
+      {key && (
+        <div className="fields">
+          {([["helper_address", `${location.origin}/mcp`], ["helper_key", key]] as const).map(([name, text]) => (
+            <label key={name}>{say(name)}
+              <input readOnly value={text} onFocus={(e) => e.target.select()} />
+              <button type="button" className="chip" onClick={() => copy(text)}>{say(copied === text ? "copied" : "copy")}</button>
+            </label>
+          ))}
+          <p className="small">{say("helper_once")}</p>
+        </div>
+      )}
+      <Problem code={error} />
+      <div className="stack">
+        <button className="button wide" disabled={busy} onClick={() => turn(true)}>{say(me.helper_on ? "helper_new" : "helper_start")}</button>
+        {me.helper_on && <button className="button wide" disabled={busy} onClick={() => turn(false)}>{say("helper_stop")}</button>}
+      </div>
+    </details>
   );
 }

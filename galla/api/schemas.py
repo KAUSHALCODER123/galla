@@ -143,6 +143,7 @@ class Me(BaseModel):
     language: Lang
     is_demo: bool
     voice_ok: bool
+    helper_on: bool  # an outside helper has a key to this shop
     keep_voice: bool
     mock: bool
     live_calls: bool
@@ -187,6 +188,16 @@ class Heard(BaseModel):
     cards: list[CardOut]
     reply: Spoken | None
     other_language: bool = False  # a pasted message the shopkeeper may want to read in their own language
+
+
+class HelperChange(_In):
+    on: bool
+
+
+class HelperKey(BaseModel):
+    """`key` is shown once and can't be read again. None: the helper is off."""
+
+    key: str | None
 
 
 class MyLanguage(BaseModel):

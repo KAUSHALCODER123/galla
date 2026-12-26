@@ -29,6 +29,7 @@ from ..store.accounts import PhoneTaken, hash_token
 from ..store.shop import Row
 from ..understand.message import is_secret
 from ..understand.reading import language_of
+from . import mcp
 from . import schemas as s
 from . import show as view
 from .session import COOKIE, Services, ServicesDep, Shop, ShopDep, hash_pin, pin_matches, set_session, visitor
@@ -131,12 +132,12 @@ def me(shop: ShopDep) -> s.Me:
         accounts.delete_old_voice(shop.services.now())
     with shop.open() as store:
         settings, voice_ok = store.settings(), store.has_consent("voice_recording")
-        keep_voice = store.has_consent("keep_voice")
+        keep_voice, helper_on = store.has_consent("keep_voice"), store.has_helper_key()
         now = shop.services.now()
         ring = desks.next_call(store, now)
     return s.Me(
         shop=shop.name, owner=shop.owner, language=Lang(settings["language"]), is_demo=shop.is_demo, voice_ok=voice_ok,
-        keep_voice=keep_voice, mock=shop.services.config.mock_sarvam,
+        keep_voice=keep_voice, helper_on=helper_on, mock=shop.services.config.mock_sarvam,
         live_calls=shop.services.agent is not None, rings_in=max(0, ceil((ring - now).total_seconds())) if ring else None,
         keep_aside_rupees=settings["keep_aside_paise"] // 100,
     )
@@ -692,6 +693,15 @@ def keep_voice(body: s.KeepVoice, shop: ShopDep) -> None:
             store.add_consent(shop.user_id, "keep_voice", CONSENT_VERSION)
 
 
+@put("/api/settings/helper")
+def set_helper(body: s.HelperChange, shop: ShopDep) -> s.HelperKey:
+    """On makes a new private key and ends the old one. Off ends it."""
+    key = f"galla_{token_urlsafe(32)}" if body.on else None
+    with shop.open() as store:
+        store.set_helper_key(hash_token(key) if key else None)
+    return s.HelperKey(key=key)
+
+
 def _safe_cell(value: str) -> str:
     """Spreadsheets run cells that start like a formula, so make them plain text."""
     return f"'{value}" if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
@@ -732,6 +742,9 @@ def health(use: ServicesDep) -> dict[str, bool]:
     return {"ok": True, "mock": use.config.mock_sarvam}
 
 
+app_routes.include_router(mcp.router)
+
+
 @get("/api/{rest:path}", include_in_schema=False)
 def no_such_route(rest: str) -> None:
     raise DeskError("not_found")
@@ -759,7 +772,7 @@ async def headers(request: Request, call_next):  # type: ignore[no-untyped-def]
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "same-origin"
     response.headers["X-Frame-Options"] = "DENY"
-    if request.url.path.startswith("/api/"):
+    if request.url.path.startswith(("/api/", "/mcp")):
         response.headers["Cache-Control"] = "no-store"
     return response
 

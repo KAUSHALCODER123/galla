@@ -43,6 +43,7 @@ Updated with every feature commit. "Done" means it works in the running app and 
 |---|---|
 | Hindi and nine more Indian languages: speaking, card, voice reply, parchi | Done. Tested live with computer-made speech, not by native speakers. Galla's own sentences are written in advance, because Sarvam Translate changed who owed whom |
 | "Apni bhasha mein padhein": a pasted message in the shopkeeper's language, only to be read | Done. Ten made-up messages tried live, [results below](#reading-a-message-in-your-own-language). Not read by native speakers |
+| Bills from email become cards, through Sarvam Cowork | Partly. The MCP server at `/mcp`, its key in Settings and its limits work and are tested. It has not been run inside Cowork. [Steps and one test](cowork.md) |
 | Long end-of-day recording (Dictate) | Done. Tested live in Hindi and Tamil with computer-made speech of up to 34 seconds, not a full 5 minutes |
 | Token Factory backup model (Gemma 4) | Done. Read the same 30 live test sentences right as Sarvam 105B. A real 105B outage was not seen, only simulated |
 | Voice Agents: the evening check as a live call | Done. Tested live in Hindi with computer-made speech: "haan" saves, "nahi", "hmm" and silence do not. Not tested with a real person, on a phone, on a loudspeaker, in a noisy shop or in the other languages |
@@ -63,6 +64,7 @@ All of these ran live with the real key.
 | Document AI Extract | `read_bill` in `galla/providers/sarvam.py` | `tests/test_bill.py` |
 | Voice Agents | `galla/providers/agent.py`, `web/src/live.ts` | `tests/test_live_call.py` |
 | Sarvam Translate | `translate` in `galla/providers/sarvam.py`, checked by `galla/understand/reading.py` | `tests/test_reading.py`, `scripts/try_translate.py` |
+| Sarvam Cowork | `galla/api/mcp.py`, not run in Cowork yet | `tests/test_mcp.py` |
 | Content Studio (Dubbing API) | `scripts/dub_howto.py`, `web/public/howto/` | Each dub was turned back into text and checked by hand |
 
 ## Reading a message in your own language

@@ -145,7 +145,7 @@ Rules:
 - Keep the direction: who owes, who pays, whose money.
 - Digits stay 0 to 9. Only Galla, Sarvam, AI, UPI, PIN, PDF, EMI, WhatsApp and Tele-MANAS may stay in English letters.
 Reply with one JSON object that has the same numbers as keys and the {language} text as values."""
-KEPT = {"Galla", "Sarvam", "AI", "UPI", "PIN", "PDF", "EMI", "WhatsApp", "Tele", "MANAS", "MB", "PM", "AM"}
+KEPT = {"Galla", "Sarvam", "AI", "UPI", "PIN", "PDF", "EMI", "WhatsApp", "Cowork", "Tele", "MANAS", "MB", "PM", "AM"}
 Rows = dict[str, tuple[str, str, str]]
 
 

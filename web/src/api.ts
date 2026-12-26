@@ -116,6 +116,7 @@ export const api = {
   voiceOf: async (entryId: string) => (await send("GET", `/entries/${entryId}/voice`)).blob(),
   deleteVoice: (entryId: string) => done("DELETE", `/entries/${entryId}/voice`),
   keepVoice: (keep: boolean) => done("PUT", "/settings/voice", { keep }),
+  helper: (on: boolean) => json<S["HelperKey"]>("PUT", "/settings/helper", { on }),
   dueDone: (id: string) => done("POST", `/dues/${id}/done`),
   week: () => json<WeekPage>("GET", "/week"),
   putTipAway: () => json<void>("POST", "/tip/put-away"),

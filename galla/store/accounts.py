@@ -83,6 +83,15 @@ class Accounts:
             "SELECT id, shop_id FROM calls WHERE agent_pass = %s AND started_at > %s", (hash_token(call_pass), since)
         ).fetchone()
 
+    def shop_by_key(self, key: str) -> dict[str, Any] | None:
+        """The one shop this private key opens. An outside helper has no session, only this."""
+        return self._conn.execute(
+            """SELECT h.id AS shop_id, u.id AS user_id, u.name AS owner, h.name AS shop, h.language, h.is_demo
+               FROM shops h JOIN users u ON u.shop_id = h.id
+               WHERE h.helper_key_hash = %s ORDER BY u.id LIMIT 1""",
+            (hash_token(key),),
+        ).fetchone()
+
     def shop_of(self, user_id: UUID) -> dict[str, Any]:
         row = self._conn.execute(
             """SELECT u.name AS owner, u.pin_hash, h.name AS shop, h.language, h.is_demo

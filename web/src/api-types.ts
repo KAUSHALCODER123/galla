@@ -746,6 +746,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/helper": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Helper
+         * @description On makes a new private key and ends the old one. Off ends it.
+         */
+        put: operations["set_helper_api_settings_helper_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/export": {
         parameters: {
             query?: never;
@@ -1073,6 +1093,19 @@ export interface components {
              */
             other_language: boolean;
         };
+        /** HelperChange */
+        HelperChange: {
+            /** On */
+            on: boolean;
+        };
+        /**
+         * HelperKey
+         * @description `key` is shown once and can't be read again. None: the helper is off.
+         */
+        HelperKey: {
+            /** Key */
+            key: string | null;
+        };
         /** Home */
         Home: {
             plan: components["schemas"]["PlanOut"];
@@ -1146,6 +1179,8 @@ export interface components {
             is_demo: boolean;
             /** Voice Ok */
             voice_ok: boolean;
+            /** Helper On */
+            helper_on: boolean;
             /** Keep Voice */
             keep_voice: boolean;
             /** Mock */
@@ -2976,6 +3011,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_helper_api_settings_helper_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                galla_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HelperChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelperKey"];
+                };
             };
             /** @description Validation Error */
             422: {

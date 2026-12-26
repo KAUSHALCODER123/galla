@@ -60,6 +60,8 @@ class Services:
     new_shops: RateLimit = field(default_factory=lambda: RateLimit(20, 3600))
     bills: RateLimit = field(default_factory=lambda: RateLimit(20, 3600))
     reading: RateLimit = field(default_factory=lambda: RateLimit(20, 3600))
+    helpers: RateLimit = field(default_factory=lambda: RateLimit(60, 3600))  # for each shop's helper
+    wrong_keys: RateLimit = field(default_factory=lambda: RateLimit(30, 3600))
     voice: RateLimit = field(default_factory=lambda: RateLimit(30, 60))
 
 
