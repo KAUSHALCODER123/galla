@@ -7,8 +7,7 @@ import { LANGUAGES, problem, speak, webCode, type Word } from "../words";
 type Props = {
   lang: Lang;
   setLang: (lang: Lang) => void;
-  /** `running` is the shop with made-up data, which opens on tomorrow's plan. */
-  onEnter: (me: Me, running?: boolean) => void;
+  onEnter: (me: Me, to: "/" | "/setup") => void;
 };
 
 export function Start({ lang, setLang, onEnter }: Props) {
@@ -20,12 +19,12 @@ export function Start({ lang, setLang, onEnter }: Props) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const text = (name: string) => String(data.get(name) ?? "").trim();
-    void run(async () => onEnter(form === "login"
-      ? await api.login(text("phone"), text("pin"))
-      : await api.createShop({
+    void run(async () => form === "login"
+      ? onEnter(await api.login(text("phone"), text("pin")), "/")
+      : onEnter(await api.createShop({
           shop: text("shop"), owner: text("owner"), phone: text("phone"), pin: text("pin"),
           language: lang, voice_ok: data.has("voice_ok"), data_ok: true,
-        })));
+        }), "/setup"));
   };
   const field = (name: Word & ("shop_name" | "your_name" | "phone" | "pin"), as: string, more: object, help?: Word) => (
     <label>{say(name)}{help && <small id={`${as}-help`}>{say(help)}</small>}
@@ -44,9 +43,9 @@ export function Start({ lang, setLang, onEnter }: Props) {
       {error && <p className="note bad" role="alert">{problem(say, error)}</p>}
       {!form ? (
         <div className="stack">
-          <button className="button main wide" disabled={busy} onClick={() => void run(async () => onEnter(await api.demo(lang, false), true))}>{say("try_demo")}</button>
+          <button className="button main wide" disabled={busy} onClick={() => void run(async () => onEnter(await api.demo(lang, false), "/"))}>{say("try_demo")}</button>
           <p className="small">{say("demo_note")}</p>
-          <button className="button wide" disabled={busy} onClick={() => void run(async () => onEnter(await api.demo(lang, true)))}>{say("start_empty")}</button>
+          <button className="button wide" disabled={busy} onClick={() => void run(async () => onEnter(await api.demo(lang, true), "/setup"))}>{say("start_empty")}</button>
           <p className="small">{say("empty_note")}</p>
           <button className="plain" onClick={() => setForm("new")}>{say("own_shop")}</button>
           <button className="plain" onClick={() => setForm("login")}>{say("have_shop")}</button>

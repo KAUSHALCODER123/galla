@@ -103,9 +103,12 @@ def _party(line: EntryLine | DueLine, facts: Facts) -> Question | None:
     ref = line.party
     if ref is None:
         return Question("party", phrase("ask_name"))
-    if ref.id or ref.is_new:
+    if ref.id or (ref.is_new and not ref.printed):
         return None
     match = find(ref.text, [Known(p.id, p.name) for p in facts.people])
+    if ref.is_new:  # nobody was asked, so look again: another card may have added this name since
+        ref.id = match.same[0] if len(match.same) == 1 else None
+        return None
     if len(match.same) == 1:
         ref.id = match.same[0]
         return None
@@ -401,7 +404,7 @@ def answer(line: Line, question: Question, words: str, facts: Facts) -> bool:
             line.amount_paise = rupees * 100
         case "party", EntryLine() | DueLine():
             if picked == NEW and line.party:
-                line.party.is_new = True
+                line.party.is_new, line.party.printed = True, False
             elif picked:
                 line.party = PartyRef(text=line.party.text if line.party else words, id=UUID(picked))
             elif normal(words) and read_reply(words) is Reply.UNCLEAR:

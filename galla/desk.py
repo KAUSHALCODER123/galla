@@ -27,6 +27,7 @@ from .understand import message as messages
 from .understand import rules, settle
 from .understand.bill import to_draft
 from .understand.correction import Correction, is_remove, read_correction
+from .understand.first_names import read_names
 from .understand.heard import Heard, HeardQuestion, Intent, QuestionKind
 from .understand.lines import CountLine, Draft, DueLine, EntryLine, Line, PartyRef, StockLine, to_drafts
 from .understand.second_opinion import check_with_prism, check_with_rules, wants_opinion
@@ -437,8 +438,8 @@ class Desk:
 
     def _fixes(self, store: ShopStore, fix: Correction, now: datetime) -> list[Draft]:
         since = self._now() - FIX_WINDOW
-        rows = [r for r in store.entries() if not r["reverses"] and not r["reversed_by"] and r["created_at"] > since]
-        rows.sort(key=lambda r: r["created_at"], reverse=True)
+        rows = [r for r in store.entries() if not r["reverses"] and not r["reversed_by"] and r["happened_at"] > since]
+        rows.sort(key=lambda r: (r["created_at"], r["happened_at"]), reverse=True)
         found: list[Draft] = []
         seen: set[UUID] = set()
         for row in rows:
@@ -560,6 +561,17 @@ class Desk:
         reply += [phrase("day_missed", words=" ".join(missed))] if missed else []
         words = " ".join(r.words for r in reactions)
         return Reaction(words, Intent.RECORD, cards, tuple(reply) or (phrase("not_understood"),))
+
+    def first_names(self, words: str, *, client_id: str) -> Reaction:
+        """Who already owes the shop, said in one go when the khata is new. One card for each person."""
+        if repeat := self.already_heard(client_id):
+            return repeat
+        now = self._now()
+        drafts = [Draft(lines=[line], spoken_at=now) for line in read_names(words)]
+        if not drafts:
+            return Reaction(words, Intent.UNCLEAR, reply=(phrase("names_how"),))
+        heard = Heard(intent=Intent.RECORD)
+        return self._write_down(words, heard, drafts, client_id=client_id, channel="app_text", spoken_at=now)
 
     def read_bill(self, file: bytes, mime: str, pages: int, *, client_id: str, shop: str, owner: str) -> Reaction:
         """A photo or PDF in, one card out. The file itself is not kept."""

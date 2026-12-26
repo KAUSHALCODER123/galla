@@ -70,6 +70,8 @@ export const api = {
 
   words: (words: string, clientId: string, ageSeconds: number) =>
     json<Heard>("POST", "/words", { words, client_id: clientId, age_seconds: ageSeconds }),
+  firstNames: (words: string, clientId: string) =>
+    json<Heard>("POST", "/first-names", { words, client_id: clientId }),
   voice: (audio: Blob, clientId: string, ageSeconds: number) =>
     json<Heard>("POST", "/voice", audioForm(audio, { client_id: clientId, age_seconds: String(ageSeconds) })),
   day: (audio: Blob, clientId: string, ageSeconds: number) =>

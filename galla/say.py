@@ -169,6 +169,7 @@ MESSAGES: dict[str, tuple[str, str, str]] = {
     "card_remove": ("Yeh entry hategi", "यह एंट्री हटेगी", "This entry will be removed"),
     "card_was": ("Pehle likha tha: {what}, {amount}", "पहले लिखा था: {what}, {amount}", "It said: {what}, {amount}"),
     "fix_none": ("Pichle saat din mein aisi entry nahi mili.", "पिछले सात दिन में ऐसी एंट्री नहीं मिली।", "I found no entry like that in the last seven days."),
+    "names_how": ("Naam aur paisa boliye. Jaise: Ramesh 2500, Sunita 2000.", "नाम और पैसा बोलिए। जैसे: रमेश 2500, सुनीता 2000।", "Say a name and an amount, like: Ramesh 2500, Sunita 2000."),
     "fix_how": ("Kya theek karna hai? Jaise boliye: 150 nahi 180, ya last wala hata do.", "क्या ठीक करना है? जैसे बोलिए: 150 नहीं 180, या last वाला हटा दो।", "What should I fix? Try: 150 nahi 180, or last wala hata do."),
     "not_heard": ("Awaaz nahi aayi, phir se boliye.", "आवाज़ नहीं आई, फिर से बोलिए।", "I didn't hear anything. Please say it again."),
     "day_cards": ("{count} card bane. Ek ek karke dekh lijiye.", "{count} कार्ड बने। एक-एक करके देख लीजिए।", "{count} cards to check, one by one."),

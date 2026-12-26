@@ -5,13 +5,13 @@ import { BillScreen } from "./screens/bill";
 import { Call } from "./screens/call";
 import { DailyScreen } from "./screens/daily";
 import { DayScreen } from "./screens/day";
-import { firstTime } from "./howto";
 import { HomeScreen } from "./screens/home";
 import { HowToScreen } from "./screens/howto";
 import { Khata } from "./screens/khata";
 import { MoneyScreen } from "./screens/money";
 import { PersonScreen } from "./screens/person";
 import { SettingsScreen } from "./screens/settings";
+import { SetupScreen } from "./screens/setup";
 import { Start } from "./screens/start";
 import { Stock } from "./screens/stock";
 import { Ring } from "./ring";
@@ -75,7 +75,7 @@ export function Root() {
   if (path === "/report") return <Suspense fallback={<main className="page"><Loading /></main>}><ReportScreen /></Suspense>;
   if (failed && !me) return <main className="page"><Failed text={problem(say, failed)} again={say("retry")} onAgain={() => void refresh()} /></main>;
   if (me === undefined) return <main className="page"><Loading /></main>;
-  if (me === null) return <Start lang={lang} setLang={setLang} onEnter={(next, running) => { enter(next); go(!running && firstTime.yes() ? "/howto" : "/"); }} />;
+  if (me === null) return <Start lang={lang} setLang={setLang} onEnter={(next, to) => { enter(next); go(to); }} />;
 
   const setHidden = (next: boolean) => {
     localStorage.setItem("hidden", next ? "yes" : "no");
@@ -94,6 +94,7 @@ export function Root() {
         <Route path="/stock"><Stock /></Route>
         <Route path="/money"><MoneyScreen /></Route>
         <Route path="/howto"><HowToScreen /></Route>
+        <Route path="/setup"><SetupScreen /></Route>
         <Route path="/settings"><SettingsScreen /></Route>
         <Route><HomeScreen /></Route>
       </Switch>

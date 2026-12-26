@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from ..core.amounts import is_amount_word, parse_amount
 from ..core.names import Known, find
 from ..core.script import key
-from .rules import CAME, GAVE, GOODS, NOT, TOOK, WILL, Clause
+from .rules import CAME, GAVE, GOODS, NOT, TOOK, WILL, Clause, as_said
 
 
 def _w(words: str) -> frozenset[str]:
@@ -89,14 +89,8 @@ def read_correction(words: str, known: Sequence[Known], *, told: bool = False) -
     same = find(" ".join(name), known).same
     if not told and not same:
         return None
-    said = next((p.name for p in known if [p.id] == list(same)), None) or _as_said(name, words)
+    said = next((p.name for p in known if [p.id] == list(same)), None) or as_said(name, words)
     return Correction(new_name=said, amount=old_amount, party=party)
-
-
-def _as_said(name: Sequence[str], words: str) -> str:
-    """The name in the script it was spoken in, not as we spell it to compare."""
-    raw = {tuple(Clause(w).words): w.strip(".,!?।") for w in words.split()}
-    return " ".join(raw.get((w,), w) for w in name)
 
 
 def is_remove(words: str) -> bool:

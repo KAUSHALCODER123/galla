@@ -157,6 +157,11 @@ def say_words(body: s.Say, shop: ShopDep) -> s.Heard:
     return _heard(reaction, shop.lang)
 
 
+@post("/api/first-names")
+def first_names(body: s.Say, shop: ShopDep) -> s.Heard:
+    return _heard(shop.desk().first_names(body.words, client_id=body.client_id), shop.lang)
+
+
 def _hint(lang: Lang) -> str | None:
     """Hindi, Hinglish and English speakers mix languages, so there Saaras decides for itself."""
     return None if lang in (Lang.HINGLISH, Lang.HINDI, Lang.ENGLISH) else lang.spoken_code

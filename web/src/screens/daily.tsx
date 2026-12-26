@@ -23,7 +23,7 @@ export function DailyScreen() {
   );
 }
 
-function Schedule({ daily, onSaved }: { daily: DailyCall; onSaved: () => Promise<void> }) {
+export function Schedule({ daily, onSaved }: { daily: DailyCall; onSaved: () => Promise<void> }) {
   const { say, refresh } = useApp();
   const { busy, error, run } = useAction();
   const [time, setTime] = useState(daily.time);

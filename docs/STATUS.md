@@ -7,7 +7,7 @@ Updated with every feature commit. "Done" means it works in the running app and 
 
 | Feature | State | What is missing |
 |---|---|---|
-| Set up a shop, demo shop, two ways to start without login | Partly | Call permission, days off, opening cash and first names in setup |
+| Set up a shop, demo shop, two ways to start without login | Done | |
 | Speak or type an entry | Partly | Hold to talk, "continue" after 25 seconds |
 | Every kind of money entry | Partly | `count_adjustment` at day close |
 | Confirm, fix and undo | Done | |

@@ -4,6 +4,7 @@ Three jobs: the stand-in for Sarvam 105B in mock mode, the fallback when Sarvam 
 second opinion on direction from the ne/ko/se words. It prefers "unclear" to a clever guess.
 """
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from itertools import pairwise
 
@@ -48,7 +49,7 @@ INTEREST = _w("byaaj byaj vyaj interest")
 
 NE, KO, SE, OF = _w("ne unhone"), _w("ko la"), _w("se kadun"), _w("ka ki ke")
 PARTICLES = NE | KO | SE | OF
-_NOT_A_NAME = (
+NOT_A_NAME = (
     PARTICLES | GOODS | CREDIT | CASH | BANK | BACK | GAVE | TOOK | CAME | WILL | KG | SPEND | HOME | OWN | SALES
     | LOSS | QUESTION | OLD_DEBT | ORDER | INTEREST | NOT | ANY_DATE_WORD | PAID_OFF | LOAN | PAYMENT | SENT_BY
     | _w("aaj ab aur phir to toh bhi hi hai hain tha thi mein me par liye customer galla galle rupaye rupees rs paisa"
@@ -90,6 +91,12 @@ class Clause:
         """ "de gaya" and "de chuka hai": the person named first did it. Hindi leaves out "ne" here."""
         said = " ".join(self.keys).replace(f"{verb} ke ", f"{verb} ").replace(f"{verb}ke ", f"{verb} ").split()
         return any(a == verb and b in _GONE for a, b in pairwise(said))
+
+
+def as_said(name: Sequence[str], words: str) -> str:
+    """The name in the script it was spoken in, not as we spell it to compare."""
+    raw = {tuple(Clause(w).words): w.strip(".,!?।") for w in words.split()}
+    return " ".join(raw.get((w,), w) for w in name)
 
 
 def _corrected(text: str) -> str:
@@ -168,7 +175,7 @@ def _named(clause: Clause, particles: frozenset[str]) -> str | None:
         start = i
         while start > 0 and i - start < 3:
             before = clause.keys[start - 1]
-            if (before in _NOT_A_NAME and before not in HONORIFICS) or is_amount_word(before):
+            if (before in NOT_A_NAME and before not in HONORIFICS) or is_amount_word(before):
                 break
             start -= 1
         name = clause.words[start:i]
@@ -183,7 +190,7 @@ def _first_name(clause: Clause) -> str | None:
     for word, k in zip(clause.words, clause.keys, strict=True):
         if not name and k in ANY_DATE_WORD:
             continue  # "kal Sunita 300 de gayi"
-        if (k in _NOT_A_NAME and k not in HONORIFICS) or is_amount_word(word) or len(name) == 3:
+        if (k in NOT_A_NAME and k not in HONORIFICS) or is_amount_word(word) or len(name) == 3:
             break
         name.append(word)
     return " ".join(name) or None
