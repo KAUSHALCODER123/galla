@@ -97,6 +97,7 @@ const WORDS = {
   bill: ["Bill ki photo", "बिल की फ़ोटो", "Bill photo"],
   message: ["Message ya email chipkayein", "मैसेज या ईमेल चिपकाएँ", "Paste a message or email"],
   message_go: ["Galla ko bhejo", "गल्ला को भेजो", "Send to Galla"],
+  howto_fix: ["Galat likha gaya? Aise theek karein", "ग़लत लिखा गया? ऐसे ठीक करें", "Wrong entry? Fix it like this"],
   helper: ["Email ke bill, Cowork se", "ईमेल के बिल, Cowork से", "Bills from email, with Cowork"],
   helper_help: ["Sarvam Cowork aapke email se bill aur EMI ke message yahan card bana kar bhej sakta hai. Woh kal ka plan bhi padh sakta hai, jisme naam aur paise likhe hain. Entry tabhi likhi jaati hai jab aap yahan haan kehte hain.", "Sarvam Cowork आपके ईमेल से बिल और EMI के मैसेज यहाँ कार्ड बनाकर भेज सकता है। वह कल का प्लान भी पढ़ सकता है, जिसमें नाम और पैसे लिखे हैं। एंट्री तभी लिखी जाती है जब आप यहाँ हाँ कहते हैं।", "Sarvam Cowork can send bill and EMI messages from your email here as cards. It can also read tomorrow's plan, which has names and amounts in it. An entry is written only when you say yes here."],
   helper_start: ["Chalu karein", "चालू करें", "Turn on"],

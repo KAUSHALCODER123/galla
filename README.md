@@ -74,7 +74,7 @@ We have not measured how much a real shop saves. That needs real shopkeepers usi
 | Saaras v4 | Turns speech into words, in 11 languages | `transcribe` in [galla/providers/sarvam.py](galla/providers/sarvam.py) |
 | Sarvam 105B | Turns the words into a draft entry, and reads pasted messages. It also wrote the first draft of the app's text in nine languages | `understand` and `read_message` in [galla/providers/sarvam.py](galla/providers/sarvam.py), [scripts/write-language.py](scripts/write-language.py) |
 | Token Factory (Gemma 4) | Reads the words only when Sarvam 105B fails or takes over 8 seconds | `understand` in [galla/providers/sarvam.py](galla/providers/sarvam.py) |
-| Content Studio (Dubbing API) | The voice in the 20-second how-to video, dubbed from Hindi into ten languages. [Files below](#what-content-studio-made) | [scripts/dub_howto.py](scripts/dub_howto.py), [web/public/howto/](web/public/howto) |
+| **Content Studio Dubbing API** | The voice in two how-to videos, dubbed from Hindi into ten languages: how Galla works, and how to fix a wrong amount by saying "150 nahi 180". [Files below](#what-content-studio-made) | [content_studio/dubbing_api.py](content_studio/dubbing_api.py), [web/public/howto/](web/public/howto) |
 | Voice Agents | Holds the evening check as a live call: hears the shopkeeper and says Galla's reply about a second later. [How it is kept honest](#the-live-call) | [galla/providers/agent.py](galla/providers/agent.py), [web/src/live.ts](web/src/live.ts) |
 | Sarvam Translate | "Apni bhasha mein padhein" shows a pasted bank or bill message in the shopkeeper's language. It is only for reading, and it is not shown if an amount or date changed. [Ten messages tried live](docs/STATUS.md#reading-a-message-in-your-own-language) | `translate` in [galla/providers/sarvam.py](galla/providers/sarvam.py), [galla/understand/reading.py](galla/understand/reading.py) |
 | Sarvam Cowork | **Not run in Cowork yet.** Galla has a small MCP server at `/mcp` for it, with two tools: read tomorrow's plan, and send a bill message that becomes a card. It has no tool that saves. [How to connect it](docs/cowork.md) | [galla/api/mcp.py](galla/api/mcp.py), [tests/test_mcp.py](tests/test_mcp.py) |
@@ -110,14 +110,17 @@ Code: [web/src/live.ts](web/src/live.ts), [galla/providers/agent.py](galla/provi
 
 ### What Content Studio made
 
-The how-to video in [web/public/howto/](web/public/howto) has one file per language. Content Studio dubbed the voice in ten of them:
+Two how-to videos, each with one file per language. Content Studio dubbed the voice in ten files of each:
 
-`bn.mp4`, `en.mp4`, `gu.mp4`, `kn.mp4`, `ml.mp4`, `mr.mp4`, `od.mp4`, `pa.mp4`, `ta.mp4`, `te.mp4`
+| Video | Length | Original, not a dub | Dubbed files |
+|---|---|---|---|
+| How Galla works | 20 s | [hi.mp4](web/public/howto/hi.mp4) | [bn](web/public/howto/bn.mp4), [en](web/public/howto/en.mp4), [gu](web/public/howto/gu.mp4), [kn](web/public/howto/kn.mp4), [ml](web/public/howto/ml.mp4), [mr](web/public/howto/mr.mp4), [od](web/public/howto/od.mp4), [pa](web/public/howto/pa.mp4), [ta](web/public/howto/ta.mp4), [te](web/public/howto/te.mp4) |
+| Fix a wrong amount: "150 nahi 180" | 15 s | [fix-hi.mp4](web/public/howto/fix-hi.mp4) | [bn](web/public/howto/fix-bn.mp4), [en](web/public/howto/fix-en.mp4), [gu](web/public/howto/fix-gu.mp4), [kn](web/public/howto/fix-kn.mp4), [ml](web/public/howto/fix-ml.mp4), [mr](web/public/howto/fix-mr.mp4), [od](web/public/howto/fix-od.mp4), [pa](web/public/howto/fix-pa.mp4), [ta](web/public/howto/fix-ta.mp4), [te](web/public/howto/fix-te.mp4) |
 
-- `hi.mp4` is the original they were dubbed from. Bulbul v4 Flash speaks in it, so it is not a dub
+- Bulbul speaks in the two Hindi originals
 - We used the [Dubbing API](https://docs.sarvam.ai/creative/api/dubbing/overview), which Sarvam's docs describe as the API behind the Dubbing workspace in Content Studio. We did not use the Content Studio website
-- [scripts/dub_howto.py](scripts/dub_howto.py) makes the dub. The pictures are screenshots of Galla, and we put the two together ourselves
-- In the app: [web/src/screens/howto.tsx](web/src/screens/howto.tsx) plays the file for the shopkeeper's language. It opens once when someone starts their own shop, and any time from Settings, "Galla kaise chalta hai"
+- [content_studio/dubbing_api.py](content_studio/dubbing_api.py) makes the dub. The pictures are screenshots of Galla, and we put the two together ourselves
+- In the app: [web/src/screens/howto.tsx](web/src/screens/howto.tsx) plays both in the shopkeeper's language. It opens once when someone starts their own shop, and any time from Settings, "Galla kaise chalta hai"
 
 We never use Sarvam Translate for who owes whom. It changed that in several money sentences, so Galla's own sentences are written in advance and only the names and amounts are filled in. Translate is used only to help read a pasted message, and cards still come from the original.
 

@@ -48,6 +48,7 @@ Updated with every feature commit. "Done" means it works in the running app and 
 | Token Factory backup model (Gemma 4) | Done. Read the same 30 live test sentences right as Sarvam 105B. A real 105B outage was not seen, only simulated |
 | Voice Agents: the evening check as a live call | Done. Tested live in Hindi with computer-made speech: "haan" saves, "nahi", "hmm" and silence do not. Not tested with a real person, on a phone, on a loudspeaker, in a noisy shop or in the other languages |
 | Content Studio: how-to video dubbed from Hindi into ten languages | Done, through the Dubbing API. Each dub was turned back into text and says ₹500, the right name and the right word for yes. Not heard by native speakers, not tried on an iPhone |
+| Content Studio: a 15-second video on fixing a wrong amount, "150 nahi 180", dubbed into the same ten languages | Done, through the Dubbing API. Each dub was turned back into text and says "not 150, 180" and the right word for yes. Telugu needed three tries. Not heard by native speakers |
 
 ## Sarvam products and where they are used
 
@@ -65,7 +66,7 @@ All of these ran live with the real key.
 | Voice Agents | `galla/providers/agent.py`, `web/src/live.ts` | `tests/test_live_call.py` |
 | Sarvam Translate | `translate` in `galla/providers/sarvam.py`, checked by `galla/understand/reading.py` | `tests/test_reading.py`, `scripts/try_translate.py` |
 | Sarvam Cowork | `galla/api/mcp.py`, not run in Cowork yet | `tests/test_mcp.py` |
-| Content Studio (Dubbing API) | `scripts/dub_howto.py`, `web/public/howto/` | Each dub was turned back into text and checked by hand |
+| Content Studio (Dubbing API) | `content_studio/dubbing_api.py`, `web/public/howto/` | Each dub was turned back into text and checked by hand |
 
 ## Reading a message in your own language
 
