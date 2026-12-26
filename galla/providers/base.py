@@ -35,6 +35,10 @@ class Provider(Protocol):
         """For each sentence: which way money or goods moved, and how sure. None: no opinion."""
         ...
 
+    def entry_types(self, sentences: list[str]) -> list[tuple[str, float] | None]:
+        """For each sentence: which of a few entry types fits, and how sure. None: no opinion."""
+        ...
+
     def read_bill(self, file: bytes, mime: str, pages: int, once: str) -> Bill:
         """`once` is the same for a file that is sent again, so it is read and paid for once."""
         ...

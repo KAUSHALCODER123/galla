@@ -17,7 +17,11 @@ const WORDS = {
   settings: ["Settings", "सेटिंग", "Settings"],
   language: ["Bhasha", "भाषा", "Language"],
 
-  pitch: ["Kal kitna paisa chahiye, aaj raat pata karein.", "कल कितना पैसा चाहिए, आज रात पता करें।", "Know tonight how much money you need tomorrow."],
+  pitch: [
+    "Khata app batate hain kya hua. Galla batata hai kal kitna kam padega, aur sabse pehle kisse maangna hai.",
+    "खाता ऐप बताते हैं क्या हुआ। गल्ला बताता है कल कितना कम पड़ेगा, और सबसे पहले किससे माँगना है।",
+    "Khata apps tell you what happened. Galla tells you how much you will be short tomorrow, and who to ask first.",
+  ],
   try_demo: ["Chalti dukaan dekhein", "चलती दुकान देखें", "See a running shop"],
   demo_note: ["Banaye hue naam aur paisa. Aapki awaaz aur bill Sarvam AI padhta hai.", "बनाए हुए नाम और पैसा। आपकी आवाज़ और बिल Sarvam AI पढ़ता है।", "Made-up names and money. Sarvam AI reads your voice and bills."],
   start_empty: ["Apni dukaan shuru karein", "अपनी दुकान शुरू करें", "Start my own shop"],

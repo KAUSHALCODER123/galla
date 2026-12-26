@@ -1,4 +1,4 @@
-import { people, percent, plain, report, sums, type Row } from "../report";
+import { people, percent, plain, report, sums, without, type Row } from "../report";
 
 /** Public, and in English: it is for people judging Galla, not for the shopkeeper. */
 export default function ReportScreen() {
@@ -33,6 +33,8 @@ export default function ReportScreen() {
         <p className="small">For "saved without a clear yes" we answered every ready card with "hmm", "achha", "ruko", "pata nahi" and silence.</p>
       </section>
 
+      <Compared />
+
       <section>
         <h2>What went wrong</h2>
         <p>{failed.length} of {all.total} sentences. In {all.wrong} the card was wrong, for example because a product name was misheard. {all.missed} gave no card at all. In the others Galla asked a question it should not have needed, which costs the shopkeeper a few seconds.</p>
@@ -47,7 +49,8 @@ export default function ReportScreen() {
           <li>"Bank se teen hazaar nikale" was once read as money taken for home. Fixed.</li>
           <li>Speech recognition writes "paune do sau" as "पौने 200". Our code reads that as ₹175. The model said ₹199, so Galla asks.</li>
           <li>Everyday phrases such as "de gaye", "chuka diya" and "le gayi" made Galla ask which way the money went. We taught it those, and then "thama diye" and "maal utra". There will always be more, so the new sentences score lower.</li>
-          <li>We wrote new sentences four times, and never fixed anything for a set before scoring it. The first two sets scored 13 of 24 and the third 16 of 24. This one scored {fresh.right} of {fresh.total}.</li>
+          <li>We wrote new sentences five times, and never fixed anything for a set before scoring it. The first two sets scored 13 of 24, the third 16 and the fourth 14. The fifth is made of sentences where the kind of entry is easy to get wrong. It scored {fresh.right} of {fresh.total}.</li>
+          <li>Cash paid to a supplier was shown as a discount, and in an earlier run money sent online was shown as an old balance. Neither of those moves money, so when the words say "nakad" or "online" Galla now drops that reading. We fixed this after the run, so the numbers above don't include it.</li>
           <li>"Sabun ki aakhri peti khul gayi" was shown as finished. It means the last box is open, so now it says running low.</li>
           <li>A cheque was shown as cash in hand. Now it goes to the bank side, and the card says to count on it only once the bank has the money.</li>
           <li>With "Oats" in the shop's own list, speech recognition heard "diaper" as Oats. We no longer send it one-word items.</li>
@@ -81,6 +84,41 @@ export default function ReportScreen() {
       </details>
       <a className="button main wide" href="/">Try Galla</a>
     </main>
+  );
+}
+
+function Compared() {
+  const asked = report.rows.filter((r) => r.prism);
+  const changed = asked.filter((r) => r.without?.got !== r.got);
+  const fresh = report.rows.filter((r) => r.group === "new");
+  const line = (name: string, of: (rows: Row[]) => number | string) =>
+    <tr><th>{name}</th><td>{of(without(report.rows))}</td><td>{of(report.rows)}</td></tr>;
+  return (
+    <section>
+      <h2>With and without Prism choosing the kind of entry</h2>
+      <p>Sometimes Galla can't tell if the words mean udhaar, a payment or something else. Sarvam Prism then chooses between seven kinds. Galla uses the choice only if Prism is at least 95% sure and our own rules agree. Otherwise it asks the shopkeeper, as before. Prism never sets an amount and never saves anything.</p>
+      <p>We scored the same {report.rows.length} recordings both ways, on the same answers from the other models. Prism was asked about {asked.length} of them, and the result changed in {changed.length}. An earlier run the same evening asked Prism in fewer cases and was also the same both ways: 168 right and 3 wrong. So the step has not helped yet. We keep it because wrong cards did not go up.</p>
+      <table>
+        <thead><tr><th>What we counted</th><th>Without</th><th>With</th></tr></thead>
+        <tbody>
+          {line("Wrong card shown without asking", (rows) => sums(rows).wrong)}
+          {line("Card fully right", (rows) => sums(rows).right)}
+          {line("Question that was not needed", (rows) => rows.filter((r) => r.result === "asked").length)}
+          {line("No card", (rows) => sums(rows).missed)}
+          {line(`Card fully right, of the ${fresh.length} new sentences`, (rows) => sums(rows.filter((r) => r.group === "new")).right)}
+        </tbody>
+      </table>
+      <details><summary>The {asked.length} sentences Prism was asked about</summary>
+        <ul className="list tested">
+          {asked.map((r) => (
+            <li key={r.n}>
+              <b lang={r.lang}>{r.said}</b>
+              <small>Should be: {plain(r.want)}<br />Prism: {r.prism?.map((p) => plain(p).replace(/ (0\.\d+|1\.00)$/, (_, sure: string) => `, ${Math.floor(Number(sure) * 100)}% sure`)).join(" + ")}<br />Without: {plain(r.without?.got ?? "")}<br />With: {plain(r.got)}</small>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </section>
   );
 }
 

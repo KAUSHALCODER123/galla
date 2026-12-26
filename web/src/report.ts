@@ -6,6 +6,8 @@ export type Row = {
   n: number; lang: string; group: string; noise: boolean; said: string; heard: string;
   want: string; got: string; result: string; seconds: number;
   hearing: number; // the part of `seconds` spent in speech to text
+  prism?: string[]; // what Prism chose, when the type of entry was unsure
+  without?: { result: string; got: string }; // the same words, scored without that step
 };
 export type Call = { about: string; result: string; talk: string[][] };
 export const report: { day: string; rows: Row[]; yes: { replies: number; saved: number }; calls: Call[] } = data;
@@ -26,6 +28,9 @@ export function sums(rows: Row[]) {
 }
 
 export const percent = (part: number, whole: number) => `${Math.round((100 * part) / whole)}%`;
+
+/** The same rows, as they came out without Prism choosing the type. */
+export const without = (rows: Row[]): Row[] => rows.map((r) => ({ ...r, ...r.without }));
 
 /** "credit_sale Ramesh 2500 due=2026-12-25" as a person would write it. */
 export function plain(short: string): string {

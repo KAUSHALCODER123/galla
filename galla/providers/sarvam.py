@@ -13,7 +13,7 @@ from pydantic import BaseModel, ValidationError
 from ..understand.bill import Bill, BillKind
 from ..understand.heard import Heard
 from ..understand.message import Message
-from ..understand.second_opinion import MOVEMENTS
+from ..understand.second_opinion import MOVEMENTS, TYPES
 from .base import ProviderDown
 
 BASE = "https://api.sarvam.ai"
@@ -298,14 +298,20 @@ class Sarvam:
             raise ProviderDown("unreadable reply") from error
 
     def movements(self, sentences: list[str]) -> list[tuple[str, float] | None]:
+        return self._choose(sentences, "What moved, and which way?", {name: about for name, (_, about) in MOVEMENTS.items()})
+
+    def entry_types(self, sentences: list[str]) -> list[tuple[str, float] | None]:
+        return self._choose(sentences, "What happened?", TYPES)
+
+    def _choose(self, sentences: list[str], ask: str, criteria: dict[str, str]) -> list[tuple[str, float] | None]:
+        """Sarvam Prism picks one of `criteria` for each sentence and says how sure it is."""
         if not sentences:
             return []
         self._charge(1)
-        criteria = {name: meaning for name, (_, meaning) in MOVEMENTS.items()}
         questions = {
             f"s{i}": {
                 "type": "choice",
-                "instructions": f'The shopkeeper said: "{sentence}". What moved, and which way?',
+                "instructions": f'The shopkeeper said: "{sentence}". {ask}',
                 "criteria": criteria,
             }
             for i, sentence in enumerate(sentences)
@@ -318,7 +324,7 @@ class Sarvam:
         for i in range(len(sentences)):
             reply = body.get("answers", {}).get(f"s{i}", {})
             choice = reply.get("choice")
-            found.append((choice, float(reply["probabilities"][choice])) if choice in MOVEMENTS else None)
+            found.append((choice, float(reply["probabilities"][choice])) if choice in criteria else None)
         return found
 
     def read_bill(self, file: bytes, mime: str, pages: int, once: str) -> Bill:

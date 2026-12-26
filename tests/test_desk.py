@@ -14,6 +14,8 @@ from galla.api.session import Services
 from galla.core.entries import EntryType, Pot, effect
 from galla.providers.base import ProviderDown
 from galla.store.shop import NewEntry
+from galla.understand import rules
+from galla.understand.heard import Heard, HeardEntry, Intent
 
 from .conftest import Clock
 from .helpers import answer, balance, confirm, only_card, person_id, say, write
@@ -137,7 +139,7 @@ def test_when_sarvam_is_down_typing_still_works(demo: TestClient, services: Serv
     def down(*_: object) -> None:
         raise ProviderDown("test")
 
-    for name in ("understand", "movements", "transcribe", "speak"):
+    for name in ("understand", "movements", "entry_types", "transcribe", "speak"):
         monkeypatch.setattr(services.provider, name, down)
     write(demo, CREDIT)
     assert balance(demo, "Ramesh") == 3000
@@ -154,6 +156,57 @@ def test_prism_disagreeing_means_a_question(demo: TestClient, services: Services
     assert only_card(demo, CREDIT)["question"] is None  # the model and our rules agree, and Prism is unsure
     monkeypatch.setattr(services.provider, "movements", lambda sentences: [("goods_went_out", 0.97)] * len(sentences))
     assert only_card(demo, CREDIT)["question"] is None
+
+
+PAID = "Sunita ne 500 diya"
+
+
+def heard_as(words: str, model: str) -> Heard:
+    read = rules.understand(words)
+    read.entries[0].type = model  # type: ignore[assignment]
+    return read
+
+
+@pytest.mark.parametrize("choice, model, asks", [
+    (("payment_received", 0.97), "unclear", None),
+    (("payment_received", 0.94), "unclear", "type"),  # not sure enough
+    (("credit_sale", 0.99), "unclear", "type"),  # our rules read a payment
+    (None, "unclear", "type"),
+    (("payment_received", 0.97), "credit_sale", None),  # the model disagreed with our rules, and Prism sided with the rules
+    (("credit_sale", 0.99), "credit_sale", "type"),
+])
+def test_an_unsure_type_needs_prism_and_our_rules(
+    demo: TestClient, services: Services, monkeypatch: pytest.MonkeyPatch,
+    choice: tuple[str, float] | None, model: str, asks: str | None,
+) -> None:
+    monkeypatch.setattr(services.provider, "understand", lambda words: heard_as(words, model))
+    monkeypatch.setattr(services.provider, "entry_types", lambda sentences: [choice] * len(sentences))
+    card = only_card(demo, PAID)
+    assert (card["question"] or {}).get("id") == asks
+    assert balance(demo, "Sunita") == 2000  # nothing is saved without a yes
+
+
+@pytest.mark.parametrize("words, model, asks", [
+    ("गुप्ता जी के खाते में 2000 online डाल दिए", "opening_balance", None),  # our rules read a payment, and so does Prism
+    ("गुप्ता जी का हिसाब 3000 कम किया, नकद देकर", "discount_given", "type"),
+    ("Gupta ji ka purana 2000 udhaar hai", "opening_balance", None),  # no money moved, so nothing to doubt
+])
+def test_money_that_moved_is_not_an_old_balance_or_a_discount(
+    demo: TestClient, services: Services, monkeypatch: pytest.MonkeyPatch, words: str, model: str, asks: str | None,
+) -> None:
+    rupees = 3000 if "3000" in words else 2000
+    entry = HeardEntry(type=EntryType(model), party_text="Gupta ji", amount_text=str(rupees), amount_rupees=rupees,
+                       side="shop_owes_them", source_words=words)
+    monkeypatch.setattr(services.provider, "understand", lambda _: Heard(intent=Intent.RECORD, entries=[entry]))
+    monkeypatch.setattr(services.provider, "entry_types", lambda sentences: [("supplier_paid", 0.97)] * len(sentences))
+    assert (only_card(demo, words)["question"] or {}).get("id") == asks
+
+
+def test_prism_cannot_overrule_the_khata(demo: TestClient, services: Services, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Kavita owes nothing, so her 500 may be an advance or a loan. Only the shopkeeper knows."""
+    monkeypatch.setattr(services.provider, "understand", lambda words: heard_as(words, "unclear"))
+    monkeypatch.setattr(services.provider, "entry_types", lambda sentences: [("payment_received", 0.99)] * len(sentences))
+    assert only_card(demo, "Kavita ne 500 diya")["question"]["id"] == "type"
 
 
 def test_voice_note(demo: TestClient) -> None:

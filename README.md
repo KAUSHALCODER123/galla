@@ -1,10 +1,12 @@
 # Galla
 
-A voice helper for small Indian shopkeepers. (A galla is a shop's cash box.) They tell it what happened, and it tells them how much money they need tomorrow, how much they have, and who to ask first.
+**Khata apps tell you what happened. Galla tells you how much you will be short tomorrow, and who to ask first.**
+
+It is a voice helper for small Indian shopkeepers. (A galla is a shop's cash box.) They say what happened, check a card and say "haan".
 
 **[Watch the demo, 89 seconds](https://galla-oht34plyjq-el.a.run.app/howto/demo.mp4)**. Filmed on the live app at phone size. The shop's data is made up and the shopkeeper's voice is computer-made. Four waits are cut, and each cut says so on the screen.
 
-**[How often is Galla right?](https://galla-oht34plyjq-el.a.run.app/report)** Our test report, with every failure. In the last run it got 146 of 162 spoken sentences right, asked a question it did not need to ask 13 times, missed 1, and showed 2 wrong cards. Nothing was saved without a yes. The voices are computer-made.
+**[How often is Galla right?](https://galla-oht34plyjq-el.a.run.app/report)** Our test report, with every failure. In the last run it got 173 of 186 spoken sentences right, asked a question it did not need to ask 11 times, and showed 2 wrong cards. Nothing was saved without a yes. We had already fixed Galla on 162 of those sentences, so look at the 24 new, harder ones: 14 right, 8 needless questions, 2 wrong. The voices are computer-made.
 
 **Try it: https://galla-oht34plyjq-el.a.run.app** No login. Tap "Chalti dukaan dekhein" for a shop with made-up data. It opens on tomorrow's shortfall: ₹4,000 short, and who to ask.
 
@@ -24,6 +26,19 @@ Being built for the Sarvam Year-End Hackathon 2026, "Save More Money" track.
 These are screenshots of the running app with made-up names and money.
 
 [A 15-second recording of one entry](https://galla-oht34plyjq-el.a.run.app/howto/one-entry.mp4), filmed on the live link: speak, check the card, tap haan. The shopkeeper's voice in it is computer-made.
+
+## How knowing one day early saves money
+
+A shop can sell well all week and still not have the cash when the supplier comes. If the shopkeeper finds out at the counter, few choices are left. One evening earlier, there are more:
+
+- **Ask for their own money first.** Customers owe the shop udhaar. Asking tonight can bring some of it in by tomorrow. That money costs nothing, while a rushed loan usually costs interest.
+- **Talk to the supplier before the date.** It is easier to ask for two more days, or offer part of the payment, before the money is due. That can avoid a late charge or a stopped delivery.
+- **Hold back a new order.** Money put into stock tonight can't pay tomorrow's bill. When the shop is short, slow items can wait.
+- **Lose less udhaar.** An old due that nobody asks about is easy to forget. Galla brings up the ones that matter for tomorrow.
+
+In the demo shop, ₹10,000 is due tomorrow and the box has ₹6,000. Galla says ₹4,000 is short and names the two customers to ask. The shopkeeper does the asking. Galla never contacts a customer.
+
+We have not measured how much a real shop saves. That needs real shopkeepers using it, and we have none yet.
 
 ## What works today
 
@@ -61,10 +76,25 @@ These are screenshots of the running app with made-up names and money.
 | Token Factory (Gemma 4) | Reads the words only when Sarvam 105B fails or takes over 8 seconds | `understand` in [galla/providers/sarvam.py](galla/providers/sarvam.py) |
 | Content Studio (Dubbing API) | The voice in the 20-second how-to video, dubbed from Hindi into ten languages. [Files below](#what-content-studio-made) | [scripts/dub_howto.py](scripts/dub_howto.py), [web/public/howto/](web/public/howto) |
 | Voice Agents | Holds the evening check as a live call: hears the shopkeeper and says Galla's reply about a second later. [How it is kept honest](#the-live-call) | [galla/providers/agent.py](galla/providers/agent.py), [web/src/live.ts](web/src/live.ts) |
-| Sarvam Prism | Second opinion on whether money came in or went out | `movements` in [galla/providers/sarvam.py](galla/providers/sarvam.py), [galla/understand/second_opinion.py](galla/understand/second_opinion.py) |
+| Sarvam Prism | Second opinion on whether money came in or went out. When the kind of entry is still unsure, it chooses between seven kinds. [Did it help?](#did-prism-help) | `movements` and `entry_types` in [galla/providers/sarvam.py](galla/providers/sarvam.py), [galla/understand/second_opinion.py](galla/understand/second_opinion.py) |
 | Bulbul v4 Flash | Reads cards and answers aloud, with a voice for each language | `speak` in [galla/providers/sarvam.py](galla/providers/sarvam.py) |
 | Dictate | Splits a recording of the whole day into one line for each thing that happened | `split_day` in [galla/providers/sarvam.py](galla/providers/sarvam.py) |
 | Document AI Extract | Reads a photo or PDF of a bill, loan paper or bank statement into draft entries | `read_bill` in [galla/providers/sarvam.py](galla/providers/sarvam.py) |
+
+### Did Prism help?
+
+When Galla can't tell what kind of entry it heard, it asks Prism to choose between udhaar given, payment received, supplier paid, loan repaid, customer return, supplier return and expense. Galla uses the answer only if Prism is at least 95% sure and our own rules read the same kind. Otherwise it asks the shopkeeper. Prism never sets an amount and never saves anything.
+
+We scored the same 186 recordings with and without this step, on the same answers from the other models:
+
+| | Without | With |
+|---|---|---|
+| Wrong card | 2 | 2 |
+| Card fully right | 173 | 173 |
+| Question that was not needed | 11 | 11 |
+| Fully right, of the 24 new sentences | 14 | 14 |
+
+So far it has not helped. Prism was asked 9 times. It was at least 95% sure twice, and both times our own rules had not read the same kind, so Galla asked. An earlier run, which asked Prism in fewer cases, was also the same both ways: 168 right and 3 wrong. We keep the step because wrong cards did not go up. Every sentence is in the [test report](https://galla-oht34plyjq-el.a.run.app/report).
 
 ### The live call
 
@@ -136,7 +166,7 @@ Then, in a second terminal:
 .venv/Scripts/python -m pytest -q
 ```
 
-The voice test speaks the 162 sentences in [tests/voice_set.txt](tests/voice_set.txt) to the real Sarvam APIs and holds 10 evening calls. It needs your key and the database running, costs about ₹45 and takes about 6 minutes, or longer on a slow connection. The results go to the [test report](https://galla-oht34plyjq-el.a.run.app/report):
+The voice test speaks the 186 sentences in [tests/voice_set.txt](tests/voice_set.txt) to the real Sarvam APIs and holds 10 evening calls. It needs your key and the database running, costs about ₹50 and takes about 7 minutes, or longer on a slow connection. The results go to the [test report](https://galla-oht34plyjq-el.a.run.app/report):
 
 ```bash
 .venv/Scripts/python -X utf8 scripts/voice_test.py

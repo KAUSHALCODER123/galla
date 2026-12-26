@@ -43,6 +43,9 @@ class MockSarvam:
     def movements(self, sentences: list[str]) -> list[tuple[str, float] | None]:
         return [None for _ in sentences]
 
+    def entry_types(self, sentences: list[str]) -> list[tuple[str, float] | None]:
+        return [None for _ in sentences]
+
     def read_bill(self, file: bytes, mime: str, pages: int, once: str) -> Bill:
         return SAMPLE_BILL
 

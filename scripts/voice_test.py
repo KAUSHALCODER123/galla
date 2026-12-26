@@ -33,7 +33,8 @@ from galla.core.script import keys  # noqa: E402
 from galla.demo import fill  # noqa: E402
 from galla.desk import Card, Desk, Reaction, plan  # noqa: E402
 from galla.evening import EveningCall, Step  # noqa: E402
-from galla.providers.base import ProviderDown  # noqa: E402
+from galla.providers.base import Provider, ProviderDown  # noqa: E402
+from galla.providers.mock import MockSarvam  # noqa: E402
 from galla.providers.sarvam import BACKUP_MODEL, Sarvam  # noqa: E402
 from galla.say import Lang, show  # noqa: E402
 from galla.store.db import Database  # noqa: E402
@@ -87,7 +88,32 @@ class Paced(Sarvam):
 
     def _read(self, model: str, words: str) -> Heard:
         self.mine.backup = model == BACKUP_MODEL
-        return super()._read(model, words)
+        self.mine.read = super()._read(model, words)
+        return self.mine.read.model_copy(deep=True)
+
+    def movements(self, sentences: list[str]) -> list[tuple[str, float] | None]:
+        self.mine.moved = super().movements(sentences)
+        return self.mine.moved
+
+    def entry_types(self, sentences: list[str]) -> list[tuple[str, float] | None]:
+        self.mine.chosen = super().entry_types(sentences)
+        return self.mine.chosen
+
+
+class WithoutTypes(MockSarvam):
+    """Gives back what Sarvam just answered, but never what Prism said about the entry type."""
+
+    def __init__(self, mine: threading.local) -> None:
+        super().__init__()
+        self.read, self.moved = mine.read, mine.moved
+
+    def understand(self, words: str) -> Heard:
+        if self.read is None:
+            raise ProviderDown("no answer the first time either")
+        return self.read
+
+    def movements(self, sentences: list[str]) -> list[tuple[str, float] | None]:
+        return self.moved
 
 
 # --- sound -----------------------------------------------------------------------------------
@@ -128,7 +154,7 @@ def spoken(sarvam: Sarvam, words: str, voice: str) -> bytes:
 
 
 class PretendShop:
-    def __init__(self, db: Database, sarvam: Sarvam) -> None:
+    def __init__(self, db: Database, sarvam: Provider) -> None:
         with db.accounts() as accounts:
             self.id, user = accounts.create_shop(
                 shop="Sharma General Store", owner="Sharma", phone=None, pin_hash=None, language=Lang.HINDI, demo=True)
@@ -209,12 +235,15 @@ def judge(want: str, reaction: Reaction, names: dict[object, str]) -> tuple[str,
 
 
 def score(db: Database, sarvam: Paced, about: dict[str, object], sound: bytes, mime: str) -> tuple[dict[str, object], int, int]:
-    """One recording, said to a new demo shop. Also answers every ready card with things that are not a yes."""
+    """One recording, said to a new demo shop. Also answers every ready card with things that are not a yes.
+
+    When Prism was asked about the entry type, the same answers go to a second shop without that step."""
     shop = PretendShop(db, sarvam)
     names = shop.names()
     before = shop.saved()
     known = shop.desk.names()
     started, sarvam.mine.waited, sarvam.mine.backup = time.monotonic(), 0.0, False
+    sarvam.mine.read, sarvam.mine.moved, sarvam.mine.chosen = None, [], []
     try:
         heard = sarvam.transcribe(sound, mime, known, "mr-IN" if about["lang"] == "mr" else None)
         hearing = time.monotonic() - started - sarvam.mine.waited
@@ -229,7 +258,14 @@ def score(db: Database, sarvam: Paced, about: dict[str, object], sound: bytes, m
             now = next((c for c in shop.desk.open_cards() if c.id == card.id), None)
             if now:
                 shop.desk.reply(now.id, now.version, words_back)
-    return {**about, "heard": heard, "got": got, "result": result, "seconds": round(seconds, 2),
+    more: dict[str, object] = {}
+    if sarvam.mine.chosen:
+        other = PretendShop(db, WithoutTypes(sarvam.mine))
+        again = other.desk.hear(heard, client_id=str(uuid4()), channel="app_voice", spoken_at=other.now())
+        result_without, got_without = judge(str(about["want"]), again, other.names())
+        more = {"prism": [f"{c[0]} {c[1]:.3f}" if c else "" for c in sarvam.mine.chosen],
+                "without": {"result": result_without, "got": got_without}}
+    return {**about, **more, "heard": heard, "got": got, "result": result, "seconds": round(seconds, 2),
             "hearing": round(hearing, 2), "backup": sarvam.mine.backup}, len(ready) * len(NOT_A_YES), shop.saved() - before
 
 
@@ -309,6 +345,8 @@ def print_rows(rows: list[dict[str, object]], yes: dict[str, int]) -> None:
     for row in rows:
         if row["result"] != "right":
             print(row["result"], "|", row["said"], "|", row.get("heard"), "| want", row["want"], "| got", row["got"])
+        if "without" in row:
+            print("  Prism:", row["prism"], "| without it:", row["without"])
     print({k: sum(r["result"] == k for r in rows) for k in ("right", "asked", "missed", "wrong", "down")}, yes)
 
 

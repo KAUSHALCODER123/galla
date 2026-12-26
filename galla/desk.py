@@ -32,7 +32,7 @@ from .understand.correction import Correction, is_remove, read_correction
 from .understand.first_names import read_names
 from .understand.heard import Heard, HeardQuestion, Intent, QuestionKind
 from .understand.lines import BoughtItem, CountLine, Draft, DueLine, EntryLine, Line, PartyRef, StockLine, to_drafts
-from .understand.second_opinion import check_with_prism, check_with_rules, wants_opinion
+from .understand.second_opinion import check_with_prism, check_with_rules, doubt_when_money_moved, settle_type, wants_opinion
 from .understand.settle import Facts, Person, Question
 from .understand.statement import to_papers
 
@@ -707,7 +707,10 @@ class Desk:
         except ProviderDown:
             heard = rules.understand(words)
         drafts = to_drafts(heard, words, spoken_at)
-        entries = [line for d in drafts for line in d.lines if isinstance(line, EntryLine) and wants_opinion(line)]
+        lines = [line for d in drafts for line in d.lines if isinstance(line, EntryLine)]
+        for line in lines:
+            doubt_when_money_moved(line)
+        entries = [line for line in lines if wants_opinion(line)]
         agreed = [check_with_rules(line) for line in entries]
         unsure = [(line, same) for line, same in zip(entries, agreed, strict=True) if line.type]
         try:
@@ -717,6 +720,14 @@ class Desk:
         for (line, same), opinion in zip(unsure, opinions, strict=False):
             if opinion:
                 check_with_prism(line, *opinion, agreed=same)
+        no_type = [line for line in lines if line.type is None and not line.could_be]
+        try:
+            choices = self._provider.entry_types([line.source_words or words for line in no_type])
+        except ProviderDown:
+            choices = []  # the shopkeeper is asked, as before
+        for line, choice in zip(no_type, choices, strict=False):
+            if choice:
+                settle_type(line, *choice)
         return heard, drafts
 
     # cards

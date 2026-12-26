@@ -1,6 +1,7 @@
 """Our side of the Sarvam calls, against a fake server. `python -m galla live` runs the real ones."""
 import json
 from collections.abc import Callable
+from typing import Any
 
 import httpx
 import pytest
@@ -87,7 +88,7 @@ def test_over_the_daily_limit_nothing_is_sent() -> None:
     client = sarvam(never, limit)
     calls: list[Callable[[], object]] = [
         lambda: client.transcribe(b"x", "audio/wav", [], None), lambda: client.understand("x"),
-        lambda: client.movements(["x"]), lambda: client.speak("x", "hi-IN"),
+        lambda: client.movements(["x"]), lambda: client.entry_types(["x"]), lambda: client.speak("x", "hi-IN"),
     ]
     for call in calls:
         with pytest.raises(ProviderDown, match="daily limit"):
@@ -98,6 +99,20 @@ def test_prism_answers_we_do_not_know_are_dropped() -> None:
     answers = {"s0": {"choice": "goods_went_out", "probabilities": {"goods_went_out": 0.9}}, "s1": {"choice": "surprise"}}
     client = sarvam(lambda request: httpx.Response(200, json={"answers": answers}))
     assert client.movements(["a", "b"]) == [("goods_went_out", 0.9), None]
+
+
+def test_prism_may_choose_only_between_seven_entry_types() -> None:
+    asked = list[dict[str, Any]]()
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(json.loads(request.content))
+        return httpx.Response(200, json={"answers": {
+            "s0": {"choice": "expense", "probabilities": {"expense": 0.97}},
+            "s1": {"choice": "loan_taken", "probabilities": {"loan_taken": 0.99}}}})
+
+    assert sarvam(answer).entry_types(["a", "b"]) == [("expense", 0.97), None]
+    assert set(asked[0]["questions"]["s0"]["criteria"]) == {
+        "credit_sale", "payment_received", "supplier_paid", "loan_repaid", "customer_return", "supplier_return", "expense"}
 
 
 def test_bulbul_reads_the_whole_sentence_in_the_shops_language() -> None:
