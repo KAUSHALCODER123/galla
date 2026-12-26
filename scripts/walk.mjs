@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { chromium } from "playwright-core";
 import { python } from "./python.mjs";
 
-const PORT = 8013;
+const PORT = Number(process.env.GALLA_WALK_PORT ?? 8013);
 const url = `http://127.0.0.1:${PORT}`;
 const api = spawn(python, ["-m", "uvicorn", "galla.main:app", "--port", String(PORT), "--log-level", "warning"], {
   stdio: "inherit", env: { ...process.env, MOCK_SARVAM: "true" },

@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import net from "node:net";
 import EmbeddedPostgres from "embedded-postgres";
 
-const PORT = 54329;
+const PORT = Number(process.env.GALLA_PG_PORT ?? 54329); // another one lets two checkouts run side by side
 
 export function isUp() {
   return new Promise((resolve) => {

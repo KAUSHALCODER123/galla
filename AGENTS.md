@@ -49,6 +49,9 @@ web/               React app (Vite, TypeScript). Talks to the API only through s
 | `npm run check` | Everything CI runs. Must pass before every commit |
 | `.venv/Scripts/python -m galla say "Ramesh ko dhai hazaar ka saman diya"` | See how a sentence is understood |
 
+Two checkouts at once: give the second its own ports, or their tests delete each other's databases. Set `GALLA_PG_PORT=54331`,
+`GALLA_WALK_PORT=8014` and `DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54331/galla`, and keep `npm run db` running.
+
 On macOS and Linux the Python path is `.venv/bin/python`.
 
 ## How to work
