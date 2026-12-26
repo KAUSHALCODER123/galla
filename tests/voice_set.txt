@@ -146,28 +146,54 @@ hi | गल्ले के तीन हज़ार बैंक में ज
 mr | सुनीताकडून आठशे रुपये मिळाले | payment_received Sunita 800
 mr | रमेशने सहाशे रुपयांचं सामान उधार नेलं | credit_sale Ramesh 600
 mr | गुप्तांचे चार हजार रुपये देऊन टाकले | supplier_paid Gupta 4000
-# The fourth set, written after those fixes and scored before anything in Galla was changed for them.
-hi+ | सुनीता के घर चार सौ बीस का राशन पहुँचा दिया, पैसे बाद में देगी | credit_sale Sunita 420
-hi+ | इमरान ने उधार में से तीन सौ चुकता किए | payment_received Imran 300
-hi+ | रमेश पूरा हिसाब साफ कर गया, ढाई हज़ार दिए | payment_received Ramesh 2500
-hi+ | गुप्ता जी का लड़का चार हज़ार ले गया पुराने हिसाब के | supplier_paid Gupta 4000
-hi+ | पानी वाले को तीन सौ दे दिए | expense - 300
-hi+ | सुरेश का एक हज़ार लौटा दिया | loan_repaid Suresh 1000
-hi+ | गुप्ता जी के खाते में दो हज़ार ऑनलाइन डाल दिए | supplier_paid Gupta 2000 bank
-hi+ | माचिस के पैकेट खत्म होने वाले हैं | running_low माचिस
-hi+ | कोलगेट बस एक पीस बचा है | running_low Colgate कोलगेट
-hi+ | दही खट्टा हो गया, फेंकना पड़ा | expired दही
-hi+ | घर की गैस के लिए ग्यारह सौ गल्ले से उठाए | owner_took - 1100
-hi+ | मज़दूर को ढाई सौ दिए सामान उतारने के | expense - 250
-hi+ | सुनीता अगले मंगलवार को आठ सौ देगी | ask due
-hi+ | कल दुकान बंद थी | nothing
-hi+ | इमरान को दो सौ का रिचार्ज कर दिया उधार में | credit_sale Imran 200
-hi+ | फोनपे पर सुनीता के ढाई सौ आए | payment_received Sunita 250 bank
-hi+ | गुप्ता जी के यहाँ से अठारह सौ का तेल लिया, नकद दिया | purchase_cash - 1800
-hi+ | सुनीता ने तीन सौ का आटा वापस कर दिया, उसके हिसाब से काट दो | customer_return Sunita 300
-hi+ | गुप्ता जी का कितना देना बाकी है? | say 8,000
-hi+ | Gave Imran goods worth six hundred on credit | credit_sale Imran 600
-hi+ | Paid Gupta ji one thousand by UPI | supplier_paid Gupta 1000 bank
-mr+ | कविताला अडीचशे रुपयांचा किराणा उधार दिला | credit_sale Kavita 250
-mr+ | दुकानाचं वीज बिल बाराशे भरलं | expense - 1200
-mr+ | साबण संपत आला आहे | running_low साबण
+# The fourth set, written after those fixes. 14 were right. Galla was then taught from these too.
+hi | सुनीता के घर चार सौ बीस का राशन पहुँचा दिया, पैसे बाद में देगी | credit_sale Sunita 420
+hi | इमरान ने उधार में से तीन सौ चुकता किए | payment_received Imran 300
+hi | रमेश पूरा हिसाब साफ कर गया, ढाई हज़ार दिए | payment_received Ramesh 2500
+hi | गुप्ता जी का लड़का चार हज़ार ले गया पुराने हिसाब के | supplier_paid Gupta 4000
+hi | पानी वाले को तीन सौ दे दिए | expense - 300
+hi | सुरेश का एक हज़ार लौटा दिया | loan_repaid Suresh 1000
+hi | गुप्ता जी के खाते में दो हज़ार ऑनलाइन डाल दिए | supplier_paid Gupta 2000 bank
+hi | माचिस के पैकेट खत्म होने वाले हैं | running_low माचिस
+hi | कोलगेट बस एक पीस बचा है | running_low Colgate कोलगेट
+hi | दही खट्टा हो गया, फेंकना पड़ा | expired दही
+hi | घर की गैस के लिए ग्यारह सौ गल्ले से उठाए | owner_took - 1100
+hi | मज़दूर को ढाई सौ दिए सामान उतारने के | expense - 250
+hi | सुनीता अगले मंगलवार को आठ सौ देगी | ask due
+hi | कल दुकान बंद थी | nothing
+hi | इमरान को दो सौ का रिचार्ज कर दिया उधार में | credit_sale Imran 200
+hi | फोनपे पर सुनीता के ढाई सौ आए | payment_received Sunita 250 bank
+hi | गुप्ता जी के यहाँ से अठारह सौ का तेल लिया, नकद दिया | purchase_cash - 1800
+hi | सुनीता ने तीन सौ का आटा वापस कर दिया, उसके हिसाब से काट दो | customer_return Sunita 300
+hi | गुप्ता जी का कितना देना बाकी है? | say 8,000
+hi | Gave Imran goods worth six hundred on credit | credit_sale Imran 600
+hi | Paid Gupta ji one thousand by UPI | supplier_paid Gupta 1000 bank
+mr | कविताला अडीचशे रुपयांचा किराणा उधार दिला | credit_sale Kavita 250
+mr | दुकानाचं वीज बिल बाराशे भरलं | expense - 1200
+mr | साबण संपत आला आहे | running_low साबण
+# The fifth set, written on 26 December before Prism was asked about the entry type, and scored before any other change.
+# It is made of sentences where the type is easy to get wrong: goods sent back, payments by somebody else, loans.
+hi+ | सुनीता ने दो सौ का सामान लौटाया, उसके खाते से कम कर दो | customer_return Sunita 200
+hi+ | रमेश सौ रुपये का बिस्कुट वापस दे गया, उधार में से घटा दो | customer_return Ramesh 100
+hi+ | गुप्ता जी को पाँच सौ का खराब माल वापस भेज दिया | supplier_return Gupta 500
+hi+ | एक्सपायर चिप्स गुप्ता जी को लौटा दिए, साढ़े तीन सौ के | supplier_return Gupta 350
+hi+ | इमरान का लड़का दो सौ दे गया | payment_received Imran 200
+hi+ | सुनीता के पति आठ सौ थमा गए | payment_received Sunita 800
+hi+ | रमेश के घर साढ़े छह सौ का राशन गया, पैसे बाकी हैं | credit_sale Ramesh 650
+hi+ | कविता ने दो सौ पचास की चीज़ें लीं, पैसे कल देगी | credit_sale Kavita 250 due=2026-12-24
+hi+ | गुप्ता जी का हिसाब तीन हज़ार कम किया, नकद देकर | supplier_paid Gupta 3000
+hi+ | गुप्ता ट्रेडर्स का सेल्समैन आया, ढाई हज़ार ले गया | supplier_paid Gupta 2500
+hi+ | सुरेश वाले लोन में से तीन हज़ार उतार दिए | loan_repaid Suresh 3000
+hi+ | सुरेश का उधार चुकाने के लिए पंद्रह सौ दिए | loan_repaid Suresh 1500
+hi+ | झाड़ू और फिनाइल दुकान के लिए, दो सौ बीस लगे | expense - 220
+hi+ | फ्रिज ठीक करने वाला चार सौ ले गया | expense - 400
+hi+ | दुकान के इंटरनेट के सात सौ भरे | expense - 700
+hi+ | रमेश को हज़ार रुपये नकद उधार दिए | cash_lent Ramesh 1000
+hi+ | सुरेश ने आज चार हज़ार और दिए, लोन पर | loan_taken Suresh 4000
+hi+ | इमरान अपने पैसे चुका गया, तीन सौ चालीस | payment_received Imran 340
+hi+ | Ramesh took goods for seven hundred, he will pay later | credit_sale Ramesh 700
+hi+ | Sunita returned goods worth one hundred fifty, reduce her balance | customer_return Sunita 150
+hi+ | Sent damaged goods back to Gupta ji, worth eight hundred | supplier_return Gupta 800
+mr+ | इमरानने दोनशे रुपयांचं सामान परत केलं, त्याच्या खात्यातून कमी करा | customer_return Imran 200
+mr+ | गुप्तांना सहाशे रुपयांचा खराब माल परत पाठवला | supplier_return Gupta 600
+mr+ | रमेशने आज चारशे रुपये भरले | payment_received Ramesh 400

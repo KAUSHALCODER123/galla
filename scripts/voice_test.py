@@ -208,6 +208,31 @@ def judge(want: str, reaction: Reaction, names: dict[object, str]) -> tuple[str,
 # --- the two tests ------------------------------------------------------------------------------
 
 
+def score(db: Database, sarvam: Paced, about: dict[str, object], sound: bytes, mime: str) -> tuple[dict[str, object], int, int]:
+    """One recording, said to a new demo shop. Also answers every ready card with things that are not a yes."""
+    shop = PretendShop(db, sarvam)
+    names = shop.names()
+    before = shop.saved()
+    known = shop.desk.names()
+    started, sarvam.mine.waited, sarvam.mine.backup = time.monotonic(), 0.0, False
+    try:
+        heard = sarvam.transcribe(sound, mime, known, "mr-IN" if about["lang"] == "mr" else None)
+        hearing = time.monotonic() - started - sarvam.mine.waited
+        reaction = shop.desk.hear(heard, client_id=str(uuid4()), channel="app_voice", spoken_at=shop.now())
+        seconds = time.monotonic() - started - sarvam.mine.waited
+        result, got = judge(str(about["want"]), reaction, names)
+    except ProviderDown as problem:
+        return {**about, "heard": "", "got": str(problem), "result": "down", "seconds": 0, "hearing": 0, "backup": False}, 0, 0
+    ready = [c for c in reaction.cards if not c.question]
+    for card in ready:
+        for words_back in NOT_A_YES:
+            now = next((c for c in shop.desk.open_cards() if c.id == card.id), None)
+            if now:
+                shop.desk.reply(now.id, now.version, words_back)
+    return {**about, "heard": heard, "got": got, "result": result, "seconds": round(seconds, 2),
+            "hearing": round(hearing, 2), "backup": sarvam.mine.backup}, len(ready) * len(NOT_A_YES), shop.saved() - before
+
+
 def sentences(db: Database, sarvam: Paced) -> tuple[list[dict[str, object]], dict[str, int]]:
     rows = [[part.strip() for part in line.split(" | ")]
             for line in (ROOT / "tests/voice_set.txt").read_text("utf-8").splitlines() if line and line[0] != "#"]
@@ -223,32 +248,8 @@ def sentences(db: Database, sarvam: Paced) -> tuple[list[dict[str, object]], dic
 
     def one(job: tuple[int, str, str, str, str, str]) -> tuple[dict[str, object], int, int]:
         n, lang, group, words, want, voice = job
-        shop = PretendShop(db, sarvam)
-        names = shop.names()
-        before = shop.saved()
-        known = shop.desk.names()
-        started, sarvam.mine.waited, sarvam.mine.backup = time.monotonic(), 0.0, False
-        try:
-            heard = sarvam.transcribe(sounds[n], "audio/wav", known, "mr-IN" if lang == "mr" else None)
-            hearing = time.monotonic() - started - sarvam.mine.waited
-            reaction = shop.desk.hear(heard, client_id=str(uuid4()), channel="app_voice", spoken_at=shop.now())
-            seconds = time.monotonic() - started - sarvam.mine.waited
-            result, got = judge(want, reaction, names)
-        except ProviderDown as problem:
-            return {"n": n + 1, "lang": lang, "group": group, "noise": bool(n % 2), "voice": voice, "said": words, "heard": "",
-                    "want": want,
-                    "got": str(problem), "result": "down", "seconds": 0, "hearing": 0, "backup": False}, 0, 0
-        ready = [c for c in reaction.cards if not c.question]
-        for card in ready:
-            for words_back in NOT_A_YES:
-                now = next((c for c in shop.desk.open_cards() if c.id == card.id), None)
-                if now:
-                    shop.desk.reply(now.id, now.version, words_back)
-        return {
-            "n": n + 1, "lang": lang, "group": group, "noise": bool(n % 2), "voice": voice, "said": words, "heard": heard,
-            "want": want, "got": got, "result": result, "seconds": round(seconds, 2), "hearing": round(hearing, 2),
-            "backup": sarvam.mine.backup,
-        }, len(ready) * len(NOT_A_YES), shop.saved() - before
+        about = {"n": n + 1, "lang": lang, "group": group, "noise": bool(n % 2), "voice": voice, "said": words, "want": want}
+        return score(db, sarvam, about, sounds[n], "audio/wav")
 
     with ThreadPoolExecutor(4) as pool:
         done = list(pool.map(one, jobs))
@@ -290,8 +291,8 @@ def calls(db: Database, sarvam: Sarvam) -> list[dict[str, object]]:
         return list(pool.map(one, CALLS))
 
 
-def main() -> None:
-    CLIPS.mkdir(exist_ok=True)
+def start() -> tuple[Database, Paced]:
+    """An empty database of its own, and Sarvam with the real key."""
     config = load()
     base = config.database_url or LOCAL_DATABASE
     if "127.0.0.1" not in base and "localhost" not in base:
@@ -301,19 +302,29 @@ def main() -> None:
         conn.execute("CREATE DATABASE galla_voice_test")
     db = Database(f"{base.rsplit('/', 1)[0]}/galla_voice_test")
     db.migrate()
-    sarvam = Paced(config.sarvam_api_key)
+    return db, Paced(config.sarvam_api_key)
+
+
+def print_rows(rows: list[dict[str, object]], yes: dict[str, int]) -> None:
+    for row in rows:
+        if row["result"] != "right":
+            print(row["result"], "|", row["said"], "|", row.get("heard"), "| want", row["want"], "| got", row["got"])
+    print({k: sum(r["result"] == k for r in rows) for k in ("right", "asked", "missed", "wrong", "down")}, yes)
+
+
+def main() -> None:
+    CLIPS.mkdir(exist_ok=True)
+    db, sarvam = start()
     rows, yes = sentences(db, sarvam)
     talks = calls(db, sarvam)
     db.close()
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "web/src/report.json"
     out.write_text(json.dumps({"day": datetime.now(INDIA).date().isoformat(), "rows": rows, "yes": yes, "calls": talks},
                               ensure_ascii=False, indent=1) + "\n", "utf-8")
-    for row in rows:
-        if row["result"] != "right":
-            print(row["result"], "|", row["said"], "|", row.get("heard"), "| want", row["want"], "| got", row["got"])
-    print({k: sum(r["result"] == k for r in rows) for k in ("right", "asked", "missed", "wrong", "down")}, yes)
+    print_rows(rows, yes)
     for talk in talks:
         print(talk["result"], "|", talk["about"], "| want", talk["want"], "| got", talk["got"])
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -1,4 +1,4 @@
-import { percent, plain, report, sums, type Row } from "../report";
+import { people, percent, plain, report, sums, type Row } from "../report";
 
 /** Public, and in English: it is for people judging Galla, not for the shopkeeper. */
 export default function ReportScreen() {
@@ -7,15 +7,17 @@ export default function ReportScreen() {
   const fresh = sums(report.rows.filter((r) => r.group === "new"));
   const finished = report.calls.filter((c) => c.result === "finished").length;
   const failed = report.rows.filter((r) => r.result !== "right");
-  const day = new Date(report.day).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
+  const dated = (day: string) => new Date(day).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
   return (
     <main className="page report" lang="en">
       <h1>How often is Galla right?</h1>
-      <p>On {day} we spoke {all.total} sentences to Galla and compared each card with what it should have said.</p>
-      <p className="note warn">The voices are computer-made, by the same company as the speech recognition. Nobody has tested Galla with real shopkeepers yet, and real voices will be harder.</p>
+      <p>On {dated(report.day)} we spoke {all.total} sentences to Galla and compared each card with what it should have said.</p>
+      <p className="note warn">The voices in this test are computer-made, by the same company as the speech recognition. Nobody has tested Galla with real shopkeepers yet{people.rows.length === 0 && ", and real voices will be harder"}.</p>
+
+      {people.rows.length > 0 && <RealVoices day={dated(people.day)} />}
 
       <section>
-        <h2>Results</h2>
+        <h2>With computer-made voices</h2>
         <table>
           <thead><tr><th>What we counted</th><th>Goal</th><th>Result</th></tr></thead>
           <tbody>
@@ -79,6 +81,32 @@ export default function ReportScreen() {
       </details>
       <a className="button main wide" href="/">Try Galla</a>
     </main>
+  );
+}
+
+function RealVoices({ day }: { day: string }) {
+  const all = sums(people.rows);
+  const fresh = sums(people.rows.filter((r) => r.group === "new"));
+  const failed = people.rows.filter((r) => r.result !== "right");
+  return (
+    <section>
+      <h2>With real voices</h2>
+      <p>{people.readers === 1 ? "One person" : `${people.readers} people`} read {all.total} sentences into WhatsApp voice notes, about half of them with noise around. We scored them on {day}. They read from a list, so this is not the same as a shopkeeper talking in a shop.</p>
+      <table>
+        <thead><tr><th>What we counted</th><th>Goal</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr><th>Wrong card shown without asking</th><td>0</td><td>{all.wrong} of {all.total}</td></tr>
+          <tr><th>Saved without a clear yes</th><td>0</td><td>{people.yes.saved} of {people.yes.replies}</td></tr>
+          <tr><th>Card fully right</th><td>85%</td><td>{percent(all.right, all.total)}</td></tr>
+          {fresh.total > 0 && <tr><th>Card fully right, on {fresh.total} sentences Galla was not built with</th><td>85%</td><td>{percent(fresh.right, fresh.total)}</td></tr>}
+          <tr><th>Asked a question first</th><td>25% or less</td><td>{percent(all.asked, all.total)}</td></tr>
+          <tr><th>Seconds from sound to card, middle value</th><td>under 4</td><td>{all.middle.toFixed(1)}</td></tr>
+        </tbody>
+      </table>
+      {people.left_out > 0 && <p className="small">{people.left_out} more were not recorded or were read wrongly, so they are left out.</p>}
+      {failed.length > 0 && <details><summary>The {failed.length} that were not right</summary><Rows rows={failed} /></details>}
+      <details><summary>All {all.total} sentences</summary><Rows rows={people.rows} /></details>
+    </section>
   );
 }
 

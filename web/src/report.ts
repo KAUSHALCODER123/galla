@@ -1,3 +1,4 @@
+import spokenByPeople from "./people.json";
 import data from "./report.json";
 
 /** One spoken sentence. `scripts/voice_test.py` writes these; nothing here is typed in by hand. */
@@ -8,6 +9,8 @@ export type Row = {
 };
 export type Call = { about: string; result: string; talk: string[][] };
 export const report: { day: string; rows: Row[]; yes: { replies: number; saved: number }; calls: Call[] } = data;
+/** The same test with real people reading. `scripts/real_voices.py publish` writes it. No rows until people have recorded. */
+export const people: { day: string; readers: number; left_out: number; rows: Row[]; yes: { replies: number; saved: number } } = spokenByPeople;
 
 export function sums(rows: Row[]) {
   const count = (result: string) => rows.filter((r) => r.result === result).length;
