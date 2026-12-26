@@ -65,7 +65,9 @@ export function Problem({ code }: { code: string | undefined }) {
 
 export function Page({ title, aside, back, children }: { title: string; aside?: ReactNode; back?: () => void; children: ReactNode }) {
   const { say } = useApp();
-  useLayoutEffect(() => window.scrollTo(0, 0), []); // a new screen starts at its top, not where the last one was left
+  // A new screen starts at its top, not where the last one was left. The braces matter: Chrome returns a promise
+  // from scrollTo, and React would call it as a clean-up and crash.
+  useLayoutEffect(() => { window.scrollTo(0, 0); }, []);
   return (
     <main className="page">
       <header className="top">

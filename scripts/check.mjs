@@ -16,18 +16,20 @@ const checks = {
 };
 
 const stop = process.env.DATABASE_URL ? async () => {} : await startPostgres();
-const failed = (await Promise.all(Object.entries(checks).map(([name, [command, ...args]]) => new Promise((resolve) => {
+const run = (name, [command, ...args]) => new Promise((resolve) => {
   const started = Date.now();
   let output = "";
-  const run = spawn(command, args);
-  run.stdout.on("data", (d) => (output += d));
-  run.stderr.on("data", (d) => (output += d));
-  run.on("error", (e) => (output += e.message));
-  run.on("close", (code) => {
+  const child = spawn(command, args);
+  child.stdout.on("data", (d) => (output += d));
+  child.stderr.on("data", (d) => (output += d));
+  child.on("error", (e) => (output += e.message));
+  child.on("close", (code) => {
     console.log(`${code === 0 ? "ok  " : "FAIL"} ${name} (${((Date.now() - started) / 1000).toFixed(1)}s)`);
     if (code !== 0) console.log(output.trimEnd());
-    resolve(code !== 0);
+    resolve(code === 0);
   });
-})))).some(Boolean);
+});
+const passed = (await Promise.all(Object.entries(checks).map(([name, command]) => run(name, command)))).every(Boolean)
+  && await run("every screen", [node, "scripts/walk.mjs"]); // needs the web build
 await stop();
-process.exit(failed ? 1 : 0);
+process.exit(passed ? 0 : 1);
