@@ -149,16 +149,23 @@ function PlanView({ plan, onCount, busy, onDone }: PlanProps) {
       <button className="plain" aria-expanded={open} onClick={() => setOpen(!open)}>{say(open ? "plan_close" : "plan_open")}</button>
       {open && <>
       <dl>
-        <div><dt>{say("need")}</dt><dd>{money(plan.to_pay)}</dd></div>
+        <div><dt>{say("need")}</dt><dd>{money(plan.to_pay)}</dd><Shares of={plan.pays} /></div>
         {plan.keep_aside > 0 && <div><dt>{say("set_aside")}</dt><dd>{money(plan.keep_aside)}</dd></div>}
         <div><dt>{say("have")}</dt><dd>{plan.in_hand === null ? say("not_counted") : money(plan.in_hand)}</dd></div>
-        {plan.will_get > 0 && <div><dt>{say("will_get")}</dt><dd>{money(plan.will_get)}</dd></div>}
+        {plan.will_get > 0 && <div><dt>{say("will_get")}</dt><dd>{money(plan.will_get)}</dd><Shares of={plan.gets} /></div>}
       </dl>
+      {plan.usual !== null && <p className="small">{say("usual")}: {money(plan.usual)}</p>}
       {plan.in_hand !== null && !plan.bank_known && <p className="small">{say("no_bank")}</p>}
       <Tasks tasks={plan.tasks} onDone={onDone} />
       </>}
     </section>
   );
+}
+
+/** Who the total is made of. With one name the total already says how much. */
+function Shares({ of }: { of: Plan["pays"] }) {
+  const { money } = useApp();
+  return <dd className="shares">{of.map((s, i) => <Link key={i} href={`/khata/${s.id}`}>{s.name}{of.length > 1 && ` ${money(s.amount)}`}</Link>)}</dd>;
 }
 
 function Tasks({ tasks, onDone }: { tasks: Task[]; onDone: () => Promise<void> }) {

@@ -68,6 +68,7 @@ const WORDS = {
   need: ["Kal dena hai", "कल देना है", "To pay tomorrow"],
   set_aside: ["Alag rakhna hai", "अलग रखना है", "To set aside"],
   have: ["Abhi haath mein", "अभी हाथ में", "In hand now"],
+  usual: ["Aam din ki bikri lagbhag", "आम दिन की बिक्री लगभग", "Sales on an ordinary day, about"],
   will_get: ["Kal milna hai", "कल मिलना है", "Promised for tomorrow"],
   not_counted: ["Gina nahi", "गिना नहीं", "Not counted"],
   short: ["Kal kam padega", "कल कम पड़ेगा", "Short tomorrow"],

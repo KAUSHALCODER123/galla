@@ -368,6 +368,16 @@ class ShopStore:
         )
         return [r["shop_day"] for r in rows]
 
+    def takings(self, since: date, before: date) -> list[int]:
+        """Cash and UPI sales of each day that has them, without today, which may not be over."""
+        rows = self._all(
+            """SELECT sum(cash_change_paise + bank_change_paise)::bigint AS paise FROM entries
+               WHERE shop_id = %(shop)s AND type = 'daily_sales' AND shop_day >= %(since)s AND shop_day < %(before)s
+               GROUP BY shop_day HAVING sum(cash_change_paise + bank_change_paise) > 0""",
+            since=since, before=before,
+        )
+        return [r["paise"] for r in rows]
+
     def udhaar_by_day(self, since: date) -> list[tuple[date, int]]:
         rows = self._all(
             """SELECT shop_day, sum(balance_change_paise)::bigint AS paise FROM entries

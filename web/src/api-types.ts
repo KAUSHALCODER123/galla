@@ -1153,6 +1153,12 @@ export interface components {
         PlanOut: {
             /** For Day */
             for_day: string;
+            /** Gets */
+            gets: components["schemas"]["Share"][];
+            /** Pays */
+            pays: components["schemas"]["Share"][];
+            /** Usual */
+            usual: number | null;
             /** Will Get */
             will_get: number;
             /** To Pay */
@@ -1216,6 +1222,18 @@ export interface components {
             language: components["schemas"]["Lang"];
             /** Keep Aside Rupees */
             keep_aside_rupees: number;
+        };
+        /** Share */
+        Share: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Amount */
+            amount: number;
         };
         /** SpeechIn */
         SpeechIn: {

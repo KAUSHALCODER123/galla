@@ -15,7 +15,7 @@ from .core.dates import When, parse_date, shop_day
 from .core.entries import NEEDS_PARTY, ROLE_FOR, Effect, EntryType, Pot, effect, moves_money
 from .core.names import Known, find, normal
 from .core.phrase import Phrase, Rupees, phrase
-from .core.plan import Ask, Debtor, Due, Order, Plan, Reason, make_plan, rank, still_open
+from .core.plan import Ask, Debtor, Due, Order, Plan, Reason, make_plan, rank, still_open, usual_takings
 from .core.reply import Reply, read_reply
 from .core.script import key, tokens
 from .core.tips import Shop as TipFacts
@@ -159,6 +159,11 @@ def plan(store: ShopStore, now: datetime) -> Plan:
         dues=[d for left in dues.values() for d in left],
         orders=[Order(o["item_id"], o["name"], o["quantity"]) for o in store.open_orders()],
     )
+
+
+def usual_day(store: ShopStore, now: datetime) -> int | None:
+    today = shop_day(now)
+    return usual_takings(store.takings(today - timedelta(days=30), today))
 
 
 def money_week(store: ShopStore, now: datetime) -> Week | None:

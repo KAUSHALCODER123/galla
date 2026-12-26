@@ -13,7 +13,7 @@ Updated with every feature commit. "Done" means it works in the running app and 
 | Confirm, fix and undo | Done | |
 | Ask a question | Partly | Last buying price |
 | Payment dates and promises | Partly | Loan instalments, end date for "mat yaad dilao" |
-| Tomorrow's plan and shortfall | Partly | Names behind "Aane wala" and "Dene wala", usual daily takings after 7 day closes |
+| Tomorrow's plan and shortfall | Done | |
 | Evening call | Partly | Works in the app as a live call with Voice Agents, and with buttons when the line is busy. No phone call: that needs a phone number |
 | Order list by voice | Done | |
 | Fast, stuck and asked-for list | Partly | "Itna mangwa lo", festival note |

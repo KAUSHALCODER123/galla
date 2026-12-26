@@ -210,8 +210,17 @@ class DayMoney(BaseModel):
     day_text: str
 
 
+class Share(BaseModel):
+    id: UUID
+    name: str
+    amount: int
+
+
 class PlanOut(BaseModel):
     for_day: str
+    gets: list[Share]  # who will_get comes from
+    pays: list[Share]
+    usual: int | None  # an ordinary day's sales. For information, never part of the plan
     will_get: int
     to_pay: int
     keep_aside: int

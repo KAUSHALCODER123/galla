@@ -1,4 +1,5 @@
 """The promises made to a shopkeeper, checked through the API and a real Postgres."""
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from uuid import uuid4
@@ -301,3 +302,25 @@ def test_after_a_yes_the_app_knows_whose_parchi_to_offer(demo: TestClient) -> No
     assert answer(demo, only_card(demo, "Ramesh ne do sau wapas diya"), "haan")["person"] == ramesh
     assert answer(demo, only_card(demo, CREDIT), "nahi")["person"] is None
     assert confirm(demo, only_card(demo, "Bijli ka bill 800 diya")).json()["person"] is None
+
+
+def test_the_plan_names_who_pays_and_who_is_paid(demo: TestClient) -> None:
+    plan = demo.get("/api/home").json()["plan"]
+    assert sum(p["amount"] for p in plan["pays"]) == plan["to_pay"] > 0
+    assert sum(p["amount"] for p in plan["gets"]) == plan["will_get"]
+    assert all(p["name"] for p in plan["pays"] + plan["gets"])
+
+
+def test_an_ordinary_day_is_known_only_after_seven(visit: Callable[[], TestClient], clock: Clock) -> None:
+    demo = visit()
+    demo.post("/api/demo", json={"language": "hi-Latn", "empty": True})
+    known = None
+    for day in range(8):
+        card = only_card(demo, f"aaj {4000 + 100 * day} ki bikri hui")
+        while card["question"]:
+            card = answer(demo, card, "nahi")["card"]
+        confirm(demo, card)
+        known = demo.get("/api/home").json()["plan"]["usual"]
+        assert (known is None) == (day < 7), "today is not over, so it does not count yet"
+        clock.forward(days=1)
+    assert known == 430000

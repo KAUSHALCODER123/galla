@@ -44,7 +44,7 @@ def card(c: Card, lang: Lang) -> s.CardOut:
     )
 
 
-def plan(p: Plan, lang: Lang) -> s.PlanOut:
+def plan(p: Plan, usual: int | None, lang: Lang) -> s.PlanOut:
     tasks = []
     for task in p.tasks:
         if isinstance(task, Ask):
@@ -58,7 +58,9 @@ def plan(p: Plan, lang: Lang) -> s.PlanOut:
             tasks.append(
                 s.TaskOut(kind="order", id=task.item_id, name=task.name, amount=None, quantity=task.quantity, why=reason)
             )
+    shares = [[s.Share(id=x.party_id, name=x.name, amount=x.amount) for x in side] for side in (p.gets, p.pays)]
     return s.PlanOut(
+        gets=shares[0], pays=shares[1], usual=usual,
         for_day=show_date(p.for_day, lang), will_get=p.will_get, to_pay=p.to_pay, keep_aside=p.keep_aside,
         in_hand=p.in_hand, gap=p.gap, covered=p.covered, bank_known=p.bank_known, say=spoken(plan_phrases(p), lang),
         todo=spoken(todo_phrases(p), lang).text, tasks=tasks,

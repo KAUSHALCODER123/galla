@@ -6,6 +6,7 @@ from enum import StrEnum
 from uuid import UUID
 
 MAX_TASKS = 3
+DAYS_TO_KNOW = 7
 STALE_COUNT = timedelta(hours=24)
 # Kirana udhaar is settled monthly, so undated udhaar counts as late only after a month.
 UNDATED_GRACE_DAYS = 30
@@ -142,7 +143,13 @@ class Plan:
     covered: bool
     asks: tuple[Ask, ...]
     pays: tuple[Pay, ...]
+    gets: tuple[Pay, ...]  # promised to the shop by the end of tomorrow
     tasks: tuple[Ask | Pay | Order, ...]
+
+
+def usual_takings(days: Sequence[int]) -> int | None:
+    """What an ordinary day brings in: the middle value, and only after a full week of days."""
+    return sorted(days)[len(days) // 2] if len(days) >= DAYS_TO_KNOW else None
 
 
 def make_plan(
@@ -160,11 +167,12 @@ def make_plan(
 ) -> Plan:
     tomorrow = today + timedelta(days=1)
     soon = [d for d in dues if d.day and d.day <= tomorrow]
-    pays = tuple(
-        Pay(d.party_id, names[d.party_id], d.amount, d.day)
-        for d in sorted(soon, key=lambda d: -d.amount)
-        if d.to_pay and d.day
-    )
+    named = [
+        (d.to_pay, Pay(d.party_id, names[d.party_id], d.amount, d.day))
+        for d in sorted(soon, key=lambda d: -d.amount) if d.day
+    ]
+    pays = tuple(p for to_pay, p in named if to_pay)
+    gets = tuple(p for to_pay, p in named if not to_pay)
     to_pay = sum(p.amount for p in pays)
     in_hand = None
     if count:
@@ -190,7 +198,7 @@ def make_plan(
     tasks: list[Ask | Pay | Order] = [*asks, *pays, *orders]
     return Plan(
         for_day=tomorrow,
-        will_get=sum(d.amount for d in soon if not d.to_pay),
+        will_get=sum(g.amount for g in gets),
         to_pay=to_pay,
         keep_aside=keep_aside,
         in_hand=in_hand,
@@ -200,5 +208,6 @@ def make_plan(
         covered=covered,
         asks=tuple(asks),
         pays=pays,
+        gets=gets,
         tasks=tuple(tasks[:MAX_TASKS]),
     )

@@ -371,9 +371,9 @@ def delete_voice(entry_id: UUID, shop: ShopDep) -> None:
 @get("/api/home")
 def home(shop: ShopDep) -> s.Home:
     with shop.open() as store:
-        plan = desks.plan(store, shop.services.now())
+        plan, usual = desks.plan(store, shop.services.now()), desks.usual_day(store, shop.services.now())
     cards = shop.desk().open_cards()
-    return s.Home(plan=view.plan(plan, shop.lang), open_cards=[view.card(c, shop.lang) for c in cards])
+    return s.Home(plan=view.plan(plan, usual, shop.lang), open_cards=[view.card(c, shop.lang) for c in cards])
 
 
 @get("/api/people")
