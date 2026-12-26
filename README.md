@@ -157,7 +157,7 @@ Try every Sarvam call once with your key. It costs about ₹2:
 
 ## Test
 
-`npm run check` runs everything: lint, types, tests, the web build, and every screen opened in Chrome. You need Google Chrome installed for the last one. It starts Postgres by itself.
+`npm run check` runs everything: lint, types, tests, the web build, and every screen opened in Chrome. The Chrome part also writes entries, reads a sample bill and loses the network, as a shopkeeper might. You need Google Chrome installed for the last one. It starts Postgres by itself.
 
 To run only the Python tests, start the database first and leave it running:
 

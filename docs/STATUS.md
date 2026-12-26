@@ -94,6 +94,42 @@ received by UPI, in ten Indian languages. "Yes" means one card with the right am
 
 Run it again with `python -m scripts.try_messages --words`. It costs about ₹1 and does not use the live app's daily limit.
 
+## How fast it is
+
+Measured on the live link on 26 December 2026, in Chrome at phone size, with the network slowed to 4 Mbps and 100 ms.
+The voice is computer-made. "Before" is the middle of 3 entries. "After" is two runs of 3 entries each.
+
+| Step | Before | After |
+|---|---|---|
+| First load | 1.6 s | 1.1 s |
+| Downloaded on the first load | 722 KB | 199 KB |
+| End of speech to the card | 1.9 s | 0.9 s and 1.4 s |
+| End of speech to Galla's voice | 2.1 s | 1.3 s |
+| Tap on haan to saved | 0.3 s | 0.4 s and 0.9 s |
+
+- "Haan" did not get faster. The server takes about 0.1 s for it in both versions. The rest is the network and the phone.
+- With so few entries the numbers jump. The slowest card took 3.9 s before and 1.9 s after.
+- Most of the wait for a card is Sarvam: about 0.4 s to hear and 0.6 s to understand.
+- What we changed: scripts and styles are compressed and kept by the browser. The card shows without loading the
+  screen again. Its voice is made while the card is on its way, and sent as MP3. Connections to Sarvam stay open.
+- One recording took 32 seconds to come back in a test. Now, if hearing or understanding takes over 2 seconds, Galla asks
+  once more and the first answer wins. The second request counts in the daily limit.
+- Not fixed: after a quiet time the server sleeps, and the next visitor waits 5 to 7 seconds. Keeping it awake costs money.
+- Not measured: a real phone on a real mobile network.
+
+## The full walk through the app
+
+On 26 December 2026 an AI model (GPT-6.3 Astra) used every screen at phone size with a pretend Sarvam, and fixed what got
+in the way. We checked its changes. `tests/mobile-flow.mjs` repeats the main ones with every `npm run check`.
+
+- The worst one: a new entry waited behind an older bill, so "haan" could save the bill. Now the new card comes first.
+- The mic bar could cover a card's buttons. Now the card moves above it.
+- A message that could not be read lost its text. Now the text stays.
+- The khata forgot the search after opening a person. Now it remembers the search and the place.
+- Also fixed: buttons that worked while a spoken reply was being read, no word that a bill's photo was kept, an offline
+  warning that stayed too long, and double taps on the whole-day mic.
+- Not fixed: when the daily limit is reached, the bill screen says only that it can't read bills now.
+
 ## The live app's daily limit
 
 The live app stops calling Sarvam when the day's estimated cost reaches `DAILY_SPEND_LIMIT_RUPEES`. The day starts at

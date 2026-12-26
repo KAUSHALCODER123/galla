@@ -3,10 +3,9 @@
 Cowork can read your email. Galla can turn a bill or EMI message into a card. Connected, a bill in your email
 becomes a card in Galla, and you say haan or nahi to it in the app.
 
-**Where this stands:** Galla's side is built and tested. Nobody has run it inside Cowork yet. Sarvam has no public
-page about adding your own server to Cowork that we could find on 26 December 2026, so the names of its buttons
-below are a guess. An older copy of the Cowork docs listed only Sarvam's own connectors, so it may not accept one of ours.
-If it does not, tell us, and we will try Sarvam's Managed Agents, whose docs describe custom APIs with a bearer token.
+**Where this stands:** Not run in Cowork yet. Galla's side is built and tested. Cowork does have a place for your own
+server: **Connectors > Add Custom MCP > API key**. Up to 27 December 2026, 00:00 IST, the live app's logs show no tool
+call from Cowork, only from our own tests. We will change this line when the test in step 4 has worked.
 
 ## What the helper can do
 
@@ -29,17 +28,21 @@ and can send you cards. **Band karein** stops it at once. **Nayi key banayein** 
 
 ## 2. Add Galla in Cowork
 
-Look for a place to add a custom connector or MCP server, and enter:
+In Cowork, open **Connectors**, press **Add Custom MCP**, and choose **API key** as the sign-in. Then enter what it asks
+for. The names of the fields inside may differ from these:
 
 | Field | Value |
 |---|---|
 | Address (URL) | `https://galla-oht34plyjq-el.a.run.app/mcp` |
-| Type | Streamable HTTP |
-| Sign-in | Bearer token, or a header named `Authorization` |
+| Type, if asked | Streamable HTTP |
+| Header name, if asked | `Authorization` |
 | Value | `Bearer ` and then your key. If the field already says Bearer, enter only the key |
 
-Connect your email in Cowork as well, with read-only access if it offers that. If Cowork accepts only servers with
-OAuth sign-in, Galla can't be connected yet: it has a key, and no OAuth.
+Galla reads the key only from the `Authorization` header. If Cowork sends it in another one, Galla answers "wrong key"
+(HTTP 401).
+
+Connect your email in Cowork as well, with read-only access if it offers that. Never share a screenshot of this form
+while the key is showing. If you did, press **Nayi key banayein** in Galla.
 
 ## 3. Paste these instructions for the agent
 
