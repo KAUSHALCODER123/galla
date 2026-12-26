@@ -4,13 +4,16 @@ A voice helper for small Indian shopkeepers. (A galla is a shop's cash box.) The
 
 **[Watch the demo, 89 seconds](https://galla-oht34plyjq-el.a.run.app/howto/demo.mp4)**. Filmed on the live app at phone size. The shop's data is made up and the shopkeeper's voice is computer-made. Four waits are cut, and each cut says so on the screen.
 
-**[How often is Galla right?](https://galla-oht34plyjq-el.a.run.app/report)** Our test report, with every failure.
+**[How often is Galla right?](https://galla-oht34plyjq-el.a.run.app/report)** Our test report, with every failure. In the last run it got 146 of 162 spoken sentences right, asked a question it did not need to ask 13 times, missed 1, and showed 2 wrong cards. Nothing was saved without a yes. The voices are computer-made.
 
 **Try it: https://galla-oht34plyjq-el.a.run.app** No login. Tap "Chalti dukaan dekhein" for a shop with made-up data. It opens on tomorrow's shortfall: ₹4,000 short, and who to ask.
 
 Being built for the Sarvam Year-End Hackathon 2026, "Save More Money" track.
 
 ![Say it, check the card, and see how short tomorrow is](docs/screens/speak-check-plan.png)
+![Tomorrow's plan: the shortfall, what is due, and who to ask](docs/screens/tomorrow-plan.png)
+![Fixing a saved entry by saying "150 nahi 180"](docs/screens/fix-by-voice.png)
+![A new shop adding who owes money](docs/screens/new-shop.png)
 ![Where the last 7 days' money went, and a tip, in Hinglish, Tamil and Kannada](docs/screens/money.png)
 ![The khata, one person's history, and undo](docs/screens/khata.png)
 ![A card in Bengali, a khata in Tamil, a saved entry in Marathi and a parchi in Punjabi](docs/screens/languages.png)
@@ -24,6 +27,7 @@ These are screenshots of the running app with made-up names and money.
 
 ## What works today
 
+- A new shop starts by saying or typing the cash in the box and who owes what. Each one is a card to check
 - Speak or type in Hindi, Hinglish, English, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil or Telugu, and get a card to check. Buttons, answers and the voice use the same language
 - A parchi: a receipt picture the shopkeeper sends to a customer from the phone's own share menu
 - Say the whole day in one go, up to 5 minutes, and get a separate card for each thing
@@ -32,6 +36,7 @@ These are screenshots of the running app with made-up names and money.
 - Paste or share an SMS, bank alert, statement or email, and get a card for each bill or payment in it. A message with an OTP is never read. Links are cut out and the card warns about them
 - Photo or PDF of a bill, EMI or loan paper becomes a card with the name, amount and last date
 - Hear your own words again beside a saved entry. This is off until the shopkeeper turns it on, only their shop can play it, and each recording is deleted after 30 days
+- A payment by cheque is noted as bank money, and the card says to wait until the cheque clears
 - Tomorrow's plan: money needed, money in hand, the shortfall, and up to 3 people to ask
 - Saved entries are never changed. Say "150 nahi 180", "Ramesh nahi Rakesh" or "last wala hata do", and after a yes Galla writes a reversing entry and the right one. The history shows both
 - "Paisa kahan gaya?" shows what came in and went out over the last 7 days. It says so when a day's sales are missing, and it never calls the result profit
@@ -40,31 +45,31 @@ These are screenshots of the running app with made-up names and money.
 - Order list the shopkeeper can send on WhatsApp, and what sells fast, is stuck, or customers ask for
 - The evening check as a live call in the browser. Sarvam's voice agent listens and speaks, and Galla's server writes every sentence it says. When the line is busy or drops, the same check goes on in the app with buttons and typing
 - "Roz call karo": pick the time and days, pause or stop. Galla rings inside the open app and tries once more after 20 minutes. Past calls show what each one wrote. It does not ring a phone yet, and the screen says so
-- Notes taken without network are kept on the phone and sent later
+- Notes taken without network are kept on the phone and sent when the network is back. To take a note, the app must already be open when the network goes
 - Download or delete everything
 
 [docs/STATUS.md](docs/STATUS.md) lists every planned feature as done, partly done or not started.
 
 ## Which Sarvam product does what
 
-| Product | Its job in Galla |
-|---|---|
-| Saaras v4 | Turns speech into words, in 11 languages |
-| Sarvam 105B | Turns the words into a draft entry, and reads pasted messages. It also wrote the first draft of the app's text in nine languages |
-| Token Factory (Gemma 4) | Reads the words only when Sarvam 105B fails or takes over 8 seconds |
-| Content Studio (Dubbing API) | The voice in the 20-second how-to video, dubbed from Hindi into ten languages. [Files below](#what-content-studio-made) |
-| Voice Agents | Holds the evening check as a live call: hears the shopkeeper and says Galla's reply about a second later. [How it is kept honest](#the-live-call) |
-| Sarvam Prism | Second opinion on whether money came in or went out |
-| Bulbul v4 Flash | Reads cards and answers aloud, with a voice for each language |
-| Dictate | Splits a recording of the whole day into one line for each thing that happened |
-| Document AI Extract | Reads a photo or PDF of a bill or loan paper into a draft entry |
+| Product | Its job in Galla | Where it is used |
+|---|---|---|
+| Saaras v4 | Turns speech into words, in 11 languages | `transcribe` in [galla/providers/sarvam.py](galla/providers/sarvam.py) |
+| Sarvam 105B | Turns the words into a draft entry, and reads pasted messages. It also wrote the first draft of the app's text in nine languages | `understand` and `read_message` in [galla/providers/sarvam.py](galla/providers/sarvam.py), [scripts/write-language.py](scripts/write-language.py) |
+| Token Factory (Gemma 4) | Reads the words only when Sarvam 105B fails or takes over 8 seconds | `understand` in [galla/providers/sarvam.py](galla/providers/sarvam.py) |
+| Content Studio (Dubbing API) | The voice in the 20-second how-to video, dubbed from Hindi into ten languages. [Files below](#what-content-studio-made) | [scripts/dub_howto.py](scripts/dub_howto.py), [web/public/howto/](web/public/howto) |
+| Voice Agents | Holds the evening check as a live call: hears the shopkeeper and says Galla's reply about a second later. [How it is kept honest](#the-live-call) | [galla/providers/agent.py](galla/providers/agent.py), [web/src/live.ts](web/src/live.ts) |
+| Sarvam Prism | Second opinion on whether money came in or went out | `movements` in [galla/providers/sarvam.py](galla/providers/sarvam.py), [galla/understand/second_opinion.py](galla/understand/second_opinion.py) |
+| Bulbul v4 Flash | Reads cards and answers aloud, with a voice for each language | `speak` in [galla/providers/sarvam.py](galla/providers/sarvam.py) |
+| Dictate | Splits a recording of the whole day into one line for each thing that happened | `split_day` in [galla/providers/sarvam.py](galla/providers/sarvam.py) |
+| Document AI Extract | Reads a photo or PDF of a bill or loan paper into a draft entry | `read_bill` in [galla/providers/sarvam.py](galla/providers/sarvam.py) |
 
 ### The live call
 
 - The app sends the shopkeeper's words to Galla's server, where the usual rules apply. Only a clear "haan" saves an entry. "Hmm" and silence do not
 - The agent has one tool, `galla_turn`. It asks the server what to say next and can't send words or amounts of its own. It gets in with a pass made for that one call, which stops working after 10 minutes
 - The app plays the agent's voice only when it repeats the server's sentence. If it says anything else, the app stays silent and Bulbul reads the right sentence
-- A call lasts at most 3 minutes, and each minute counts in `DAILY_SPEND_LIMIT_RUPEES`. Live calls stop at three quarters of that limit
+- A call lasts at most 3 minutes, and each minute counts in `DAILY_SPEND_LIMIT_RUPEES`. Live calls stop at three quarters of that limit, and the check goes on in the app with the mic, buttons and typing
 - To use your own agent, fill in the `VOICE_AGENTS_` lines in `.env`. [docs/voice-agent.md](docs/voice-agent.md) has the settings to copy
 
 Code: [web/src/live.ts](web/src/live.ts), [galla/providers/agent.py](galla/providers/agent.py), and the evening call part of [galla/api/app.py](galla/api/app.py)
@@ -115,7 +120,7 @@ Try every Sarvam call once with your key. It costs about ₹2:
 
 ## Test
 
-`npm run check` runs everything: lint, types, tests and the web build. It starts Postgres by itself.
+`npm run check` runs everything: lint, types, tests, the web build, and every screen opened in Chrome. You need Google Chrome installed for the last one. It starts Postgres by itself.
 
 To run only the Python tests, start the database first and leave it running:
 
@@ -129,7 +134,7 @@ Then, in a second terminal:
 .venv/Scripts/python -m pytest -q
 ```
 
-The voice test speaks the 138 sentences in [tests/voice_set.txt](tests/voice_set.txt) to the real Sarvam APIs and holds 10 evening calls. It needs your key and the database running, costs about ₹45 and takes 5 to 20 minutes, depending on your connection. The results go to the [test report](https://galla-oht34plyjq-el.a.run.app/report):
+The voice test speaks the 162 sentences in [tests/voice_set.txt](tests/voice_set.txt) to the real Sarvam APIs and holds 10 evening calls. It needs your key and the database running, costs about ₹45 and takes about 6 minutes, or longer on a slow connection. The results go to the [test report](https://galla-oht34plyjq-el.a.run.app/report):
 
 ```bash
 .venv/Scripts/python -X utf8 scripts/voice_test.py
@@ -140,6 +145,8 @@ The voice test speaks the 138 sentences in [tests/voice_set.txt](tests/voice_set
 - Real shopkeepers' voices and noisy shops. Every language was tested live, but with computer-made speech
 - The text in the nine newer languages has not been read by a native speaker
 - Amounts typed as words in those nine languages. Spoken amounts arrive as digits; typed words are asked again
-- A real Android phone
+- A real phone, Android or iPhone. We tested in Chrome at phone size
+- A live call in any language but Hindi, or on a loudspeaker, where Galla may hear itself
+- Sarvam 105B really going down. We only pretended it did
 - A real 5 minute recording. The whole-day feature was tested live with 34 seconds of computer-made speech
 - Handwritten, crumpled or badly lit bills. Document AI was tested live on one clean, computer-made bill

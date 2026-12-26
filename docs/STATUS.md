@@ -17,8 +17,8 @@ Updated with every feature commit. "Done" means it works in the running app and 
 | Evening call | Partly | Works in the app as a live call with Voice Agents, and with buttons when the line is busy. No phone call: that needs a phone number |
 | Order list by voice | Done | |
 | Fast, stuck and asked-for list | Partly | "Itna mangwa lo", festival note |
-| Test report page | Partly | Works at `/report`, without login: 138 spoken sentences and 10 calls. The voices are computer-made. The plan asks for 60 real recordings, and we have none |
-| README, live link, video | Partly | Live link, video |
+| Test report page | Partly | Works at `/report`, without login: 162 spoken sentences and 10 calls. Last published run: 146 right, 13 needless questions, 1 missed, 2 wrong cards, nothing saved without a yes, and a card about 0.6 seconds after the speech ends. Of the 24 sentences written last, 14 were right before we fixed anything for them. The voices are computer-made. The plan asks for 60 real recordings, and we have none |
+| README, live link, video | Done | The [demo video](https://galla-oht34plyjq-el.a.run.app/howto/demo.mp4) is 89 seconds, filmed on the live app. Its closing-time check is the one with the mic button, because the live call had used up its share of the day's spending limit |
 
 ## P1
 
@@ -29,7 +29,7 @@ Updated with every feature commit. "Done" means it works in the running app and 
 | "Paisa kahan gaya?" | Done | |
 | One daily tip | Partly | Four of the five rules. "Buying price rose" needs item prices, which we don't save yet |
 | Export | Done | CSV |
-| Weak connection | Done | |
+| Weak connection | Done | A note is kept on the phone and sent by itself later. If the app is opened with no network, it only says so and waits |
 | Shopkeeper calls Galla | Not started | Needs a phone number |
 | Order list on WhatsApp | Done | Opens WhatsApp with the list filled in. Not tried on a real phone |
 | "Roz call karo": time, days, pause, stop, past calls | Done | Rings only while the app is open. Tested in Chrome on a laptop, not on a phone |
@@ -45,3 +45,19 @@ Updated with every feature commit. "Done" means it works in the running app and 
 | Token Factory backup model (Gemma 4) | Done. Read the same 30 live test sentences right as Sarvam 105B. A real 105B outage was not seen, only simulated |
 | Voice Agents: the evening check as a live call | Done. Tested live in Hindi with computer-made speech: "haan" saves, "nahi", "hmm" and silence do not. Not tested with a real person, on a phone, on a loudspeaker, in a noisy shop or in the other languages |
 | Content Studio: how-to video dubbed from Hindi into ten languages | Done, through the Dubbing API. Each dub was turned back into text and says ₹500, the right name and the right word for yes. Not heard by native speakers, not tried on an iPhone |
+
+## Sarvam products and where they are used
+
+All of these ran live with the real key.
+
+| Product | File | Test |
+|---|---|---|
+| Saaras v4 | `transcribe` in `galla/providers/sarvam.py` | `tests/test_languages.py`, voice test |
+| Sarvam 105B | `understand`, `read_message` in `galla/providers/sarvam.py` | `tests/test_sarvam.py`, voice test |
+| Token Factory (Gemma 4) | `understand` in `galla/providers/sarvam.py`, only as a backup | `tests/test_sarvam.py` |
+| Sarvam Prism | `movements` in `galla/providers/sarvam.py`, weighed in `galla/understand/second_opinion.py` | `tests/test_sarvam.py`, `tests/test_desk.py` |
+| Bulbul v4 Flash | `speak` in `galla/providers/sarvam.py` | `tests/test_sarvam.py` |
+| Dictate | `split_day` in `galla/providers/sarvam.py` | `tests/test_day.py` |
+| Document AI Extract | `read_bill` in `galla/providers/sarvam.py` | `tests/test_bill.py` |
+| Voice Agents | `galla/providers/agent.py`, `web/src/live.ts` | `tests/test_live_call.py` |
+| Content Studio (Dubbing API) | `scripts/dub_howto.py`, `web/public/howto/` | Each dub was turned back into text and checked by hand |

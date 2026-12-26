@@ -98,3 +98,15 @@ def test_prism_answers_we_do_not_know_are_dropped() -> None:
     answers = {"s0": {"choice": "goods_went_out", "probabilities": {"goods_went_out": 0.9}}, "s1": {"choice": "surprise"}}
     client = sarvam(lambda request: httpx.Response(200, json={"answers": answers}))
     assert client.movements(["a", "b"]) == [("goods_went_out", 0.9), None]
+
+
+def test_bulbul_reads_the_whole_sentence_in_the_shops_language() -> None:
+    asked: list[dict[str, str]] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(json.loads(request.content))
+        return httpx.Response(200, json={"audios": ["c291bmQ="]})
+
+    assert sarvam(answer).speak("Ramesh ne ₹500 diye.", "ta-IN") == b"sound"
+    assert asked[0]["text"] == "Ramesh ne ₹500 diye."
+    assert (asked[0]["language_code"], asked[0]["model"]) == ("ta-IN", "bulbul:v4-flash")
