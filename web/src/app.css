@@ -103,7 +103,7 @@ summary { min-height: 48px; display: flex; align-items: center; color: var(--blu
 .flow meter::-webkit-meter-optimum-value { border-radius: 5px; background: var(--dena); } .flow meter.in::-webkit-meter-optimum-value { background: var(--lena); }
 .flow meter::-moz-meter-bar { border-radius: 5px; background: var(--dena); } .flow meter.in::-moz-meter-bar { background: var(--lena); }
 
-.heard-text { white-space: pre-line; overflow-wrap: anywhere; max-height: 210px; overflow-y: auto; font-size: var(--small); }
+.heard-text { white-space: pre-line; overflow-wrap: anywhere; max-height: 210px; overflow-y: auto; font-size: var(--small); } div.heard-text { max-height: none; } div.heard-text .small { margin-top: 8px; }
 
 .howto { display: block; width: auto; max-width: 100%; height: max(320px, calc(100dvh - 190px)); max-height: 960px; aspect-ratio: 9 / 16; margin: 0 auto; border-radius: 24px; background: var(--pear); }
 

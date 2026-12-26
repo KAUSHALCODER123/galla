@@ -5,7 +5,8 @@ becomes a card in Galla, and you say haan or nahi to it in the app.
 
 **Where this stands:** Galla's side is built and tested. Nobody has run it inside Cowork yet. Sarvam has no public
 page about adding your own server to Cowork that we could find on 26 December 2026, so the names of its buttons
-below are a guess.
+below are a guess. An older copy of the Cowork docs listed only Sarvam's own connectors, so it may not accept one of ours.
+If it does not, tell us, and we will try Sarvam's Managed Agents, whose docs describe custom APIs with a bearer token.
 
 ## What the helper can do
 
