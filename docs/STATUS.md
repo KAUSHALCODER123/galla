@@ -43,7 +43,7 @@ Updated with every feature commit. "Done" means it works in the running app and 
 |---|---|
 | Hindi and nine more Indian languages: speaking, card, voice reply, parchi | Done. Tested live with computer-made speech, not by native speakers. Galla's own sentences are written in advance, because Sarvam Translate changed who owed whom |
 | "Apni bhasha mein padhein": a pasted message in the shopkeeper's language, only to be read | Done. Ten made-up messages tried live, [results below](#reading-a-message-in-your-own-language). Not read by native speakers |
-| Bills from email become cards, through Sarvam Cowork | Partly. The MCP server at `/mcp`, its key in Settings and its limits work and are tested. Not run in Cowork yet: its Check found the server but refused the key on 27 December. [Steps and one test](cowork.md) |
+| Bills from email become cards, through Sarvam Cowork | Partly. The MCP server at `/mcp`, its key in Settings and its limits work and are tested. Not run in Cowork yet: on 27 December it connected and read the list of tools, but its agent has not used one. [Steps and one test](cowork.md) |
 | Long end-of-day recording (Dictate) | Done. Tested live in Hindi and Tamil with computer-made speech of up to 34 seconds, not a full 5 minutes |
 | Token Factory backup model (Gemma 4) | Done. Read the same 30 live test sentences right as Sarvam 105B. A real 105B outage was not seen, only simulated |
 | Voice Agents: the evening check as a live call | Done. Tested live in Hindi with computer-made speech: "haan" saves, "nahi", "hmm" and silence do not. Not tested with a real person, on a phone, on a loudspeaker, in a noisy shop or in the other languages |

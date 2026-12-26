@@ -4,9 +4,9 @@ Cowork can read your email. Galla can turn a bill or EMI message into a card. Co
 becomes a card in Galla, and you say haan or nahi to it in the app.
 
 **Where this stands:** Not run in Cowork yet. Galla's side is built and tested. Cowork does have a place for your own
-server: **Connectors > Add Custom MCP > API key > Each person adds their own key**. On 27 December 2026 its Check found
-the server, and then said "Key rejected". The agent has not answered anything yet. We will change this line when the test in
-step 4 has worked.
+server: **Connectors > Add Custom MCP > API key > Each person adds their own key**. On 27 December 2026 its Check
+first said "Key rejected", because the key was wrong. With a new key from Galla, Cowork connected and read the list of the
+two tools. Its agent has not used a tool yet. We will change this line when the test in step 4 has worked.
 
 ## What the helper can do
 
@@ -41,6 +41,7 @@ for. The names of the fields inside may differ from these:
 | Value | `Bearer ` and then your key. If the field already says Bearer, enter only the key |
 
 Galla takes the key as `Authorization: Bearer <key>`, as `Authorization: <key>` or as `X-API-Key: <key>`.
+Cowork sends the first one.
 
 If Check says "Key rejected", the key itself is most likely wrong:
 
