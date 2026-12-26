@@ -1,7 +1,7 @@
 """Says every sentence in tests/voice_set.txt to Galla and writes what happened to web/src/report.json.
 
   npm run db                                          (in another terminal)
-  .venv/Scripts/python -X utf8 scripts/voice_test.py  (needs SARVAM_API_KEY, costs about Rs 30, takes 3 minutes)
+  .venv/Scripts/python -X utf8 scripts/voice_test.py  (needs SARVAM_API_KEY, costs about Rs 40, takes 5 minutes)
 
 The voices are Sarvam's own (Bulbul), not real people. Every second sentence has shop noise under it: other
 voices talking and a fan-like hiss. The rest is what the app does: speech to text, the model, the checks, the card.
@@ -230,13 +230,14 @@ def sentences(db: Database, sarvam: Paced) -> tuple[list[dict[str, object]], dic
         started, sarvam.mine.waited, sarvam.mine.backup = time.monotonic(), 0.0, False
         try:
             heard = sarvam.transcribe(sounds[n], "audio/wav", known, "mr-IN" if lang == "mr" else None)
+            hearing = time.monotonic() - started - sarvam.mine.waited
             reaction = shop.desk.hear(heard, client_id=str(uuid4()), channel="app_voice", spoken_at=shop.now())
             seconds = time.monotonic() - started - sarvam.mine.waited
             result, got = judge(want, reaction, names)
         except ProviderDown as problem:
             return {"n": n + 1, "lang": lang, "group": group, "noise": bool(n % 2), "voice": voice, "said": words, "heard": "",
                     "want": want,
-                    "got": str(problem), "result": "down", "seconds": 0, "backup": False}, 0, 0
+                    "got": str(problem), "result": "down", "seconds": 0, "hearing": 0, "backup": False}, 0, 0
         ready = [c for c in reaction.cards if not c.question]
         for card in ready:
             for words_back in NOT_A_YES:
@@ -245,7 +246,8 @@ def sentences(db: Database, sarvam: Paced) -> tuple[list[dict[str, object]], dic
                     shop.desk.reply(now.id, now.version, words_back)
         return {
             "n": n + 1, "lang": lang, "group": group, "noise": bool(n % 2), "voice": voice, "said": words, "heard": heard,
-            "want": want, "got": got, "result": result, "seconds": round(seconds, 2), "backup": sarvam.mine.backup,
+            "want": want, "got": got, "result": result, "seconds": round(seconds, 2), "hearing": round(hearing, 2),
+            "backup": sarvam.mine.backup,
         }, len(ready) * len(NOT_A_YES), shop.saved() - before
 
     with ThreadPoolExecutor(4) as pool:

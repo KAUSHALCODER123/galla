@@ -46,7 +46,7 @@ export default function ReportScreen() {
           <li>Speech recognition writes "paune do sau" as "पौने 200". Our code reads that as ₹175. The model said ₹199, so Galla asks.</li>
           <li>Everyday phrases such as "de gaye", "chuka diya" and "le gayi" made Galla ask which way the money went. We taught it those. Less common ones, such as "thama diye" and "maal utra", still make it ask, so the new sentences score lower.</li>
           <li>We wrote new sentences three times, and never fixed anything for a set before scoring it. The first two sets scored 13 of 24. This one scored {fresh.right} of {fresh.total}.</li>
-          <li>The laptop's internet was slow during this run. The day's first run, of 90 sentences, took 0.5 seconds in the middle.</li>
+          <li>An earlier run of these same {all.total} sentences took 8.3 seconds in the middle, because the laptop's internet was sending slowly. We ran it again when the internet was normal. Each step on its own, middle value: hearing 0.3 seconds, understanding and checking 0.3 seconds.</li>
         </ul>
       </section>
 
