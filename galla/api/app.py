@@ -1,5 +1,6 @@
 """The web server: API routes, and the built web app from the same address."""
 import csv
+import gzip
 import io
 from datetime import time, timedelta
 from functools import lru_cache
@@ -12,8 +13,6 @@ from uuid import UUID
 
 from fastapi import FastAPI, File, Form, Request, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
-from pypdf import PdfReader
-from pypdf.errors import PyPdfError
 
 from .. import desk as desks
 from ..core.dates import shop_day
@@ -242,6 +241,10 @@ def _bill_pages(data: bytes) -> tuple[str, int]:
         return "image/png", 1
     if not data.startswith(b"%PDF"):
         raise DeskError("bad_bill")
+    # Keep the PDF parser off the startup path for every other request.
+    from pypdf import PdfReader
+    from pypdf.errors import PyPdfError
+
     try:
         pdf = PdfReader(io.BytesIO(data))
         if pdf.is_encrypted:
@@ -750,10 +753,26 @@ def no_such_route(rest: str) -> None:
     raise DeskError("not_found")
 
 
+@lru_cache(maxsize=8)
+def _compressed(file: Path) -> bytes:
+    """Only Vite bundles, whose filenames change with their contents."""
+    return gzip.compress(file.read_bytes(), compresslevel=6)
+
+
 @get("/{path:path}", include_in_schema=False)
-def web(path: str) -> Response:
+def web(path: str, request: Request) -> Response:
     file = (WEB / path).resolve()
     if path and file.is_relative_to(WEB) and file.is_file():
+        if file.parent == WEB / "assets":
+            cache = {"Cache-Control": "public, max-age=31536000, immutable"}
+            if file.suffix in (".js", ".css"):
+                cache["Vary"] = "Accept-Encoding"
+                encodings = request.headers.get("accept-encoding", "").lower().split(",")
+                if "gzip" in (item.strip() for item in encodings) and "range" not in request.headers:
+                    cache["Content-Encoding"] = "gzip"
+                    mime = "text/javascript" if file.suffix == ".js" else "text/css"
+                    return Response(_compressed(file), headers=cache, media_type=mime)
+            return FileResponse(file, headers=cache)
         return FileResponse(file)
     if not (WEB / "index.html").exists():
         return JSONResponse({"code": "web_not_built"}, status_code=404)
