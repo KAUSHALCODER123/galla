@@ -76,6 +76,7 @@ We have not measured how much a real shop saves. That needs real shopkeepers usi
 | Token Factory (Gemma 4) | Reads the words only when Sarvam 105B fails or takes over 8 seconds | `understand` in [galla/providers/sarvam.py](galla/providers/sarvam.py) |
 | Content Studio (Dubbing API) | The voice in the 20-second how-to video, dubbed from Hindi into ten languages. [Files below](#what-content-studio-made) | [scripts/dub_howto.py](scripts/dub_howto.py), [web/public/howto/](web/public/howto) |
 | Voice Agents | Holds the evening check as a live call: hears the shopkeeper and says Galla's reply about a second later. [How it is kept honest](#the-live-call) | [galla/providers/agent.py](galla/providers/agent.py), [web/src/live.ts](web/src/live.ts) |
+| Sarvam Translate | "Apni bhasha mein padhein" shows a pasted bank or bill message in the shopkeeper's language. It is only for reading, and it is not shown if an amount or date changed. [Ten messages tried live](docs/STATUS.md#reading-a-message-in-your-own-language) | `translate` in [galla/providers/sarvam.py](galla/providers/sarvam.py), [galla/understand/reading.py](galla/understand/reading.py) |
 | Sarvam Prism | Second opinion on whether money came in or went out. When the kind of entry is still unsure, it chooses between seven kinds. [Did it help?](#did-prism-help) | `movements` and `entry_types` in [galla/providers/sarvam.py](galla/providers/sarvam.py), [galla/understand/second_opinion.py](galla/understand/second_opinion.py) |
 | Bulbul v4 Flash | Reads cards and answers aloud, with a voice for each language | `speak` in [galla/providers/sarvam.py](galla/providers/sarvam.py) |
 | Dictate | Splits a recording of the whole day into one line for each thing that happened | `split_day` in [galla/providers/sarvam.py](galla/providers/sarvam.py) |
@@ -117,7 +118,7 @@ The how-to video in [web/public/howto/](web/public/howto) has one file per langu
 - [scripts/dub_howto.py](scripts/dub_howto.py) makes the dub. The pictures are screenshots of Galla, and we put the two together ourselves
 - In the app: [web/src/screens/howto.tsx](web/src/screens/howto.tsx) plays the file for the shopkeeper's language. It opens once when someone starts their own shop, and any time from Settings, "Galla kaise chalta hai"
 
-We tried Sarvam Translate for the app's text and answers and left it out. It changed who owed whom in several money sentences, so those are written in advance and only the names and amounts are filled in.
+We never use Sarvam Translate for who owes whom. It changed that in several money sentences, so Galla's own sentences are written in advance and only the names and amounts are filled in. Translate is used only to help read a pasted message, and cards still come from the original.
 
 The model never decides an amount. Our own code reads every amount again from the shopkeeper's words, and asks if the two differ.
 

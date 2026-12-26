@@ -27,6 +27,8 @@ from ..providers.base import ProviderDown
 from ..say import Lang, Spoken, show, show_date
 from ..store.accounts import PhoneTaken, hash_token
 from ..store.shop import Row
+from ..understand.message import is_secret
+from ..understand.reading import language_of
 from . import schemas as s
 from . import show as view
 from .session import COOKIE, Services, ServicesDep, Shop, ShopDep, hash_pin, pin_matches, set_session, visitor
@@ -47,7 +49,7 @@ STATUS = {
     "changed_elsewhere": 409, "already_closed": 409, "already_an_undo": 409, "not_clear_yet": 409,
     "only_undo": 409, "nothing_changed": 409,
     "no_voice_consent": 403, "voice_down": 503, "bad_audio": 415, "call_ended": 409,
-    "bill_down": 503, "bad_bill": 415, "bill_too_long": 413, "bill_locked": 415, "too_many_kept": 409,
+    "bill_down": 503, "translate_down": 503, "bad_bill": 415, "bill_too_long": 413, "bill_locked": 415, "too_many_kept": 409,
 }
 
 app_routes = FastAPI(title="Galla", docs_url=None, redoc_url=None)
@@ -314,7 +316,18 @@ def read_message(body: s.MessageIn, shop: ShopDep, request: Request) -> s.Heard:
         read = shop.desk().read_message(body.text, client_id=body.client_id, shop=shop.name, owner=shop.owner)
     except ProviderDown as error:
         raise DeskError("bill_down") from error
-    return _heard(read, shop.lang)
+    other = not is_secret(body.text) and language_of(body.text) != shop.lang.value.partition("-")[0]
+    return _heard(read, shop.lang).model_copy(update={"other_language": other})
+
+
+@post("/api/messages/translate")
+def translate_message(body: s.ToRead, shop: ShopDep, request: Request) -> s.MyLanguage:
+    """The message in the shop's language, only to be read. Nothing is saved, and no card is made."""
+    shop.services.reading.check(visitor(request))
+    try:
+        return s.MyLanguage(text=shop.desk().in_my_language(body.text, shop.lang))
+    except ProviderDown as error:
+        raise DeskError("translate_down") from error
 
 
 @post("/api/transcripts")

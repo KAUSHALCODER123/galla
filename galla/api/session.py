@@ -59,6 +59,7 @@ class Services:
     agent: LiveLine | None = None  # without it, the evening check runs in the app
     new_shops: RateLimit = field(default_factory=lambda: RateLimit(20, 3600))
     bills: RateLimit = field(default_factory=lambda: RateLimit(20, 3600))
+    reading: RateLimit = field(default_factory=lambda: RateLimit(20, 3600))
     voice: RateLimit = field(default_factory=lambda: RateLimit(30, 60))
 
 

@@ -47,6 +47,10 @@ class Provider(Protocol):
         """A pasted SMS, email or statement, already cleaned of links and long numbers."""
         ...
 
+    def translate(self, text: str, source: str, target: str, *, roman: bool) -> str:
+        """Only for reading a message. `roman`: Hindi in English letters. Never used for who owes whom."""
+        ...
+
     def speak(self, speech: str, language: str) -> bytes | None:
         """WAV audio, or None when the browser should use its own voice."""
         ...

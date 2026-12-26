@@ -353,6 +353,18 @@ class Sarvam:
         except (KeyError, TypeError, AttributeError, ValidationError) as error:
             raise ProviderDown("unreadable document") from error
 
+    def translate(self, text: str, source: str, target: str, *, roman: bool) -> str:
+        """Sarvam Translate writes only in each language's own letters, so Hinglish comes from Mayura.
+
+        Mayura is good from English. From Tamil it changed a date, so Hinglish shops get those in Hindi letters."""
+        self._charge(max(1, len(text) * 236 // 100_000))  # ₹20 per 10,000 characters and tax
+        body = self._post("/translate", timeout=12, tries=2, json={
+            "input": text, "source_language_code": source, "target_language_code": target, "numerals_format": "international",
+            **({"model": "mayura:v1", "mode": "modern-colloquial", "output_script": "roman"} if roman
+               else {"model": "sarvam-translate:v1"}),
+        })
+        return str(body.get("translated_text") or "")
+
     def speak(self, speech: str, language: str) -> bytes | None:
         self._charge(max(1, len(speech) // 5))  # ₹2 per 1,000 characters
         body = self._post(

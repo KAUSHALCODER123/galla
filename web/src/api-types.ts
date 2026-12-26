@@ -241,6 +241,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/messages/translate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Translate Message
+         * @description The message in the shop's language, only to be read. Nothing is saved, and no card is made.
+         */
+        post: operations["translate_message_api_messages_translate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transcripts": {
         parameters: {
             query?: never;
@@ -1047,6 +1067,11 @@ export interface components {
             /** Cards */
             cards: components["schemas"]["CardOut"][];
             reply: components["schemas"]["Spoken"] | null;
+            /**
+             * Other Language
+             * @default false
+             */
+            other_language: boolean;
         };
         /** Home */
         Home: {
@@ -1138,6 +1163,14 @@ export interface components {
             text: string;
             /** Client Id */
             client_id: string;
+        };
+        /**
+         * MyLanguage
+         * @description `text` is None when a number or date changed in it, so it is better not shown.
+         */
+        MyLanguage: {
+            /** Text */
+            text: string | null;
         };
         /** NewShop */
         NewShop: {
@@ -1380,6 +1413,11 @@ export interface components {
             quantity: string | null;
             /** Why */
             why: string;
+        };
+        /** ToRead */
+        ToRead: {
+            /** Text */
+            text: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -1901,6 +1939,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Heard"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    translate_message_api_messages_translate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                galla_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ToRead"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyLanguage"];
                 };
             };
             /** @description Validation Error */

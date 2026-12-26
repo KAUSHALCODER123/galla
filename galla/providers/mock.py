@@ -67,5 +67,9 @@ class MockSarvam:
             ))
         return Message(papers=found)
 
+    def translate(self, text: str, source: str, target: str, *, roman: bool) -> str:
+        """The mock knows no languages: it only shows where the translation goes."""
+        return f"[{target}] {text}"
+
     def speak(self, speech: str, language: str) -> bytes | None:
         return None

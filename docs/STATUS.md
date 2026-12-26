@@ -41,7 +41,8 @@ Updated with every feature commit. "Done" means it works in the running app and 
 
 | Feature | State |
 |---|---|
-| Hindi and nine more Indian languages: speaking, card, voice reply, parchi | Done. Tested live with computer-made speech, not by native speakers. Sarvam Translate was tried and left out because it changed who owed whom |
+| Hindi and nine more Indian languages: speaking, card, voice reply, parchi | Done. Tested live with computer-made speech, not by native speakers. Galla's own sentences are written in advance, because Sarvam Translate changed who owed whom |
+| "Apni bhasha mein padhein": a pasted message in the shopkeeper's language, only to be read | Done. Ten made-up messages tried live, [results below](#reading-a-message-in-your-own-language). Not read by native speakers |
 | Long end-of-day recording (Dictate) | Done. Tested live in Hindi and Tamil with computer-made speech of up to 34 seconds, not a full 5 minutes |
 | Token Factory backup model (Gemma 4) | Done. Read the same 30 live test sentences right as Sarvam 105B. A real 105B outage was not seen, only simulated |
 | Voice Agents: the evening check as a live call | Done. Tested live in Hindi with computer-made speech: "haan" saves, "nahi", "hmm" and silence do not. Not tested with a real person, on a phone, on a loudspeaker, in a noisy shop or in the other languages |
@@ -61,4 +62,34 @@ All of these ran live with the real key.
 | Dictate | `split_day` in `galla/providers/sarvam.py` | `tests/test_day.py` |
 | Document AI Extract | `read_bill` in `galla/providers/sarvam.py` | `tests/test_bill.py` |
 | Voice Agents | `galla/providers/agent.py`, `web/src/live.ts` | `tests/test_live_call.py` |
+| Sarvam Translate | `translate` in `galla/providers/sarvam.py`, checked by `galla/understand/reading.py` | `tests/test_reading.py`, `scripts/try_translate.py` |
 | Content Studio (Dubbing API) | `scripts/dub_howto.py`, `web/public/howto/` | Each dub was turned back into text and checked by hand |
+
+## Reading a message in your own language
+
+On 26 December 2026 we sent ten made-up messages to the real Sarvam Translate for five kinds of reader.
+"Shown" means every amount, date, month and weekday in the translation was the same as in the message.
+
+| Message | Hinglish | Hindi | Tamil | Bengali | Marathi |
+|---|---|---|---|---|---|
+| EMI due | shown | shown | shown | shown | shown |
+| Money received by UPI | shown | shown | shown | shown | shown |
+| Money sent by UPI | shown | shown | shown | shown | shown |
+| Electricity bill | shown | shown | shown | shown | shown |
+| Supplier's bill | shown | shown | shown | shown | shown |
+| Low balance | shown | shown | shown | shown | shown |
+| Loan offer with a link (the link is cut out) | shown | shown | shown | shown | shown |
+| EMI missed | shown | shown | shown | shown | shown |
+| Rent, written in Marathi | shown | shown | shown | shown | same language |
+| Supplier's bill, written in Tamil | shown | shown | same language | shown | shown |
+
+- The first run hid nine correct translations and one wrong one. The nine were our mistakes: we took "may apply" for the
+  month May, and did not know Bengali date endings such as 5ই. Both are fixed, and the table is the second run.
+- The wrong one was Tamil to Hinglish. "3 January 2027" came back as "every year by 3 January", and the check hid it.
+  Hinglish shops now get such messages in Hindi letters from `sarvam-translate:v1`. English messages still come in
+  Hinglish, from `mayura:v1`, because `sarvam-translate:v1` cannot write Hindi in English letters.
+- The check compares numbers, dates, months and weekdays. It cannot tell if other words changed, or if two amounts
+  swapped places. That is why the original stays above the translation, and why cards never come from it.
+- Not tested: real messages from real banks, the other six languages, and native speakers reading the results.
+
+Run it again with `python -m scripts.try_translate --words`.

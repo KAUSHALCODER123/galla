@@ -77,6 +77,7 @@ export const api = {
   day: (audio: Blob, clientId: string, ageSeconds: number) =>
     json<Heard>("POST", "/day", audioForm(audio, { client_id: clientId, age_seconds: String(ageSeconds) })),
   message: (text: string, clientId: string) => json<Heard>("POST", "/messages", { text, client_id: clientId }),
+  inMyLanguage: (text: string) => json<S["MyLanguage"]>("POST", "/messages/translate", { text }),
   keptBills: () => json<S["Original"][]>("GET", "/originals"),
   keptBill: async (id: string) => (await send("GET", `/originals/${id}`)).blob(),
   keepBill: (id: string, file: Blob) => {

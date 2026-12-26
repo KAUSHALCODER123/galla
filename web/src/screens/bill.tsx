@@ -24,6 +24,7 @@ export function BillScreen() {
   const [waiting, setWaiting] = useState<Card[]>([]); // a statement makes one card for each payment
   const [said, setSaid] = useState<Spoken | null>(null);
   const [written, setWritten] = useState<string>(); // the bill just saved, whose photo can be kept
+  const [foreign, setForeign] = useState<string>(); // the pasted message, when it is in another language
   const [keptNow, setKeptNow] = useState(0);
 
   useEffect(() => () => { if (paper?.url) URL.revokeObjectURL(paper.url); }, [paper]);
@@ -31,7 +32,8 @@ export function BillScreen() {
   useEffect(() => { if (card) document.querySelector(".card")?.scrollIntoView({ block: "end" }); }, [card]);
 
   const read = (from: Paper) => void reading.run(async () => {
-    const { cards, reply } = "text" in from ? await api.message(from.text, from.id) : await api.bill(from.file, from.id);
+    const { cards, reply, other_language } = "text" in from ? await api.message(from.text, from.id) : await api.bill(from.file, from.id);
+    setForeign("text" in from && other_language ? from.text : undefined);
     setCard(cards[0]);
     setWaiting(cards.slice(1));
     setSaid(reply);
@@ -43,6 +45,7 @@ export function BillScreen() {
     setWaiting([]);
     setWritten(undefined);
     setSaid(null);
+    setForeign(undefined);
     const small = await shrink(file);
     const next = { id: crypto.randomUUID(), file: small, url: small.type.startsWith("image/") ? URL.createObjectURL(small) : null };
     setPaper(next);
@@ -54,6 +57,7 @@ export function BillScreen() {
     setWaiting([]);
     setWritten(undefined);
     setSaid(null);
+    setForeign(undefined);
     const next = { id: crypto.randomUUID(), text: text.trim(), url: null };
     setPaper(next);
     read(next);
@@ -84,6 +88,7 @@ export function BillScreen() {
       {paper && (paper.url
         ? <img className="paper" src={paper.url} alt={say("bill")} />
         : <p className="note heard-text">{"text" in paper ? paper.text : say("bill_pdf")}</p>)}
+      {foreign && <InMyLanguage key={foreign} text={foreign} />}
       {reading.busy && !written && <p className="note" role="status">{say("bill_reading")}</p>}
       <Problem code={reading.error} />
       {reading.error && paper && <button className="button main wide" onClick={() => read(paper)}>{say("retry")}</button>}
@@ -129,6 +134,22 @@ export function BillScreen() {
       )}
       {card && <TalkBar busy={bar.busy} hint="reply_here" onWords={bar.onWords} onAudio={bar.onAudio} />}
     </Page>
+  );
+}
+
+/** The message in the shop's language, only to be read. The cards come from the message itself. */
+function InMyLanguage({ text }: { text: string }) {
+  const { say } = useApp();
+  const { busy, error, run } = useAction();
+  const [mine, setMine] = useState<string | null>();
+  if (mine) return <div className="note heard-text"><p>{mine}</p><p className="small">{say("translate_note")}</p></div>;
+  if (mine === null) return <p className="note" role="status">{say("translate_unsure")}</p>;
+  return (
+    <>
+      <button className="button wide" disabled={busy} onClick={() => void run(async () => setMine((await api.inMyLanguage(text)).text))}>
+        {say(busy ? "translate_busy" : "translate")}</button>
+      <Problem code={error} />
+    </>
   );
 }
 

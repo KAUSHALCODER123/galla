@@ -51,6 +51,10 @@ class MessageIn(_In):
     client_id: ClientId
 
 
+class ToRead(_In):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20_000)]
+
+
 class EntryFix(_In):
     client_id: ClientId
     amount: Annotated[int, Field(gt=0, le=1_000_000_00)]  # paise
@@ -182,6 +186,13 @@ class Heard(BaseModel):
     words: str
     cards: list[CardOut]
     reply: Spoken | None
+    other_language: bool = False  # a pasted message the shopkeeper may want to read in their own language
+
+
+class MyLanguage(BaseModel):
+    """`text` is None when a number or date changed in it, so it is better not shown."""
+
+    text: str | None
 
 
 class Answered(BaseModel):

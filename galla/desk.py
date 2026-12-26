@@ -26,7 +26,7 @@ from .core.week import Moved, Week, first_day, week
 from .providers.base import Provider, ProviderDown
 from .store.shop import NewEntry, Row, ShopStore
 from .understand import message as messages
-from .understand import rules, settle
+from .understand import reading, rules, settle
 from .understand.bill import BillKind, to_draft
 from .understand.correction import Correction, is_remove, read_correction
 from .understand.first_names import read_names
@@ -678,6 +678,17 @@ class Desk:
             shown, strangers = self._from_papers(store, utterance, drafts, _facts(store, now))
         reply = tuple(strangers) or (() if shown else (phrase("msg_nothing"),))
         return Reaction(words, Intent.RECORD, shown, reply)
+
+    def in_my_language(self, text: str, lang: str) -> str | None:
+        """The message in the shop's language, only to be read. None: it could not be shown safely."""
+        safe, _ = messages.clean(text)
+        source, mine = reading.language_of(safe), lang.partition("-")[0]
+        if messages.is_secret(text) or source == mine or len(text) > reading.LONGEST:
+            return None
+        translated = self._provider.translate(
+            safe, f"{source}-IN", f"{mine}-IN", roman=lang.endswith("Latn") and source == "en"
+        ).strip()
+        return translated if translated and reading.same_facts(safe, translated, mine) else None
 
     def _from_papers(
         self, store: ShopStore, utterance: UUID, papers: list[tuple[messages.Paper, Draft]], facts: Facts
