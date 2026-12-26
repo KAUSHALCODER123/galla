@@ -25,7 +25,7 @@ Updated with every feature commit. "Done" means it works in the running app and 
 | Feature | State | What is missing |
 |---|---|---|
 | Photo of a bill or loan paper | Done | Read live by Document AI. Not tried on a crumpled, handwritten or real bill |
-| Bill aur message (example inbox, "Galla ko bhejo") | Done | A bank statement works as pasted text or as a PDF. The PDF was tried live on one made-up statement, not on a real bank's. Sharing from another app was tested in Chrome on a laptop, not on an Android phone |
+| Bill aur message (example inbox, "Galla ko bhejo") | Done | Messages in eight Indian languages made the right card, [Punjabi and Odia often did not](#which-messages-become-a-card). A bank statement works as pasted text or as a PDF. The PDF was tried live on one made-up statement, not on a real bank's. Sharing from another app was tested in Chrome on a laptop, not on an Android phone |
 | "Paisa kahan gaya?" | Done | |
 | One daily tip | Done | "Buying price rose" needs two priced arrivals of the same item in the same unit |
 | Keep the original bill | Done | Off unless asked for. At most 30 files of 5 MB for one shop |
@@ -57,7 +57,7 @@ All of these ran live with the real key.
 | Product | File | Test |
 |---|---|---|
 | Saaras v4 | `transcribe` in `galla/providers/sarvam.py` | `tests/test_languages.py`, voice test |
-| Sarvam 105B | `understand`, `read_message` in `galla/providers/sarvam.py` | `tests/test_sarvam.py`, voice test |
+| Sarvam 105B | `understand`, `read_message` in `galla/providers/sarvam.py` | `tests/test_sarvam.py`, `tests/test_message.py`, `scripts/try_messages.py`, voice test |
 | Token Factory (Gemma 4) | `understand` in `galla/providers/sarvam.py`, only as a backup | `tests/test_sarvam.py` |
 | Sarvam Prism | `movements` and `entry_types` in `galla/providers/sarvam.py`, weighed in `galla/understand/second_opinion.py` | `tests/test_sarvam.py`, `tests/test_desk.py` |
 | Bulbul v4 Flash | `speak` in `galla/providers/sarvam.py` | `tests/test_sarvam.py` |
@@ -67,6 +67,46 @@ All of these ran live with the real key.
 | Sarvam Translate | `translate` in `galla/providers/sarvam.py`, checked by `galla/understand/reading.py` | `tests/test_reading.py`, `scripts/try_translate.py` |
 | Sarvam Cowork | `galla/api/mcp.py`, not run in Cowork yet | `tests/test_mcp.py` |
 | Content Studio (Dubbing API) | `content_studio/dubbing_api.py`, `web/public/howto/` | Each dub was turned back into text and checked by hand |
+
+## Which messages become a card
+
+On 26 December 2026 we sent 30 made-up messages to the real Sarvam 105B, twice: an electricity bill, an EMI and money
+received by UPI, in ten Indian languages. "Yes" means one card with the right amount and the right last date.
+
+| Language | Electricity bill | EMI | UPI received |
+|---|---|---|---|
+| Hindi, Marathi, Tamil, Telugu, Kannada, Malayalam, Bengali | yes | yes | yes |
+| Gujarati | yes | yes. In one run it asked for the date | yes |
+| Punjabi | asks for the date | no card | yes |
+| Odia | asks for the date | yes in one run, no card in the other | yes |
+
+- Each run got 26 of 30 right. No card had a wrong amount or a wrong date.
+- What we fixed: a Tamil bill for ₹1,840 gave "Is message mein likhne layak paisa nahi mila". Sarvam had read it
+  correctly, but our code did not know that `ரூ.` means rupees. It now knows the printed word for rupees in every
+  language Galla has. The same code reads photos of bills.
+- The Kannada EMI also gave no card. Sarvam wrote "Rs. 4,250" where the message had `ರೂ. 4,250`, and our check wanted
+  the same letters. It now compares the figure.
+- The check also became stricter. Before, "250" passed when the message said "4,250". Now it must be the whole figure,
+  and not a part of a date or an account number.
+- Not fixed: in Punjabi and Odia, Sarvam often gave the year as 2024 where the message said 2027, or left out or
+  misspelled the company's name. Galla does not use what is not in the message, so it asks for the date or makes no card.
+- Not tested: real messages from real companies.
+
+Run it again with `python -m scripts.try_messages --words`. It costs about ₹1 and does not use the live app's daily limit.
+
+## The live app's daily limit
+
+The live app stops calling Sarvam when the day's estimated cost reaches `DAILY_SPEND_LIMIT_RUPEES`. The day starts at
+3 AM. The limit is one number for all visitors together, and each visitor also has limits for each hour.
+
+- On 26 December 2026 it reached ₹100, and bills and messages could not be read until we raised it. The app said
+  "Bill abhi nahi padha ja raha". Most of the money went on our own checks and filming on the live link.
+- The limit on the live app is now ₹500. Without the setting it is ₹100.
+- Voice notes sent while the limit is reached wait on the phone. Typed sentences are read by our own rules.
+- To check: the Cloud Run logs say `daily limit` when it is reached. The table `api_spend` holds the total for each day,
+  not what it was spent on.
+- To change: `gcloud run services update galla --region asia-south1 --update-env-vars DAILY_SPEND_LIMIT_RUPEES=500`
+- Tests use a mock and refuse a database that is not local. Voice tests and filming must run on a local server.
 
 ## Reading a message in your own language
 

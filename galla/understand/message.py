@@ -18,6 +18,8 @@ from .bill import Bill, BillKind, hide_accounts, to_draft
 from .lines import BillFacts, Draft, EntryLine, PartyRef
 
 LONGEST = 4000
+# A whole printed figure: not a part of a date, of a longer number or of a masked account.
+_FIGURE = re.compile(r"(?<![\dX])(?<!\d[/.,-])\d+(?:,\d+)*(?:\.\d{1,2})?(?!\d|[/.,-]\d)")
 MOST = 10
 # "or" alone, as in OTPs, would miss "one-time password". A false alarm only means: nothing is read.
 _OTP = re.compile(
@@ -74,6 +76,12 @@ def _in(part: str | None, text: str) -> str | None:
     return plain if plain and plain.casefold() in " ".join(text.split()).casefold() else None
 
 
+def _amount_in(part: str | None, text: str) -> str | None:
+    """The amount, when that figure is really there. The reader may write "Rs." where the message has "ரூ."."""
+    paise = parse_printed_amount(part or "")
+    return part if paise and paise in {parse_printed_amount(figure) for figure in _FIGURE.findall(text)} else None
+
+
 def _bill(paper: Paper, amount: str, text: str, owner: str) -> Bill:
     paise = parse_printed_amount(amount)
     kinds = {PaperKind.SUPPLIER: BillKind.SUPPLIER, PaperKind.UTILITY: BillKind.UTILITY, PaperKind.LOAN: BillKind.LOAN}
@@ -89,7 +97,7 @@ def _bill(paper: Paper, amount: str, text: str, owner: str) -> Bill:
 def to_card(paper: Paper, text: str, *, shop: str, owner: str, today: date, read_at: datetime, linked: bool,
             sure: bool = True) -> Draft | None:
     """None when it is not about money, or its name or amount is not in the message."""
-    name, amount = _in(paper.name, text), _in(paper.amount_text, text)
+    name, amount = _in(paper.name, text), _amount_in(paper.amount_text, text)
     if paper.kind is PaperKind.OTHER or not name or not amount or not (paise := parse_printed_amount(amount)):
         return None
     if paper.kind in (PaperKind.RECEIVED, PaperKind.PAID):

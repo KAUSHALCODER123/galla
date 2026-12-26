@@ -179,9 +179,14 @@ def parse_amount(text: str) -> int | None:
 _PRINTED = re.compile(r"\d{1,3}(?:,\d{2,3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?")
 
 
+# "Rupees" and its short forms as printed in each script. Endings such as "ய்" in "ரூபாய்" come after these.
+RUPEES_PRINTED = "रु|টাকা|রুপি|৳|રૂ|ರೂ|രൂ|രൂപ|ଟଙ୍କା|ଟ\\.|ਰੁ|ரூ|రూ"
+_NOT_FIGURE = re.compile(rf"(?i)rs\.?|inr|₹|(?:{RUPEES_PRINTED})[^\d\s,]*|/-|\s|only")
+
+
 def parse_printed_amount(text: str) -> int | None:
-    """Paise from a figure printed on a bill: "₹6,840.00", "Rs. 1,25,000/-". Devanagari digits too."""
-    figure = re.sub(r"(?i)rs\.?|inr|₹|रु\.?|/-|\s|only", "", text)
+    """Paise from a figure printed on a bill: "₹6,840.00", "Rs. 1,25,000/-", "ரூ. 1,840". Digits of any script."""
+    figure = _NOT_FIGURE.sub("", text)
     if not _PRINTED.fullmatch(figure):
         return None
     paise = Fraction(figure.replace(",", "")) * 100

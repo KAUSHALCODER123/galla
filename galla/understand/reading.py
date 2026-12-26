@@ -7,6 +7,7 @@ dates must also come in the same order, or a fee and an EMI could change places.
 import re
 import unicodedata
 
+from ..core.amounts import RUPEES_PRINTED
 from ..core.native import WORDS as SHOP_WORDS
 
 LONGEST = 1500  # a translation is asked for in one go
@@ -64,7 +65,7 @@ def _names(table: str) -> dict[str, int]:
 
 _WORDS = {code: _names(table) for code, table in _NAMES.items()}
 _LETTERS = "a-z\u0900-\u0963\u0966-\u0d7f"
-_RUPEES = rf"(?:₹|(?<![{_LETTERS}])(?:(?:rs|inr|rupees?|rupaye|rupay)(?![a-z])|रु|টাকা|রুপি|રૂપિય|રૂ|ರೂ|രൂപ|ଟଙ୍କା|ਰੁਪ|ਰੁ|ரூ|రూ))"
+_RUPEES = rf"(?:₹|(?<![{_LETTERS}])(?:(?:rs|inr|rupees?|rupaye|rupay)(?![a-z])|{RUPEES_PRINTED}))"
 _RUPEES_BEFORE = re.compile(rf"({_RUPEES})[^\d\s]*\s*$")
 _RUPEES_AFTER = re.compile(rf"[\s-]*(?:([{_LETTERS}]+)[\s-]*)?{_RUPEES}")
 _WORD = re.compile(rf"[{_LETTERS}]+")

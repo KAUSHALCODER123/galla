@@ -1,4 +1,5 @@
 """Bill aur message: a pasted SMS, email or statement. It may be a trick."""
+from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
 
@@ -6,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from galla.api.session import Services
-from galla.understand.message import Message, Paper, PaperKind, clean, is_secret
+from galla.understand.message import Message, Paper, PaperKind, clean, is_secret, to_card
 
 from .helpers import balance, confirm, write
 
@@ -107,6 +108,23 @@ def test_what_is_not_in_the_message_is_not_written(
     monkeypatch.setattr(services.provider, "read_message", lambda _: Message(papers=[paper]))
     heard = paste(demo, STATEMENT)
     assert heard["cards"] == [] and heard["reply"]
+
+
+@pytest.mark.parametrize("copied, text, paise", [
+    ("ரூ. 1,840", "உங்கள் மின் கட்டணம் ரூ. 1,840. கடைசி தேதி 05/01/2027. - சூரஜ்", 184000),  # was "no money in this message"
+    ("Rs. 4,250", "ಸೂರಜ್: ಸಾಲದ ಕಂತು ರೂ. 4,250 05/01/2027 ರಂದು", 425000),  # Sarvam wrote ರೂ as Rs
+    ("১,৮৪০ টাকা", "সূরজ: বিদ্যুৎ বিল ১,৮৪০ টাকা।", 184000),
+    ("640", "Rs 640.00 credited", 64000),
+    ("250", "ரூ. 4,250", None),  # a part of another number
+    ("Rs 5", "Rs 1,950 due on 5/1/2027", None),  # a part of a date
+    ("Rs 4417", "A/c XX4417", None),  # an account number
+])
+def test_an_amount_counts_only_when_it_is_in_the_message(copied: str, text: str, paise: int | None) -> None:
+    name = text.split(" ")[0].strip(":")
+    paper = Paper(kind=PaperKind.UTILITY, name=name, amount_text=copied)
+    read_at = datetime(2026, 12, 26, 12, tzinfo=UTC)
+    card = to_card(paper, text, shop="Sharma Store", owner="Mohan", today=read_at.date(), read_at=read_at, linked=False)
+    assert (getattr(card.lines[0], "amount_paise", None) if card else None) == paise
 
 
 def test_sent_twice_makes_one_card_and_keeps_no_message(demo: TestClient, services: Services) -> None:

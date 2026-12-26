@@ -48,7 +48,7 @@ We have not measured how much a real shop saves. That needs real shopkeepers usi
 - Say the whole day in one go, up to 5 minutes, and get a separate card for each thing
 - Nothing is written without a clear "haan", spoken or tapped
 - If a name, amount, direction or date is unclear, it asks one short question
-- Paste or share an SMS, bank alert, statement or email, and get a card for each bill or payment in it. A message with an OTP is never read. Links are cut out and the card warns about them
+- Paste or share an SMS, bank alert, statement or email, and get a card for each bill or payment in it. It can be in English or an Indian language ([tried in ten, Punjabi and Odia are weak](docs/STATUS.md#which-messages-become-a-card)). A message with an OTP is never read. Links are cut out and the card warns about them
 - Photo or PDF of a bill, EMI or loan paper becomes a card with the name, amount and last date. A bank statement PDF gives one card for each payment by someone in the khata. The file is deleted after reading unless you tap "keep"
 - "Suresh ko har mahine 2000 dena hai, 10 kist" writes all ten dates. Galla asks for the first day if you don't say it
 - Remembers what goods cost last time, and says how much to order from how fast the last lot sold
