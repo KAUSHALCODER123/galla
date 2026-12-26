@@ -1,5 +1,5 @@
 // Small pieces every screen shares.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError } from "./api";
 import { useApp } from "./app";
 import { Icon } from "./icons";
@@ -65,6 +65,7 @@ export function Problem({ code }: { code: string | undefined }) {
 
 export function Page({ title, aside, back, children }: { title: string; aside?: ReactNode; back?: () => void; children: ReactNode }) {
   const { say } = useApp();
+  useLayoutEffect(() => window.scrollTo(0, 0), []); // a new screen starts at its top, not where the last one was left
   return (
     <main className="page">
       <header className="top">
