@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "wouter";
 import { useAnswer } from "../answer";
-import { api, type Card, type Heard, type Plan, type Spoken, type Task } from "../api";
+import { api, ApiError, type Card, type Heard, type Plan, type Spoken, type Task } from "../api";
 import { useApp } from "../app";
 import { ConfirmCard } from "../confirm-card";
 import { Icon } from "../icons";
@@ -9,6 +9,7 @@ import { canWait, deliver, keep, newNote, sendWaiting, waiting, type Note } from
 import { TalkBar } from "../talk";
 import { Loaded, Page, Problem, useAction, useLoad } from "../ui";
 import { sayAloud } from "../voice";
+import { reviewOrder } from "./cards";
 
 const TILES = [["/bill", "camera", "bill"], ["/call", "chat", "talk_to_galla"], ["/khata", "khata", "khata"], ["/stock", "stock", "stock"], ["/money", "money", "money"], ["/day", "mic", "day"]] as const;
 
@@ -17,12 +18,14 @@ export function HomeScreen() {
   const home = useLoad(api.home);
   const talk = useAction();
   // What the whole-day screen had to say on its way back here.
-  const [reply, setReply] = useState<Spoken | null>((history.state as { said?: Spoken } | null)?.said ?? null);
+  const day = history.state as { said?: Spoken; first?: string[] } | null;
+  const [reply, setReply] = useState<Spoken | null>(day?.said ?? null);
+  const [firstIds, setFirstIds] = useState<string[]>(day?.first ?? []);
   const [savedFor, setSavedFor] = useState<string | null>(null);
   const [queue, setQueue] = useState<Note[]>([]);
   const [changed, setChanged] = useState<Card>();
   const [aloud, setAloud] = useState(false);
-  const [answered, setAnswered] = useState<string>(); // a card that was just closed, until the list loads again
+  const voiceReply = useRef(false);
   const { reload } = home;
 
   const flush = useCallback(async () => {
@@ -41,7 +44,7 @@ export function HomeScreen() {
   }, [flush]);
 
   const hear = (what: Pick<Note, "words" | "audio">) => void talk.run(() => hearNow(what));
-  const hearNow = async (what: Pick<Note, "words" | "audio">) => {
+  const hearNow = async (what: Pick<Note, "words" | "audio">, spoken = !!what.audio) => {
     const note = newNote(what);
     setReply(null);
     setSavedFor(null);
@@ -52,34 +55,37 @@ export function HomeScreen() {
       if (!canWait(error)) throw error;
       await keep(note);
       setQueue(await waiting());
+      if (error instanceof ApiError && error.code === "offline") return;
       throw error;
     }
-    setAloud(!!what.audio);
+    setAloud(spoken);
+    if (heard.cards.length) {
+      setFirstIds([...heard.cards, ...waitingCards].map((c) => c.id));
+      home.change((old) => ({ ...old, open_cards: [...old.open_cards, ...heard.cards] }));
+    }
     setReply(heard.reply);
     const first = heard.reply ?? heard.cards[0]?.say;
-    if (what.audio && first) void sayAloud(first, me.language);
-    // A draft doesn't change the plan. Keep the server's order if other cards may be waiting.
-    if (heard.cards.length && home.data && !home.data.open_cards.length && !queue.length) {
-      home.replace({ ...home.data, open_cards: heard.cards });
-    } else await reload();
-    window.scrollTo({ top: 0 });
+    if (spoken && first) void sayAloud(first, me.language);
+    if (!heard.cards.length) window.scrollTo({ top: 0 });
+    // A card changes nothing else on this screen until it gets a yes, so it needs no second trip.
+    if (!heard.cards.length || !home.data || queue.length) await reload();
   };
 
   // One card at a time. The mic answers it, and words that don't fit it are a new note.
-  const waitingCards = (home.data?.open_cards ?? []).filter((c) => c.id !== answered);
-  const oldest = waitingCards[0];
-  const card = changed && changed.id === oldest?.id && changed.version > oldest.version ? changed : oldest;
+  const waitingCards = reviewOrder(home.data?.open_cards ?? [], firstIds);
+  const current = waitingCards[0];
+  const card = changed && changed.id === current?.id && changed.version > current.version ? changed : current;
   const closed = (said: Spoken | null, person: string | null = null, spoken = aloud) => {
     setReply(said);
     setSavedFor(person);
-    setAnswered(card?.id);
+    home.change((old) => ({ ...old, open_cards: old.open_cards.filter((c) => c.id !== card?.id) }));
     if (said && spoken) void sayAloud(said, me.language);
     void reload();
   };
   const bar = useAnswer(card, {
     onChange: setChanged,
     onClosed: (said, spoken, person) => { setAloud(spoken); closed(said, person, spoken); },
-    onOther: (words) => hearNow({ words }),
+    onOther: (words) => hearNow({ words }, voiceReply.current),
   });
   const busy = talk.busy || bar.busy;
 
@@ -94,7 +100,7 @@ export function HomeScreen() {
     }>
       <Problem code={talk.error ?? bar.error} />
       {queue.map((note) => (
-        <p className="note warn" key={note.id}>{say("waiting")}: {note.words ?? say("waiting_voice")}</p>
+        <p className="note warn" role="status" key={note.id}>{say("waiting")}: {note.words ?? say("waiting_voice")}</p>
       ))}
       {reply && <div className="note said" role="status">{reply.text}{savedFor && <Link className="button wide" href={`/khata/${savedFor}`}><Icon name="khata" />{say("parchi")}</Link>}</div>}
       <Loaded from={home}>{(data) => (
@@ -102,7 +108,7 @@ export function HomeScreen() {
           {card && (
             <section>
               {waitingCards.length > 1 && <p className="small">{say("cards_left")}: {waitingCards.length}</p>}
-              <ConfirmCard key={card.id} card={card} aloud={aloud} missed={bar.missed} onClosed={closed}
+              <ConfirmCard key={card.id} card={card} aloud={aloud} missed={bar.missed} onClosed={closed} pending={busy}
                 onStale={() => void reload()} onChange={setChanged} />
             </section>
           )}
@@ -114,7 +120,9 @@ export function HomeScreen() {
       )}</Loaded>
       {!card && <p className="small">{say("example")}</p>}
       {card
-        ? <TalkBar busy={busy} hint="reply_here" onWords={bar.onWords} onAudio={bar.onAudio} />
+        ? <TalkBar key={card.id} busy={busy} hint="reply_here"
+            onWords={(words) => { voiceReply.current = false; bar.onWords(words); }}
+            onAudio={(audio) => { voiceReply.current = true; bar.onAudio(audio); }} />
         : <TalkBar busy={busy} hint="type_here" onWords={(words) => hear({ words })} onAudio={(audio) => hear({ audio })} />}
     </Page>
   );

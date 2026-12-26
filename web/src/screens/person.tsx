@@ -15,7 +15,7 @@ export function PersonScreen({ id }: { id: string }) {
   const [, go] = useLocation();
   const dueDone = (due: string) => void run(async () => { await api.dueDone(due); await page.reload(); });
   return (
-    <Page title={page.data?.person.name ?? say("khata")} back={() => go("/khata")}>
+    <Page title={page.data?.person.name ?? say("khata")} back={() => history.state?.fromKhata ? history.back() : go("/khata", { replace: true })}>
       <Problem code={error} />
       <Loaded from={page}>{({ person, dues, entries }) => (
         <>

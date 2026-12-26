@@ -1,16 +1,27 @@
 // The card a shopkeeper checks before anything is written.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, ApiError, type Card, type Spoken } from "./api";
 import { useApp } from "./app";
 import { Icon } from "./icons";
 import { Problem, useAction } from "./ui";
 import { sayAloud } from "./voice";
 
-type Props = { card: Card; aloud: boolean; missed: boolean; onChange: (card: Card) => void; onClosed: (said: Spoken | null, person?: string | null) => void; onStale: () => void };
+type Props = { card: Card; aloud: boolean; missed: boolean; pending?: boolean; onChange: (card: Card) => void; onClosed: (said: Spoken | null, person?: string | null) => void; onStale: () => void };
 
-export function ConfirmCard({ card, aloud, missed, onChange, onClosed, onStale }: Props) {
+export function ConfirmCard({ card, aloud, missed, pending, onChange, onClosed, onStale }: Props) {
   const { say, money, me } = useApp();
-  const { busy, error, run } = useAction();
+  const { busy: acting, error, run } = useAction();
+  const busy = acting || !!pending;
+  const article = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const element = article.current;
+    if (!element) return;
+    element.focus({ preventScroll: true });
+    const available = document.querySelector(".talk")?.getBoundingClientRect().top ?? innerHeight;
+    const { top, bottom, height } = element.getBoundingClientRect();
+    if (top < 0 || height + 24 > available) window.scrollBy(0, top - 12);
+    else if (bottom + 12 > available) window.scrollBy(0, bottom + 12 - available);
+  }, [card.id, card.version]);
   const [lost, setLost] = useState(false);
 
   const act = (action: () => Promise<void>) => run(async () => {
@@ -32,7 +43,7 @@ export function ConfirmCard({ card, aloud, missed, onChange, onClosed, onStale }
   const question = card.question;
   const pot = card.lines.find((line) => line.pot)?.pot;
   return (
-    <article className="card" aria-busy={busy}>
+    <article ref={article} tabIndex={-1} className="card" aria-busy={busy}>
       <p className="heard"><q>{card.words}</q>
         <button className="square" onClick={() => void sayAloud(card.say, me.language)} aria-label={say("hear")}><Icon name="sound" /></button>
       </p>

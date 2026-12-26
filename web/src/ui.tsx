@@ -25,13 +25,13 @@ export function useLoad<T>(load: () => Promise<T>) {
     }
   }, []);
   useEffect(() => void reload(), [reload]);
-  // A newer server response can replace the page before an earlier GET finishes.
-  const replace = (next: T) => {
+  // Shows what another call already brought. An earlier GET still on its way must not undo it.
+  const change = (to: (old: T) => T) => {
     latest.current++;
     setError(undefined);
-    setData(next);
+    setData((old) => old && to(old));
   };
-  return { data, error, reload, replace };
+  return { data, error, reload, change };
 }
 
 /** Runs one action at a time, so a double tap does nothing, and keeps its error for the screen. */

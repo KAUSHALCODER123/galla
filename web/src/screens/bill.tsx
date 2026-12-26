@@ -1,6 +1,6 @@
 // A photo or PDF of a bill or loan paper, or a pasted message, read by Sarvam and turned into cards.
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useAnswer } from "../answer";
 import { api, type Card, type Spoken } from "../api";
 import { useApp } from "../app";
@@ -15,6 +15,12 @@ import { sayAloud } from "../voice";
 
 type Paper = { id: string; url: string | null } & ({ file: Blob } | { text: string });
 
+async function sample(path: string): Promise<Blob> {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error("Missing sample");
+  return response.blob();
+}
+
 export function BillScreen() {
   const { say, me } = useApp();
   const [, go] = useLocation();
@@ -26,12 +32,11 @@ export function BillScreen() {
   const [written, setWritten] = useState<string>(); // the bill just saved, whose photo can be kept
   const [foreign, setForeign] = useState<string>(); // the pasted message, when it is in another language
   const [keptNow, setKeptNow] = useState(0);
+  const [keptPhoto, setKeptPhoto] = useState(false);
 
   useEffect(() => () => { if (paper?.url) URL.revokeObjectURL(paper.url); }, [paper]);
 
-  useEffect(() => { if (card) document.querySelector(".card")?.scrollIntoView({ block: "end" }); }, [card]);
-
-  const read = (from: Paper) => void reading.run(async () => {
+  const read = async (from: Paper) => {
     const { cards, reply, other_language } = "text" in from ? await api.message(from.text, from.id) : await api.bill(from.file, from.id);
     setForeign("text" in from && other_language ? from.text : undefined);
     setCard(cards[0]);
@@ -39,20 +44,27 @@ export function BillScreen() {
     setSaid(reply);
     const first = reply ?? cards[0]?.say;
     if (first) void sayAloud(first, me.language);
-  });
-  const take = async (file: Blob) => {
+  };
+  const take = (source: Blob | string) => void reading.run(async () => {
+    setPaper(undefined);
+    setKeptPhoto(false);
     setCard(undefined);
     setWaiting([]);
     setWritten(undefined);
     setSaid(null);
     setForeign(undefined);
+    const file = typeof source === "string" ? await sample(source) : source;
     const small = await shrink(file);
     const next = { id: crypto.randomUUID(), file: small, url: small.type.startsWith("image/") ? URL.createObjectURL(small) : null };
     setPaper(next);
-    read(next);
-  };
+    await read(next);
+  });
   const paste = (text: string) => {
     if (!text.trim()) return;
+    if (reading.error && paper && "text" in paper && paper.text === text.trim()) {
+      return void reading.run(() => read(paper));
+    }
+    setKeptPhoto(false);
     setCard(undefined);
     setWaiting([]);
     setWritten(undefined);
@@ -60,7 +72,7 @@ export function BillScreen() {
     setForeign(undefined);
     const next = { id: crypto.randomUUID(), text: text.trim(), url: null };
     setPaper(next);
-    read(next);
+    void reading.run(() => read(next));
   };
   const send = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -91,17 +103,26 @@ export function BillScreen() {
       {foreign && <InMyLanguage key={foreign} text={foreign} />}
       {reading.busy && !written && <p className="note" role="status">{say("bill_reading")}</p>}
       <Problem code={reading.error} />
-      {reading.error && paper && <button className="button main wide" onClick={() => read(paper)}>{say("retry")}</button>}
+      {reading.error && paper && !written && ("file" in paper || reading.error === "bill_down") && (
+        <section>
+          {reading.error === "bill_down" && (
+            <Link className="button wide" href="/">{me.voice_ok && <Icon name="mic" />}<span>{me.voice_ok && say("talk")} {say("type_here")}</span></Link>
+          )}
+          {"file" in paper && <button className="button main wide" onClick={() => void reading.run(() => read(paper))}>{say("retry")}</button>}
+        </section>
+      )}
       {said && <p className="note said" role="status">{said.text}</p>}
       {written && !card && paper && "file" in paper && (
         <button className="button wide" disabled={reading.busy} onClick={() => void reading.run(async () => {
           await api.keepBill(written, paper.file);
           setWritten(undefined);
           setKeptNow((n) => n + 1);
+          setKeptPhoto(true);
         })}><Icon name="file" />{say("bill_keep")}</button>
       )}
+      {keptPhoto && <p className="note said" role="status">{say("saved")}</p>}
       {waiting.length > 0 && <p className="small">{say("cards_left")}: {waiting.length + 1}</p>}
-      {card && <ConfirmCard key={card.id} card={card} aloud missed={bar.missed} onChange={setCard} onClosed={closed} onStale={() => go("/")} />}
+      {card && <ConfirmCard key={card.id} card={card} aloud pending={bar.busy} missed={bar.missed} onChange={setCard} onClosed={closed} onStale={() => go("/")} />}
       <Problem code={bar.error} />
       {!card && !reading.busy && (
         <section>
@@ -111,17 +132,17 @@ export function BillScreen() {
           <label className="button wide pick"><Icon name="file" />{say("bill_file")}
             <input type="file" accept="image/jpeg,image/png,application/pdf" onChange={picked} /></label>
           <form className="fields" onSubmit={send}>
-            <label>{say("message")}<textarea name="message" rows={3} maxLength={20000} required /></label>
+            <label>{say("message")}<textarea defaultValue={reading.error && paper && "text" in paper ? paper.text : ""} name="message" rows={3} maxLength={20000} required /></label>
             <button className="button">{say("message_go")}</button>
           </form>
           {me.is_demo && (
             <details open={!paper}>
               <summary>{say("inbox")}</summary>
-              <ul className="list">
+              <ul className="list inbox">
                 {inbox().map((item) => (
                   <li key={item.from + item.about}>
                     <span><b>{item.from}</b><small>{item.about}</small></span>
-                    <button className="chip" onClick={() => ("text" in item ? paste(item.text) : void fetch(item.file).then((r) => r.blob()).then(take))}>{say("message_go")}</button>
+                    <button className="chip" onClick={() => ("text" in item ? paste(item.text) : take(item.file))}>{say("message_go")}</button>
                   </li>
                 ))}
               </ul>
@@ -132,7 +153,7 @@ export function BillScreen() {
           <p className="small">{say("message_privacy")}</p>
         </section>
       )}
-      {card && <TalkBar busy={bar.busy} hint="reply_here" onWords={bar.onWords} onAudio={bar.onAudio} />}
+      {card && <TalkBar key={`reply-${card.id}`} busy={bar.busy} hint="reply_here" onWords={bar.onWords} onAudio={bar.onAudio} />}
     </Page>
   );
 }
