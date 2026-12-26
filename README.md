@@ -18,7 +18,7 @@ Being built for the Sarvam Year-End Hackathon 2026, "Save More Money" track.
 
 These are screenshots of the running app with made-up names and money.
 
-[A 15-second recording of one entry](docs/one-entry-15s.mp4), filmed on the live link: speak, check the card, tap haan. The shopkeeper's voice in it is computer-made.
+[A 15-second recording of one entry](https://galla-oht34plyjq-el.a.run.app/film/one-entry.mp4), filmed on the live link: speak, check the card, tap haan. The shopkeeper's voice in it is computer-made.
 
 ## What works today
 
