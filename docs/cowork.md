@@ -4,9 +4,15 @@ Cowork can read your email. Galla can turn a bill or EMI message into a card. Co
 becomes a card in Galla, and you say haan or nahi to it in the app.
 
 **Where this stands:** Not run in Cowork yet. Galla's side is built and tested. Cowork does have a place for your own
-server: **Connectors > Add Custom MCP > API key > Each person adds their own key**. On 27 December 2026 its Check
-first said "Key rejected", because the key was wrong. With a new key from Galla, Cowork connected and read the list of the
-two tools. Its agent has not used a tool yet. We will change this line when the test in step 4 has worked.
+server: **Connectors > Add Custom MCP > API key > Each person adds their own key**. The test in step 4
+has not been run, and we will change this line when it has worked.
+
+- Connected on 27 December 2026. Cowork's Check says "Server OK", the key was accepted, and Cowork read the list of the
+  two tools.
+- Waiting for Sarvam's security review. Cowork shows "Under review. A reviewer will look at this connector", and
+  "Use in my chats" is locked until they approve it.
+- Until then, do not change the address, the two tools or their descriptions in `galla/api/mcp.py`. The review may
+  start again.
 
 ## What the helper can do
 
