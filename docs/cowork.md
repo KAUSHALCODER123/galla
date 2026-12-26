@@ -28,6 +28,8 @@ for December 2026:
 |---|---|---|---|---|---|
 | ₹16,000 | ₹1,050 | ₹14,950 | ₹4,840 | ₹5,140 | ₹18,000 |
 
+<img src="cowork-galla-hisaab.png" width="360" alt="The reply from Galla hisaab in Sarvam Cowork, with the same totals">
+
 `tests/test_cowork_sample.py` works out the same six totals with Galla's own rules. It checks our maths and the file. It
 does not run Cowork, so a later run could still go wrong. That is why step 4 is there.
 

@@ -109,6 +109,13 @@ So far it has not helped. Prism was asked 9 times. It was at least 95% sure twic
 
 Code: [web/src/live.ts](web/src/live.ts), [galla/providers/agent.py](galla/providers/agent.py), and the evening call part of [galla/api/app.py](galla/api/app.py)
 
+### What our Cowork agent made
+
+"Galla hisaab" in Sarvam Cowork, on 27 December 2026. It read the demo shop's khata file and made
+[this one-page PDF](cowork/sample/galla-summary-december-2026.pdf) for December. This is the run after we fixed its instructions.
+
+<img src="docs/cowork-galla-hisaab.png" width="360" alt="Galla hisaab in Sarvam Cowork: December 2026, money in 16,000, money out 1,050, left 14,950, udhaar given 4,840, owed to the shop 5,140, shop owes 18,000">
+
 ### What Content Studio made
 
 Two how-to videos, each with one file per language. Content Studio dubbed the voice in ten files of each:
