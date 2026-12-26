@@ -1,5 +1,6 @@
 """Our side of the Sarvam calls, against a fake server. `python -m galla live` runs the real ones."""
 import json
+import threading
 from collections.abc import Callable
 from typing import Any
 
@@ -125,3 +126,38 @@ def test_bulbul_reads_the_whole_sentence_in_the_shops_language() -> None:
     assert sarvam(answer).speak("Ramesh ne ₹500 diye.", "ta-IN") == b"sound"
     assert asked[0]["text"] == "Ramesh ne ₹500 diye."
     assert (asked[0]["language_code"], asked[0]["model"]) == ("ta-IN", "bulbul:v4-flash")
+
+
+def test_a_slow_answer_is_asked_for_once_more_and_the_first_one_wins(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("galla.providers.sarvam.HURRY", 0.05)
+    stuck, asked, cost = threading.Event(), list[int](), list[int]()
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(1)
+        if len(asked) == 1:
+            stuck.wait(5)
+        return httpx.Response(200, json={"transcript": "haan"})
+
+    try:
+        assert sarvam(answer, cost.append).transcribe(b"x", "audio/wav", [], None) == "haan"
+        assert not stuck.is_set() and len(asked) == 2 and cost == [25, 25]  # both are counted
+    finally:
+        stuck.set()
+
+
+def test_a_second_recording_is_not_sent_over_the_daily_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("galla.providers.sarvam.HURRY", 0.01)
+    asked, cost = list[int](), list[int]()
+
+    def limit(paise: int) -> None:
+        cost.append(paise)
+        if len(cost) > 1:
+            raise ProviderDown("daily limit")
+
+    def slow(request: httpx.Request) -> httpx.Response:
+        asked.append(1)
+        threading.Event().wait(0.1)
+        return httpx.Response(200, json={"transcript": "haan"})
+
+    assert sarvam(slow, limit).transcribe(b"x", "audio/wav", [], None) == "haan"
+    assert len(asked) == 1

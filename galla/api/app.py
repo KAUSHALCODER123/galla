@@ -345,7 +345,7 @@ def _speech(use: Services, speech: str, language: str) -> bytes | None:
     return use.provider.speak(speech, language)
 
 
-@post("/api/speech", response_class=Response, responses={200: {"content": {"audio/wav": {}}}, 204: {}})
+@post("/api/speech", response_class=Response, responses={200: {"content": {"audio/mpeg": {}}}, 204: {}})
 def speech(body: s.SpeechIn, shop: ShopDep) -> Response:
     """Audio for a sentence. 204 means: use the phone's own voice."""
     shop.services.voice.check(str(shop.id))
@@ -353,7 +353,7 @@ def speech(body: s.SpeechIn, shop: ShopDep) -> Response:
         audio = _speech(shop.services, body.speech, shop.lang.spoken_code)
     except ProviderDown:
         audio = None
-    return Response(audio, media_type="audio/wav") if audio else Response(status_code=204)
+    return Response(audio, media_type="audio/mpeg") if audio else Response(status_code=204)
 
 
 # --- cards ----------------------------------------------------------------------------------

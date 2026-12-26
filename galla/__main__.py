@@ -51,7 +51,7 @@ def live() -> None:
         return result
 
     audio = step("Bulbul v4 Flash, text to speech", lambda: sarvam.speak("रमेश को ढाई हज़ार का सामान उधार दिया", "hi-IN"))
-    words = step("Saaras v4, speech to text", lambda: sarvam.transcribe(audio or b"", "audio/wav", ["Ramesh"], None))
+    words = step("Saaras v4, speech to text", lambda: sarvam.transcribe(audio or b"", "audio/mpeg", ["Ramesh"], None))
     heard = step("Sarvam 105B, words to a draft", lambda: sarvam.understand(words))
     if [(e.type, e.amount_rupees) for e in heard.entries] != [("credit_sale", 2500)]:
         raise SystemExit("FAIL Sarvam 105B read the sentence wrongly")
@@ -64,7 +64,7 @@ def live() -> None:
     [kind] = step("Prism, which entry type", lambda: sarvam.entry_types([words]))
     if kind is None or kind[0] != "credit_sale":
         raise SystemExit("FAIL Prism chose the wrong entry type")
-    day, _ = step("Dictate, a whole day into lines", lambda: sarvam.split_day(audio or b"", "audio/wav", ["Ramesh"], None))
+    day, _ = step("Dictate, a whole day into lines", lambda: sarvam.split_day(audio or b"", "audio/mpeg", ["Ramesh"], None))
     if len(day) != 1 or "2500" not in day[0].replace(",", ""):
         raise SystemExit("FAIL Dictate changed what was said")
     photo = Path("web/public/samples/bill.jpg").read_bytes()
