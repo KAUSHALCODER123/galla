@@ -58,7 +58,10 @@ export function HomeScreen() {
     setReply(heard.reply);
     const first = heard.reply ?? heard.cards[0]?.say;
     if (what.audio && first) void sayAloud(first, me.language);
-    await reload();
+    // A draft doesn't change the plan. Keep the server's order if other cards may be waiting.
+    if (heard.cards.length && home.data && !home.data.open_cards.length && !queue.length) {
+      home.replace({ ...home.data, open_cards: heard.cards });
+    } else await reload();
     window.scrollTo({ top: 0 });
   };
 
