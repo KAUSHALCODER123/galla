@@ -16,7 +16,7 @@ from ..core.phrase import Phrase, Rupees, phrase
 from ..core.reply import Reply, read_reply
 from ..core.script import keys
 from .lines import CountLine, DueLine, EntryLine, Line, PartyRef, StockLine
-from .rules import CASH, CREDIT, GAVE, GOODS, KO, NE, SE, TOOK, Clause
+from .rules import CASH, CREDIT, GAVE, KO, NE, SE, TOOK, Clause
 
 E = EntryType
 JUST_COUNTED = timedelta(minutes=10)
@@ -140,7 +140,7 @@ _ANYTHING = (E.CREDIT_SALE, E.PAYMENT_RECEIVED, E.SUPPLIER_PAID, E.EXPENSE)
 def _choices(line: EntryLine, person: Person | None) -> tuple[EntryType, ...]:
     """The readings to choose between when the same words can mean different things."""
     clause = Clause(line.source_words)
-    goods, credit = clause.has(GOODS), clause.has(CREDIT)
+    goods, credit = clause.names_goods(), clause.has(CREDIT)
     balance = person.balance if person else 0
     both_ways = bool(person and person.goes_both_ways)
     kind = line.type
@@ -246,6 +246,8 @@ def _due(line: EntryLine | DueLine, facts: Facts) -> Question | None:
 
 def happened_at(line: EntryLine, facts: Facts) -> datetime:
     """An entry changes the cash only if it happened after the last count."""
+    if line.at:
+        return line.at
     if line.day and line.day != facts.today:
         return midday(line.day)
     if line.in_last_count and facts.counted_at:

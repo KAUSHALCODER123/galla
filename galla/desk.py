@@ -6,7 +6,7 @@ import re
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import AbstractContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from uuid import UUID
 
@@ -17,7 +17,7 @@ from .core.names import Known, find, normal
 from .core.phrase import Phrase, Rupees, phrase
 from .core.plan import Ask, Debtor, Due, Order, Plan, Reason, make_plan, rank, still_open
 from .core.reply import Reply, read_reply
-from .core.script import key
+from .core.script import key, tokens
 from .core.tips import Shop as TipFacts
 from .core.tips import Tip, tip
 from .core.week import Moved, Week, first_day, week
@@ -26,6 +26,7 @@ from .store.shop import NewEntry, Row, ShopStore
 from .understand import message as messages
 from .understand import rules, settle
 from .understand.bill import to_draft
+from .understand.correction import Correction, is_remove, read_correction
 from .understand.heard import Heard, HeardQuestion, Intent, QuestionKind
 from .understand.lines import CountLine, Draft, DueLine, EntryLine, Line, PartyRef, StockLine, to_drafts
 from .understand.second_opinion import check_with_prism, check_with_rules, wants_opinion
@@ -33,7 +34,10 @@ from .understand.settle import Facts, Person, Question
 
 E = EntryType
 SAME_ENTRY_WINDOW = timedelta(minutes=10)
+BIG, BIG_TIMES = 10_000_00, 5  # an amount this large, and this many times the usual one, is said again
 MAX_DAY_LINES = 30
+FIX_WINDOW = timedelta(days=7)
+MOST_FIXES = 3
 SAME_BILL_WINDOW = timedelta(days=45)
 CREDIT_WITH_DATE = {E.CREDIT_SALE: False, E.CASH_LENT: False, E.PURCHASE_CREDIT: True, E.LOAN_TAKEN: True}
 
@@ -66,6 +70,7 @@ class Card:
     warnings: tuple[Phrase, ...]
     read_aloud: tuple[Phrase, ...]
     goods: tuple[str, ...] = ()  # what a bill says came in
+    removes: bool = False  # a yes takes entries out and writes nothing new
 
 
 @dataclass(frozen=True)
@@ -281,9 +286,57 @@ def _view(line: Line, facts: Facts, balances: dict[str, int], ready: bool) -> Li
     return LineView(line, title, line.amount_paise, tuple(notes), after)
 
 
-def _read_aloud(views: list[LineView], question: Question | None) -> tuple[Phrase, ...]:
+def _fix_line(old: Row, due: Row | None) -> EntryLine:
+    """A saved entry as a draft line again, with nothing left to ask."""
+    kind = E(old["type"])
+    return EntryLine(
+        type=kind, type_checked=True, amount_paise=old["amount"],
+        party=PartyRef(text=old["name"], id=old["party_id"]) if old["party_id"] else None,
+        pot=Pot.BANK if old["bank"] and kind is not E.TRANSFER else Pot.CASH, pot_said=True,
+        refunded=kind in (E.CUSTOMER_RETURN, E.SUPPLIER_RETURN) and not old["balance"],
+        positive=(old["balance"] or old["bank"] or old["cash"]) > 0,
+        day=old["shop_day"], at=old["happened_at"], in_last_count=False,
+        due_day=due["due_day"] if due else None, due_text=due["spoken_date"] if due else None, due_checked=True,
+    )
+
+
+def _apply(line: EntryLine, wanted: Correction) -> bool:
+    """False when this entry can't be fixed that way, or already says so."""
+    if line.type in (E.WRITE_OFF, E.COUNT_ADJUSTMENT):
+        return False
+    before = line.model_copy(deep=True)
+    if wanted.flip:
+        settle.fix(line, "ulta")
+    if wanted.new_amount:
+        line.amount_paise = wanted.new_amount * 100
+    if wanted.new_name and line.party and normal(line.party.text) != normal(wanted.new_name):
+        line.party = PartyRef(text=wanted.new_name)
+    return line != before
+
+
+def changed(line: EntryLine, was: Row) -> bool:
+    same_person = line.party is None or line.party.id == was["party_id"]
+    return (line.type, line.amount_paise) != (was["type"], was["amount"]) or not same_person
+
+
+def was_phrase(kind: str, name: str | None, amount: int) -> Phrase:
+    return phrase("card_was", what=phrase(f"did_{kind}", name=name or ""), amount=Rupees(amount))
+
+
+def _without(facts: Facts, old: list[Row]) -> Facts:
+    """The balances as they would stand if these entries had never been written."""
+    undone: dict[UUID, int] = {}
+    for row in old:
+        if row["party_id"] and not row["reversed_by"]:
+            undone[row["party_id"]] = undone.get(row["party_id"], 0) + row["balance"]
+    return replace(facts, people=[replace(p, balance=p.balance - undone.get(p.id, 0)) for p in facts.people])
+
+
+def _read_aloud(views: list[LineView], question: Question | None, removes: bool = False) -> tuple[Phrase, ...]:
     if question:
         return (question.ask,)
+    if removes:
+        return tuple(phrase("read_remove", what=v.title, amount=Rupees(v.amount or 0)) for v in views)
     said: list[Phrase] = []
     for view in views:
         if isinstance(view.line, StockLine):
@@ -350,8 +403,112 @@ class Desk:
         words = words.strip()
         if not words:
             return Reaction("", Intent.UNCLEAR, reply=(phrase("not_heard"),))
+        with self._open() as store:
+            known = [Known(p["id"], p["name"]) for p in store.people()]
+        if fix := read_correction(words, known):
+            return self._offer_fixes(words, fix, client_id=client_id, channel=channel, spoken_at=spoken_at)
         heard, drafts = self._understand(words, spoken_at)
+        if heard.intent is Intent.CORRECTION and not drafts and not heard.question:
+            fix = read_correction(words, known, told=True) or Correction()
+            return self._offer_fixes(words, fix, client_id=client_id, channel=channel, spoken_at=spoken_at)
         return self._write_down(words, heard, drafts, client_id=client_id, channel=channel, spoken_at=spoken_at)
+
+    def _offer_fixes(self, words: str, fix: Correction, *, client_id: str, channel: str, spoken_at: datetime) -> Reaction:
+        """Cards that would put a saved entry right, newest first. A no to one moves on to the next."""
+        if fix == Correction():
+            return Reaction(words, Intent.CORRECTION, reply=(phrase("fix_how"),))
+        with self._open() as store:
+            drafts = self._fixes(store, fix, spoken_at)
+            if not drafts:
+                return Reaction(words, Intent.CORRECTION, reply=(phrase("fix_none"),))
+            return self._show_fixes(store, words, drafts, client_id=client_id, channel=channel, spoken_at=spoken_at)
+
+    def _show_fixes(
+        self, store: ShopStore, words: str, drafts: list[Draft], *, client_id: str, channel: str, spoken_at: datetime
+    ) -> Reaction:
+        utterance = store.add_utterance(client_id, channel, spoken_at, words, "{}")
+        if utterance is None:
+            row = store.utterance(client_id)
+            assert row
+            return self._repeat(store, row)
+        for position, draft in enumerate(drafts):
+            store.add_draft(utterance, position, draft.model_dump_json())
+        return Reaction(words, Intent.CORRECTION, tuple(self._card(store, row) for row in store.drafts_of(utterance)))
+
+    def _fixes(self, store: ShopStore, fix: Correction, now: datetime) -> list[Draft]:
+        since = self._now() - FIX_WINDOW
+        rows = [r for r in store.entries() if not r["reverses"] and not r["reversed_by"] and r["created_at"] > since]
+        rows.sort(key=lambda r: r["created_at"], reverse=True)
+        found: list[Draft] = []
+        seen: set[UUID] = set()
+        for row in rows:
+            if row["id"] in seen:
+                continue
+            group = self._saved_with(store, row)
+            seen |= {r["id"] for r in group}
+            hits = [r for r in group if (fix.amount is None or r["amount"] == fix.amount * 100)
+                    and (fix.party is None or r["party_id"] == fix.party.id)]
+            if hits and (draft := self._fix_draft(store, group, fix, now, hits)):
+                found.append(draft)
+            if len(found) == MOST_FIXES or (rows and fix.amount is None and fix.party is None):
+                break  # nothing said which one, so it is the last one or none
+        return found
+
+    @staticmethod
+    def _saved_with(store: ShopStore, entry: Row) -> list[Row]:
+        """Lines saved by one yes are fixed and undone together."""
+        together = store.entries_of_draft(entry["draft_id"]) if entry["draft_id"] else [entry]
+        return [e for e in together if not e["reversed_by"]]
+
+    @staticmethod
+    def _fix_draft(store: ShopStore, group: list[Row], fix: Correction, now: datetime, hits: list[Row]) -> Draft | None:
+        dues = {old["id"]: store.due_of(old["id"]) for old in group}
+        lines = [_fix_line(old, dues[old["id"]]) for old in group]
+        if not fix.remove:
+            if any(due and due["amount"] != old["amount"] for old in group if (due := dues[old["id"]])):
+                return None  # the promise was for more than this entry, so the new figure is not ours to work out
+            if len(hits) > 1 and (fix.new_amount or fix.flip):
+                return None  # a part-paid sale: which of its two amounts?
+            # A wrong name is wrong on every line of one sale.
+            wrong = {old["id"] for old in (group if fix.new_name else hits)}
+            changed = [_apply(line, fix) for old, line in zip(group, lines, strict=True) if old["id"] in wrong]
+            if not any(changed):
+                return None
+        source = store.draft(group[0]["draft_id"]) if group[0]["draft_id"] else None
+        bill = Draft.model_validate(source["payload"]).bill if source else None
+        return Draft(
+            lines=list(lines), spoken_at=now, replaces=[old["id"] for old in group], removes=fix.remove,
+            bill=bill.model_copy(update={"items": [], "linked": False}) if bill else None,  # its goods came in already
+        )
+
+    def fix_entry(self, entry_id: UUID, *, client_id: str, amount: int, name: str | None) -> Card:
+        """The entry's own form on the person's page: the right amount in paise, and the right name."""
+        with self._open() as store:
+            if row := store.utterance(client_id):
+                return self._repeat(store, row).cards[0]
+            entry = store.entry(entry_id)
+            if entry is None:
+                raise DeskError("not_found")
+            if entry["reverses"] or entry["reversed_by"]:
+                raise DeskError("already_closed")
+            draft = self._fix_draft(store, self._saved_with(store, entry), Correction(remove=True), self._now(), [entry])
+            assert draft
+            draft.removes = False
+            before = draft.model_copy(deep=True)
+            line = draft.lines[draft.replaces.index(entry_id)]
+            assert isinstance(line, EntryLine)
+            due = store.due_of(entry_id)
+            if line.type in (E.WRITE_OFF, E.COUNT_ADJUSTMENT) or (due and due["amount"] != entry["amount"]):
+                raise DeskError("only_undo")
+            line.amount_paise = amount
+            if name and line.party and normal(name) != normal(line.party.text):
+                line.party = PartyRef(text=name)
+                self._same_person(draft, line)
+            if draft == before:
+                raise DeskError("nothing_changed")
+            words = f"{name or ''} {amount // 100}".strip()
+            return self._show_fixes(
+                store, words, [draft], client_id=client_id, channel="app_text", spoken_at=self._now()).cards[0]
 
     def _write_down(
         self, words: str, heard: Heard, drafts: list[Draft], *, client_id: str, channel: str, spoken_at: datetime,
@@ -493,25 +650,43 @@ class Desk:
     def _card(self, store: ShopStore, row: Row, facts: Facts | None = None) -> Card:
         draft = Draft.model_validate(row["payload"])
         facts = facts or _facts(store, draft.spoken_at)
+        old = [e for i in draft.replaces if (e := store.entry(i))]
+        if row["status"] == "open":
+            facts = _without(facts, old)
         question = self._first_question(draft, facts) if row["status"] == "open" else None
         balances: dict[str, int] = {}
-        views = [_view(line, facts, balances, question is None) for line in draft.lines]
+        views = [_view(line, facts, balances, question is None and not draft.removes) for line in draft.lines]
+        if draft.removes:
+            views = [replace(v, notes=(phrase("card_remove"),)) for v in views]
+        for i, was in enumerate(old if not draft.removes else []):
+            line, note = draft.lines[i], was_phrase(was["type"], was["name"], was["amount"])
+            if isinstance(line, EntryLine) and changed(line, was):
+                views[i] = replace(views[i], notes=(note, *views[i].notes))
         warnings: tuple[Phrase, ...] = ()
         if row["status"] == "open":
             fake = (phrase("warn_link"),) if draft.bill and draft.bill.linked else ()  # said before any question
             warnings = (*fake, *(self._warnings(store, draft) if question is None else ()))
         return Card(
             id=row["id"], version=row["version"], status=row["status"], words=row["words"], lines=tuple(views),
-            question=question, warnings=warnings, read_aloud=(*warnings, *_read_aloud(views, question)),
+            question=question, warnings=warnings, read_aloud=(*warnings, *_read_aloud(views, question, draft.removes)),
             goods=tuple(f"{i.name}, {i.quantity}" if i.quantity else i.name for i in draft.bill.items) if draft.bill else (),
+            removes=draft.removes,
         )
 
     @staticmethod
     def _first_question(draft: Draft, facts: Facts) -> Question | None:
+        if draft.removes:
+            return None
         return next((q for line in draft.lines if (q := settle.settle(line, facts))), None)
 
     def _warnings(self, store: ShopStore, draft: Draft) -> tuple[Phrase, ...]:
+        amounts = [x.amount_paise for x in draft.lines if isinstance(x, EntryLine) and x.amount_paise]
+        most = max(amounts, default=0)
         found: list[Phrase] = []
+        if not draft.removes and most >= BIG and most >= BIG_TIMES * store.usual_amount():
+            found.append(phrase("warn_big", amount=Rupees(most)))
+        if draft.replaces:
+            return tuple(found)  # it is written already, and that is the point
         window = SAME_BILL_WINDOW if draft.bill else SAME_ENTRY_WINDOW
         if draft.bill and draft.bill.number and store.bill_saved(draft.bill.issuer, draft.bill.number):
             return (phrase("warn_same_bill"),)
@@ -564,13 +739,13 @@ class Desk:
             draft = Draft.model_validate(row["payload"])
             facts = _facts(store, draft.spoken_at)
             understood = False
-            for line in draft.lines:
+            for line in draft.lines if not draft.removes else ():
                 if question := settle.settle(line, facts):
                     understood = settle.answer(line, question, words, facts) or settle.fix(line, words)
                     self._same_person(draft, line)
                     break
             else:
-                if len(draft.lines) == 1:
+                if len(draft.lines) == 1 and not draft.removes:
                     understood = settle.fix(draft.lines[0], words)
             if understood:
                 for line in draft.lines:
@@ -581,14 +756,15 @@ class Desk:
     def reply(self, draft_id: UUID, version: int, words: str) -> Reacted:
         """A spoken reply to a card. A clear yes or no closes it, but only when nothing is left to ask."""
         said = read_reply(words)
-        if said is not Reply.UNCLEAR:
-            with self._open() as store:
-                ready = self._card(store, self._open_draft(store, draft_id, version)).question is None
-            if ready:
-                done = self.confirm(draft_id, version, "app_voice") if said is Reply.YES else self.reject(draft_id)
-                return Reacted(None, True, done)
-        card, understood = self.answer(draft_id, version, words)
-        return Reacted(card, understood)
+        with self._open() as store:
+            card = self._card(store, self._open_draft(store, draft_id, version))
+        if card.removes and is_remove(words):  # "Hata doon?" "Hata do."
+            said = Reply.YES
+        if said is not Reply.UNCLEAR and card.question is None:
+            done = self.confirm(draft_id, version, "app_voice") if said is Reply.YES else self.reject(draft_id)
+            return Reacted(None, True, done)
+        after, understood = self.answer(draft_id, version, words)
+        return Reacted(after, understood)
 
     @staticmethod
     def _same_person(draft: Draft, changed: Line) -> None:
@@ -629,6 +805,17 @@ class Desk:
             facts = _facts(store, draft.spoken_at)
             if self._first_question(draft, facts):
                 raise DeskError("not_clear_yet")
+            if draft.replaces:
+                old = [e for i in draft.replaces if (e := store.entry(i))]
+                if len(old) != len(draft.replaces) or any(e["reversed_by"] for e in old):
+                    raise DeskError("already_closed")
+                store.close_draft(draft_id, "confirmed")  # first, so that only its sisters are put away below
+                self._undo(store, old, via)
+                for sister in store.drafts_of(row["utterance_id"]):
+                    if sister["status"] == "open":
+                        store.close_draft(sister["id"], "rejected")
+                if draft.removes:
+                    return (phrase("undone"),)
 
             after: Phrase | None = None
             created: dict[str, UUID] = {}
@@ -682,9 +869,10 @@ class Desk:
             return None
         if role := ROLE_FOR.get(line.type):
             store.add_role(party, role)
-        if line.type in CREDIT_WITH_DATE and (line.due_day or line.due_text):
+        paying = line.positive is False if line.type is E.OPENING_BALANCE else CREDIT_WITH_DATE.get(line.type)
+        if paying is not None and (line.due_day or line.due_text):
             store.add_due(
-                party_id=party, to_pay=CREDIT_WITH_DATE[line.type], amount=line.amount_paise, day=line.due_day,
+                party_id=party, to_pay=paying, amount=line.amount_paise, day=line.due_day,
                 words=line.due_text, entry_id=entry_id,
             )
         person = store.person(party)
@@ -747,17 +935,19 @@ class Desk:
                 raise DeskError("not_found")
             if entry["reverses"]:
                 raise DeskError("already_an_undo")
-            for old in store.entries_of_draft(entry["draft_id"]) if entry["draft_id"] else [entry]:
-                if old["reversed_by"]:
-                    continue
-                # The same moment as the original, so a cash count in between is right either way.
-                opposite = NewEntry(
-                    E(old["type"]), old["amount"], Effect(old["cash"], old["bank"], old["balance"]).reversed(),
-                    old["party_id"], old["happened_at"], old["shop_day"],
-                )
-                store.add_entry(opposite, user_id=self._user, via=via, reverses=old["id"])
-                store.cancel_dues_of(old["id"])
+            self._undo(store, self._saved_with(store, entry), via)
         return (phrase("undone"),)
+
+    def _undo(self, store: ShopStore, entries: list[Row], via: str) -> None:
+        for old in entries:
+            # The same moment as the original, so a cash count in between is right either way.
+            opposite = NewEntry(
+                E(old["type"]), old["amount"], Effect(old["cash"], old["bank"], old["balance"]).reversed(),
+                old["party_id"], old["happened_at"], old["shop_day"],
+            )
+            store.add_entry(opposite, user_id=self._user, via=via, reverses=old["id"])
+            store.cancel_dues_of(old["id"])
+        store.close_fixes_of([old["id"] for old in entries])
 
     # ask
 
@@ -765,8 +955,13 @@ class Desk:
         kind = question.kind
         if question.party_text and kind in (QuestionKind.WHO_TO_PAY, QuestionKind.WHO_TO_ASK, QuestionKind.TOP_DEBTOR):
             kind = QuestionKind.BALANCE  # a question with a name in it is about that person
+        known = [Known(p.id, p.name) for p in facts.people]
+        if kind is QuestionKind.TOTAL_UDHAAR:  # "Imran par kul kitna bakaya hai?" is about Imran
+            named = question.party_text or next((w for w in tokens(words) if find(w, known).same), None)
+            if named and find(named, known).same:
+                kind, question.party_text = QuestionKind.BALANCE, named
         if kind is QuestionKind.BALANCE and question.party_text:
-            match = find(question.party_text, [Known(p.id, p.name) for p in facts.people])
+            match = find(question.party_text, known)
             found = [p for pid in match.same if (p := facts.person(pid))]
             if not found:
                 return (phrase("ans_unknown_person", name=question.party_text),)

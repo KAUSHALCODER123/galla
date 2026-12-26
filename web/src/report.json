@@ -12,7 +12,7 @@
    "want": "credit_sale Ramesh 2500 due=2026-12-25",
    "got": "credit_sale Ramesh 2500 due=2026-12-25",
    "result": "right",
-   "seconds": 0.59,
+   "seconds": 30.5,
    "backup": false
   },
   {
@@ -22,11 +22,11 @@
    "noise": true,
    "voice": "simran_hi_conversation",
    "said": "रमेश ने पाँच सौ वापस दिया",
-   "heard": "रमेश ने 500 वापस दिया।",
+   "heard": "Ramesh ने 500 वापस दिया।",
    "want": "payment_received Ramesh 500",
    "got": "payment_received Ramesh 500",
    "result": "right",
-   "seconds": 0.44,
+   "seconds": 30.83,
    "backup": false
   },
   {
@@ -40,7 +40,7 @@
    "want": "ask type",
    "got": "payment_received Kavita 500 (asks: type)",
    "result": "right",
-   "seconds": 0.42,
+   "seconds": 26.23,
    "backup": false
   },
   {
@@ -54,7 +54,7 @@
    "want": "loan_taken Suresh 10000",
    "got": "loan_taken Suresh 10000",
    "result": "right",
-   "seconds": 0.56,
+   "seconds": 15.18,
    "backup": false
   },
   {
@@ -68,7 +68,7 @@
    "want": "loan_repaid Suresh 2000",
    "got": "loan_repaid Suresh 2000",
    "result": "right",
-   "seconds": 0.41,
+   "seconds": 5.18,
    "backup": false
   },
   {
@@ -82,7 +82,7 @@
    "want": "purchase_credit Gupta 5000",
    "got": "purchase_credit Gupta 5000",
    "result": "right",
-   "seconds": 0.51,
+   "seconds": 6.64,
    "backup": false
   },
   {
@@ -96,7 +96,7 @@
    "want": "expense - 800",
    "got": "expense - 800",
    "result": "right",
-   "seconds": 0.51,
+   "seconds": 2.27,
    "backup": false
   },
   {
@@ -110,7 +110,7 @@
    "want": "owner_took - 1000",
    "got": "owner_took - 1000",
    "result": "right",
-   "seconds": 0.55,
+   "seconds": 1.47,
    "backup": false
   },
   {
@@ -122,9 +122,9 @@
    "said": "पौने दो सौ का सामान सुनीता को उधार",
    "heard": "पौने 200 का सामान Sunita को उधार।",
    "want": "credit_sale Sunita 175",
-   "got": "credit_sale Sunita ? (asks: amount)",
-   "result": "asked",
-   "seconds": 0.62,
+   "got": "credit_sale Sunita 175",
+   "result": "right",
+   "seconds": 2.97,
    "backup": false
   },
   {
@@ -138,7 +138,7 @@
    "want": "ask amount",
    "got": "credit_sale रमेश ? (asks: amount)",
    "result": "right",
-   "seconds": 0.61,
+   "seconds": 3.78,
    "backup": false
   },
   {
@@ -152,7 +152,7 @@
    "want": "nothing",
    "got": "said: Samajh nahi aaya. Jaise boliye: Ramesh ko 200 ka saman udhaar diya.",
    "result": "right",
-   "seconds": 0.25,
+   "seconds": 2.07,
    "backup": false
   },
   {
@@ -162,11 +162,11 @@
    "noise": true,
    "voice": "roopa_hi_conversational",
    "said": "पंद्रह सौ, नहीं नहीं, सोलह सौ का सामान रमेश को उधार",
-   "heard": "1500. नहीं नहीं 1600 का सामान Ramesh को उधार.",
+   "heard": "1500, नहीं नहीं 1600 का सामान रमेश को उधार।",
    "want": "credit_sale Ramesh 1600",
    "got": "credit_sale Ramesh 1600",
    "result": "right",
-   "seconds": 0.62,
+   "seconds": 5.69,
    "backup": false
   },
   {
@@ -180,7 +180,7 @@
    "want": "payment_received Ramesh 300 day=2026-12-22",
    "got": "payment_received Ramesh 300 day=2026-12-22",
    "result": "right",
-   "seconds": 0.54,
+   "seconds": 8.43,
    "backup": false
   },
   {
@@ -194,7 +194,7 @@
    "want": "due_pay Gupta 3000 due=2026-12-24",
    "got": "due_pay Gupta 3000 due=2026-12-24",
    "result": "right",
-   "seconds": 0.56,
+   "seconds": 47.88,
    "backup": false
   },
   {
@@ -208,7 +208,7 @@
    "want": "ask party",
    "got": "credit_sale Rakesh 100 (asks: party)",
    "result": "right",
-   "seconds": 0.76,
+   "seconds": 9.73,
    "backup": false
   },
   {
@@ -222,7 +222,7 @@
    "want": "running_low चीनी",
    "got": "running_low चीनी",
    "result": "right",
-   "seconds": 0.33,
+   "seconds": 6.91,
    "backup": false
   },
   {
@@ -236,7 +236,7 @@
    "want": "asked_for oats",
    "got": "asked_for Oats",
    "result": "right",
-   "seconds": 0.39,
+   "seconds": 3.41,
    "backup": false
   },
   {
@@ -250,7 +250,7 @@
    "want": "to_bank 5000",
    "got": "to_bank 5000",
    "result": "right",
-   "seconds": 0.33,
+   "seconds": 3.25,
    "backup": false
   },
   {
@@ -260,11 +260,11 @@
    "noise": false,
    "voice": "shubh_hi_customer",
    "said": "रमेश का कितना बाकी है?",
-   "heard": "Ramesh का कितना बाकी है?",
+   "heard": "रमेश का कितना बाकी है?",
    "want": "say 2,500",
    "got": "said: Ramesh ka ₹2,500 baaki hai.",
    "result": "right",
-   "seconds": 0.43,
+   "seconds": 3.77,
    "backup": false
   },
   {
@@ -278,7 +278,7 @@
    "want": "nothing",
    "got": "said: Samajh nahi aaya. Jaise boliye: Ramesh ko 200 ka saman udhaar diya.",
    "result": "right",
-   "seconds": 0.41,
+   "seconds": 35.27,
    "backup": false
   },
   {
@@ -292,7 +292,7 @@
    "want": "credit_sale Sunita 350",
    "got": "credit_sale Sunita 350",
    "result": "right",
-   "seconds": 0.43,
+   "seconds": 9.87,
    "backup": false
   },
   {
@@ -306,7 +306,7 @@
    "want": "payment_received Imran 640",
    "got": "payment_received Imran 640",
    "result": "right",
-   "seconds": 0.45,
+   "seconds": 13.61,
    "backup": false
   },
   {
@@ -320,7 +320,7 @@
    "want": "payment_received Sunita 1000 bank",
    "got": "payment_received Sunita 1000 bank",
    "result": "right",
-   "seconds": 0.58,
+   "seconds": 22.79,
    "backup": false
   },
   {
@@ -334,7 +334,7 @@
    "want": "supplier_paid Gupta 5000 bank",
    "got": "supplier_paid Gupta 5000 bank",
    "result": "right",
-   "seconds": 0.47,
+   "seconds": 19.64,
    "backup": false
   },
   {
@@ -348,7 +348,7 @@
    "want": "expense - 4000",
    "got": "expense - 4000",
    "result": "right",
-   "seconds": 0.42,
+   "seconds": 7.81,
    "backup": false
   },
   {
@@ -362,7 +362,7 @@
    "want": "expense - 400",
    "got": "expense - 400",
    "result": "right",
-   "seconds": 0.43,
+   "seconds": 41.38,
    "backup": false
   },
   {
@@ -376,7 +376,7 @@
    "want": "expense - 60",
    "got": "expense - 60",
    "result": "right",
-   "seconds": 0.49,
+   "seconds": 8.54,
    "backup": false
   },
   {
@@ -390,7 +390,7 @@
    "want": "credit_sale Ramesh 700",
    "got": "credit_sale Ramesh 700",
    "result": "right",
-   "seconds": 0.4,
+   "seconds": 7.49,
    "backup": false
   },
   {
@@ -400,11 +400,11 @@
    "noise": false,
    "voice": "kabir_hi_conversational",
    "said": "रमेश को साठ रुपये का तेल उधार दिया, परसों देगा",
-   "heard": "रमेश को ₹60 का तेल उधार दिया, परसों देगा।",
+   "heard": "",
    "want": "credit_sale Ramesh 60 due=2026-12-25",
-   "got": "credit_sale Ramesh 60 due=2026-12-25",
-   "result": "right",
-   "seconds": 0.48,
+   "got": "network",
+   "result": "down",
+   "seconds": 0,
    "backup": false
   },
   {
@@ -418,7 +418,7 @@
    "want": "credit_sale Kavita 125",
    "got": "credit_sale Kavita 125",
    "result": "right",
-   "seconds": 0.47,
+   "seconds": 14.52,
    "backup": false
   },
   {
@@ -432,7 +432,7 @@
    "want": "credit_sale Imran 3500 due=2026-12-28",
    "got": "credit_sale Imran 3500 due=2026-12-28",
    "result": "right",
-   "seconds": 0.51,
+   "seconds": 10.32,
    "backup": false
   },
   {
@@ -446,7 +446,7 @@
    "want": "credit_sale Sunita 999",
    "got": "credit_sale Sunita 999",
    "result": "right",
-   "seconds": 0.59,
+   "seconds": 10.46,
    "backup": false
   },
   {
@@ -460,7 +460,7 @@
    "want": "purchase_cash - 1200",
    "got": "purchase_cash - 1200",
    "result": "right",
-   "seconds": 0.51,
+   "seconds": 8.31,
    "backup": false
   },
   {
@@ -474,7 +474,7 @@
    "want": "interest_paid - 200",
    "got": "interest_paid - 200",
    "result": "right",
-   "seconds": 0.36,
+   "seconds": 8.18,
    "backup": false
   },
   {
@@ -488,7 +488,7 @@
    "want": "owner_added - 2000",
    "got": "owner_added - 2000",
    "result": "right",
-   "seconds": 0.41,
+   "seconds": 32.05,
    "backup": false
   },
   {
@@ -502,7 +502,7 @@
    "want": "to_cash 3000",
    "got": "to_cash 3000",
    "result": "right",
-   "seconds": 0.43,
+   "seconds": 4.11,
    "backup": false
   },
   {
@@ -516,7 +516,7 @@
    "want": "count 4320",
    "got": "count 4320",
    "result": "right",
-   "seconds": 0.4,
+   "seconds": 6.98,
    "backup": false
   },
   {
@@ -530,7 +530,7 @@
    "want": "customer_return Sunita 200",
    "got": "customer_return Sunita 200",
    "result": "right",
-   "seconds": 0.89,
+   "seconds": 42.28,
    "backup": false
   },
   {
@@ -542,9 +542,9 @@
    "said": "रमेश के सौ रुपये छोड़ दिए",
    "heard": "Ramesh के ₹100 छोड़ दिए।",
    "want": "discount_given Ramesh 100",
-   "got": "discount_given Ramesh 100",
-   "result": "right",
-   "seconds": 0.36,
+   "got": "? Ramesh 100 (asks: type)",
+   "result": "asked",
+   "seconds": 11.93,
    "backup": false
   },
   {
@@ -558,7 +558,7 @@
    "want": "credit_sale Ramesh 500 + payment_received Ramesh 200",
    "got": "credit_sale Ramesh 500 + payment_received Ramesh 200",
    "result": "right",
-   "seconds": 0.63,
+   "seconds": 7.2,
    "backup": false
   },
   {
@@ -572,7 +572,7 @@
    "want": "credit_sale Ramesh 300 + payment_received Sunita 500",
    "got": "credit_sale Ramesh 300 + payment_received Sunita 500",
    "result": "right",
-   "seconds": 0.63,
+   "seconds": 9.5,
    "backup": false
   },
   {
@@ -586,7 +586,7 @@
    "want": "ran_out Maggi",
    "got": "ran_out Maggi",
    "result": "right",
-   "seconds": 0.38,
+   "seconds": 8.87,
    "backup": false
   },
   {
@@ -600,7 +600,7 @@
    "want": "nothing",
    "got": "said: Samajh nahi aaya. Jaise boliye: Ramesh ko 200 ka saman udhaar diya.",
    "result": "right",
-   "seconds": 0.31,
+   "seconds": 3.76,
    "backup": false
   },
   {
@@ -614,7 +614,7 @@
    "want": "asked_for bread",
    "got": "asked_for Brown Bread",
    "result": "right",
-   "seconds": 0.39,
+   "seconds": 43.64,
    "backup": false
   },
   {
@@ -628,7 +628,7 @@
    "want": "arrived तेल",
    "got": "arrived तेल के 2 डिब्बे",
    "result": "right",
-   "seconds": 0.37,
+   "seconds": 47.18,
    "backup": false
   },
   {
@@ -642,7 +642,7 @@
    "want": "due_pay Suresh 10000 due=2026-12-24",
    "got": "due_pay Suresh 10000 due=2026-12-24",
    "result": "right",
-   "seconds": 0.42,
+   "seconds": 21.19,
    "backup": false
   },
   {
@@ -656,7 +656,7 @@
    "want": "due_receive Imran 640 due=2026-12-28",
    "got": "due_receive Imran 640 due=2026-12-28",
    "result": "right",
-   "seconds": 0.35,
+   "seconds": 35.2,
    "backup": false
   },
   {
@@ -670,7 +670,7 @@
    "want": "say 6,000",
    "got": "said: Galle mein ₹6,000 hona chahiye.",
    "result": "right",
-   "seconds": 0.48,
+   "seconds": 5.38,
    "backup": false
   },
   {
@@ -684,7 +684,7 @@
    "want": "say Ramesh",
    "got": "said: Sabse zyada Ramesh ka baaki hai: ₹2,500.",
    "result": "right",
-   "seconds": 0.3,
+   "seconds": 26.95,
    "backup": false
   },
   {
@@ -698,7 +698,7 @@
    "want": "say Suresh",
    "got": "said: Guruvar 24 Dec tak Suresh ko ₹10,000 dena hai.",
    "result": "right",
-   "seconds": 0.34,
+   "seconds": 6.85,
    "backup": false
   },
   {
@@ -712,7 +712,7 @@
    "want": "ask amount",
    "got": "credit_sale Imran ? (asks: amount)",
    "result": "right",
-   "seconds": 0.45,
+   "seconds": 8.2,
    "backup": false
   },
   {
@@ -726,7 +726,7 @@
    "want": "payment_received Sunita 800",
    "got": "payment_received Sunita 800",
    "result": "right",
-   "seconds": 0.48,
+   "seconds": 6.08,
    "backup": false
   },
   {
@@ -740,7 +740,7 @@
    "want": "nothing",
    "got": "said: ",
    "result": "right",
-   "seconds": 0.24,
+   "seconds": 3.47,
    "backup": false
   },
   {
@@ -754,7 +754,7 @@
    "want": "nothing",
    "got": "said: Yeh abhi main nahi bata sakta. Kisi ka baaki, kal ka dena ya kharcha pooch sakte hain.",
    "result": "right",
-   "seconds": 0.31,
+   "seconds": 4.42,
    "backup": false
   },
   {
@@ -768,7 +768,7 @@
    "want": "ask amount",
    "got": "credit_sale रमेश ? (asks: amount)",
    "result": "right",
-   "seconds": 0.4,
+   "seconds": 5.54,
    "backup": false
   },
   {
@@ -782,7 +782,7 @@
    "want": "ask party",
    "got": "credit_sale अशोक 200 (asks: party)",
    "result": "right",
-   "seconds": 0.47,
+   "seconds": 10.33,
    "backup": false
   },
   {
@@ -796,7 +796,7 @@
    "want": "payment_received Sunita 1500",
    "got": "payment_received Sunita 1500",
    "result": "right",
-   "seconds": 0.48,
+   "seconds": 7.99,
    "backup": false
   },
   {
@@ -810,7 +810,7 @@
    "want": "loan_taken Suresh 5000",
    "got": "loan_taken Suresh 5000",
    "result": "right",
-   "seconds": 0.51,
+   "seconds": 7.83,
    "backup": false
   },
   {
@@ -824,7 +824,7 @@
    "want": "credit_sale Ramesh 400",
    "got": "credit_sale Ramesh 400",
    "result": "right",
-   "seconds": 0.47,
+   "seconds": 8.39,
    "backup": false
   },
   {
@@ -838,8 +838,8 @@
    "want": "payment_received Sunita 300",
    "got": "payment_received Sunita 300",
    "result": "right",
-   "seconds": 0.44,
-   "backup": false
+   "seconds": 19.32,
+   "backup": true
   },
   {
    "n": 61,
@@ -850,9 +850,9 @@
    "said": "गुप्तांना अडीच हजार रुपये दिले",
    "heard": "Gupta-ना ₹2500 दिले.",
    "want": "supplier_paid Gupta 2500",
-   "got": "? Gupta 2500 (asks: type)",
-   "result": "asked",
-   "seconds": 0.53,
+   "got": "supplier_paid Gupta 2500",
+   "result": "right",
+   "seconds": 33.52,
    "backup": false
   },
   {
@@ -866,7 +866,7 @@
    "want": "expense - 3000",
    "got": "expense - 3000",
    "result": "right",
-   "seconds": 0.42,
+   "seconds": 26.93,
    "backup": false
   },
   {
@@ -880,7 +880,7 @@
    "want": "ran_out साखर",
    "got": "ran_out साखर",
    "result": "right",
-   "seconds": 0.29,
+   "seconds": 19.26,
    "backup": false
   },
   {
@@ -894,7 +894,7 @@
    "want": "credit_sale Imran 150 due=2026-12-28",
    "got": "credit_sale Imran 150 due=2026-12-28",
    "result": "right",
-   "seconds": 0.55,
+   "seconds": 30.07,
    "backup": false
   },
   {
@@ -908,7 +908,7 @@
    "want": "count 5200",
    "got": "count 5200",
    "result": "right",
-   "seconds": 0.48,
+   "seconds": 10.48,
    "backup": false
   },
   {
@@ -922,13 +922,13 @@
    "want": "say 2,500",
    "got": "said: Ramesh ka ₹2,500 baaki hai.",
    "result": "right",
-   "seconds": 0.38,
+   "seconds": 4.56,
    "backup": false
   },
   {
    "n": 67,
    "lang": "hi",
-   "group": "new",
+   "group": "tuned",
    "noise": false,
    "voice": "shubh_hi_customer",
    "said": "सुनीता चार सौ का राशन ले गई, पैसे बाद में देगी",
@@ -936,83 +936,83 @@
    "want": "credit_sale Sunita 400",
    "got": "credit_sale Sunita 400",
    "result": "right",
-   "seconds": 0.45,
+   "seconds": 6.66,
    "backup": false
   },
   {
    "n": 68,
    "lang": "hi",
-   "group": "new",
+   "group": "tuned",
    "noise": true,
    "voice": "simran_hi_conversation",
    "said": "इमरान के खाते में ढाई सौ और लिख दो",
    "heard": "Imran के खाते में 250 और लिख दो।",
    "want": "credit_sale Imran 250",
-   "got": "? Imran 250 (asks: type)",
-   "result": "asked",
-   "seconds": 0.45,
+   "got": "credit_sale Imran 250",
+   "result": "right",
+   "seconds": 6.33,
    "backup": false
   },
   {
    "n": 69,
    "lang": "hi",
-   "group": "new",
+   "group": "tuned",
    "noise": false,
    "voice": "aditya_hi_conversational",
    "said": "रमेश भाई पंद्रह सौ रुपये दे गए",
    "heard": "Ramesh भाई ₹1500 दे गए।",
    "want": "payment_received Ramesh 1500",
-   "got": "? Ramesh 1500 (asks: type)",
-   "result": "asked",
-   "seconds": 0.48,
+   "got": "payment_received Ramesh 1500",
+   "result": "right",
+   "seconds": 38.12,
    "backup": false
   },
   {
    "n": 70,
    "lang": "hi",
-   "group": "new",
+   "group": "tuned",
    "noise": true,
    "voice": "ritu_hi_customer",
    "said": "आज कुल मिलाकर नौ हज़ार दो सौ की बिक्री हुई",
    "heard": "आज कुल मिलाकर 9200 की बिक्री हुई।",
-   "want": "daily_sales - 9200",
+   "want": "ask in_count",
    "got": "daily_sales - 9200 (asks: in_count)",
-   "result": "asked",
-   "seconds": 0.47,
+   "result": "right",
+   "seconds": 11.43,
    "backup": false
   },
   {
    "n": 71,
    "lang": "hi",
-   "group": "new",
+   "group": "tuned",
    "noise": false,
    "voice": "kabir_hi_conversational",
    "said": "गुप्ता जी का आठ हज़ार चुका दिया",
    "heard": "गुप्ता जी का 8000 चुका दिया।",
    "want": "supplier_paid Gupta 8000",
-   "got": "? Gupta 8000 (asks: type)",
-   "result": "asked",
-   "seconds": 0.51,
+   "got": "supplier_paid Gupta 8000",
+   "result": "right",
+   "seconds": 8.14,
    "backup": false
   },
   {
    "n": 72,
    "lang": "hi",
-   "group": "new",
+   "group": "tuned",
    "noise": true,
    "voice": "roopa_hi_conversational",
    "said": "सुरेश के लोन में से तीन हज़ार लौटा दिए",
    "heard": "Suresh के loan में से 3000 लौटा दी।",
    "want": "loan_repaid Suresh 3000",
-   "got": "? Suresh 3000 (asks: type)",
-   "result": "asked",
-   "seconds": 0.39,
+   "got": "loan_repaid Suresh 3000",
+   "result": "right",
+   "seconds": 37.91,
    "backup": false
   },
   {
    "n": 73,
    "lang": "hi",
-   "group": "new",
+   "group": "tuned",
    "noise": false,
    "voice": "shubh_hi_customer",
    "said": "मोबाइल रिचार्ज दो सौ निन्यानवे का करवाया",
@@ -1020,13 +1020,13 @@
    "want": "expense - 299",
    "got": "expense - 299",
    "result": "right",
-   "seconds": 0.35,
+   "seconds": 6.25,
    "backup": false
   },
   {
    "n": 74,
    "lang": "hi",
-   "group": "new",
+   "group": "tuned",
    "noise": true,
    "voice": "simran_hi_conversation",
    "said": "फ्रिज ठीक कराने में साढ़े सात सौ लग गए",
@@ -1034,13 +1034,13 @@
    "want": "expense - 750",
    "got": "expense - 750",
    "result": "right",
-   "seconds": 0.44,
+   "seconds": 9.1,
    "backup": false
   },
   {
    "n": 75,
    "lang": "hi",
-   "group": "new",
+   "group": "tuned",
    "noise": false,
    "voice": "aditya_hi_conversational",
    "said": "बच्चों की फीस के लिए गल्ले से दो हज़ार निकाले",
@@ -1048,27 +1048,27 @@
    "want": "owner_took - 2000",
    "got": "owner_took - 2000",
    "result": "right",
-   "seconds": 0.46,
+   "seconds": 8.81,
    "backup": false
   },
   {
    "n": 76,
    "lang": "hi",
-   "group": "new",
+   "group": "tuned",
    "noise": true,
    "voice": "ritu_hi_customer",
    "said": "कविता एक सौ बीस का दूध और ब्रेड उधार ले गई",
-   "heard": "कविता 120 का दूध और bread उधार ले गई।",
+   "heard": "कविता 120 का दूध और Bread उधार ले गई।",
    "want": "credit_sale Kavita 120",
-   "got": "? - 120 (asks: type)",
-   "result": "asked",
-   "seconds": 0.86,
-   "backup": true
+   "got": "credit_sale Kavita 120",
+   "result": "right",
+   "seconds": 11.08,
+   "backup": false
   },
   {
    "n": 77,
    "lang": "hi",
-   "group": "new",
+   "group": "tuned",
    "noise": false,
    "voice": "kabir_hi_conversational",
    "said": "Ramesh paid five hundred rupees by UPI",
@@ -1076,13 +1076,13 @@
    "want": "payment_received Ramesh 500 bank",
    "got": "payment_received Ramesh 500 bank",
    "result": "right",
-   "seconds": 0.51,
+   "seconds": 7.73,
    "backup": false
   },
   {
    "n": 78,
    "lang": "hi",
-   "group": "new",
+   "group": "tuned",
    "noise": true,
    "voice": "roopa_hi_conversational",
    "said": "Gave goods worth six hundred to Sunita on credit",
@@ -1090,13 +1090,13 @@
    "want": "credit_sale Sunita 600",
    "got": "credit_sale Sunita 600",
    "result": "right",
-   "seconds": 0.68,
+   "seconds": 8.37,
    "backup": false
   },
   {
    "n": 79,
    "lang": "hi",
-   "group": "new",
+   "group": "tuned",
    "noise": false,
    "voice": "shubh_hi_customer",
    "said": "रमेश ने बोला है कि परसों हज़ार रुपये देगा",
@@ -1104,27 +1104,27 @@
    "want": "due_receive Ramesh 1000 due=2026-12-25",
    "got": "due_receive Ramesh 1000 due=2026-12-25",
    "result": "right",
-   "seconds": 0.45,
+   "seconds": 7.81,
    "backup": false
   },
   {
    "n": 80,
    "lang": "hi",
-   "group": "new",
+   "group": "tuned",
    "noise": true,
    "voice": "simran_hi_conversation",
    "said": "गुप्ता जी से दो हज़ार का माल लिया, पैसे दे दिए",
    "heard": "गुप्ता जी से 2000 का माल लिया, पैसे दे दिए।",
    "want": "purchase_cash - 2000",
-   "got": "? Gupta 2000 (asks: type)",
+   "got": "? Gupta 2000 + ? Gupta 2000 (asks: type, type)",
    "result": "asked",
-   "seconds": 0.51,
+   "seconds": 11.31,
    "backup": false
   },
   {
    "n": 81,
    "lang": "hi",
-   "group": "new",
+   "group": "tuned",
    "noise": false,
    "voice": "aditya_hi_conversational",
    "said": "आटा सिर्फ़ एक बोरी बचा है",
@@ -1132,13 +1132,13 @@
    "want": "running_low आटा",
    "got": "running_low आटा",
    "result": "right",
-   "seconds": 0.5,
+   "seconds": 5.4,
    "backup": false
   },
   {
    "n": 82,
    "lang": "hi",
-   "group": "new",
+   "group": "tuned",
    "noise": true,
    "voice": "ritu_hi_customer",
    "said": "सर्फ एक्सेल का पैकेट दो लोग पूछ कर गए",
@@ -1146,13 +1146,13 @@
    "want": "asked_for surf",
    "got": "asked_for Surge Excel का packet",
    "result": "wrong",
-   "seconds": 0.37,
+   "seconds": 25.81,
    "backup": false
   },
   {
    "n": 83,
    "lang": "hi",
-   "group": "new",
+   "group": "tuned",
    "noise": false,
    "voice": "kabir_hi_conversational",
    "said": "सुनीता से कितना लेना है?",
@@ -1160,13 +1160,13 @@
    "want": "say 2,000",
    "got": "said: Sunita ka ₹2,000 baaki hai.",
    "result": "right",
-   "seconds": 0.44,
+   "seconds": 3.62,
    "backup": false
   },
   {
    "n": 84,
    "lang": "hi",
-   "group": "new",
+   "group": "tuned",
    "noise": true,
    "voice": "roopa_hi_conversational",
    "said": "इस हफ्ते पैसा कहाँ गया?",
@@ -1174,13 +1174,13 @@
    "want": "say 7",
    "got": "said: Pichle 7 din mein ₹14,300 aaya, ₹1,050 gaya. Dukaan ka kharcha: ₹1,050. Dukaan mein ₹13,250 badha. ₹2,140 ka naya udhaar diya. 4 din ki bikri likhi nahi hai, isliye yeh poora hisaab nahi hai.",
    "result": "right",
-   "seconds": 0.33,
+   "seconds": 2.79,
    "backup": false
   },
   {
    "n": 85,
    "lang": "hi",
-   "group": "new",
+   "group": "tuned",
    "noise": false,
    "voice": "shubh_hi_customer",
    "said": "अरे छोटू, ज़रा दुकान देखना",
@@ -1188,27 +1188,27 @@
    "want": "nothing",
    "got": "said: Samajh nahi aaya. Jaise boliye: Ramesh ko 200 ka saman udhaar diya.",
    "result": "right",
-   "seconds": 0.31,
+   "seconds": 20.49,
    "backup": false
   },
   {
    "n": 86,
    "lang": "hi",
-   "group": "new",
+   "group": "tuned",
    "noise": true,
    "voice": "simran_hi_conversation",
    "said": "इमरान को सात सौ, नहीं आठ सौ का सामान उधार दिया",
    "heard": "Imran को 700 नहीं 800 का सामान उधार दिया।",
    "want": "credit_sale Imran 800",
-   "got": "? Imran 800 (asks: type)",
-   "result": "asked",
-   "seconds": 0.61,
+   "got": "credit_sale Imran 800",
+   "result": "right",
+   "seconds": 25.34,
    "backup": false
   },
   {
    "n": 87,
    "lang": "hi",
-   "group": "new",
+   "group": "tuned",
    "noise": false,
    "voice": "aditya_hi_conversational",
    "said": "सुरेश को बारह तारीख को दस हज़ार देने हैं",
@@ -1216,41 +1216,41 @@
    "want": "due_pay Suresh 10000 due=2027-01-12",
    "got": "due_pay Suresh 10000 due=2027-01-12",
    "result": "right",
-   "seconds": 0.43,
+   "seconds": 11.01,
    "backup": false
   },
   {
    "n": 88,
    "lang": "mr",
-   "group": "new",
+   "group": "tuned",
    "noise": true,
    "voice": "ishita_mr_conversational",
    "said": "आज सात हजार आठशे रुपयांची विक्री झाली",
    "heard": "आज ₹7800 ची विक्री झाली.",
-   "want": "daily_sales - 7800",
+   "want": "ask in_count",
    "got": "daily_sales - 7800 (asks: in_count)",
-   "result": "asked",
-   "seconds": 0.41,
+   "result": "right",
+   "seconds": 5.32,
    "backup": false
   },
   {
    "n": 89,
    "lang": "mr",
-   "group": "new",
+   "group": "tuned",
    "noise": false,
    "voice": "nilesh_mr_conversation",
    "said": "सुनीताला साडेतीनशे रुपयांचं सामान उधार दिलं",
    "heard": "Sunita-ला ₹350-चं सामान उधार दिलं.",
    "want": "credit_sale Sunita 350",
-   "got": "credit_sale Sunita ? (asks: amount)",
-   "result": "asked",
-   "seconds": 0.52,
+   "got": "credit_sale Sunita 350",
+   "result": "right",
+   "seconds": 5.65,
    "backup": false
   },
   {
    "n": 90,
    "lang": "mr",
-   "group": "new",
+   "group": "tuned",
    "noise": true,
    "voice": "ishita_mr_conversational",
    "said": "सुरेशकडून दोन हजार उसने घेतले",
@@ -1258,12 +1258,684 @@
    "want": "loan_taken Suresh 2000",
    "got": "loan_taken Suresh 2000",
    "result": "right",
-   "seconds": 0.56,
+   "seconds": 5.73,
+   "backup": false
+  },
+  {
+   "n": 91,
+   "lang": "hi",
+   "group": "tuned",
+   "noise": false,
+   "voice": "shubh_hi_customer",
+   "said": "सुनीता दीदी को एक सौ नब्बे का आटा उधार दे दिया",
+   "heard": "सुनीता दीदी को 190 का आटा उधार दे दिया।",
+   "want": "credit_sale Sunita 190",
+   "got": "credit_sale Sunita 190",
+   "result": "right",
+   "seconds": 6.21,
+   "backup": false
+  },
+  {
+   "n": 92,
+   "lang": "hi",
+   "group": "tuned",
+   "noise": true,
+   "voice": "simran_hi_conversation",
+   "said": "रमेश आया था, आठ सौ दे के गया",
+   "heard": "रमेश आया था, 800 देके गया।",
+   "want": "payment_received Ramesh 800",
+   "got": "payment_received Ramesh 800",
+   "result": "right",
+   "seconds": 5.15,
+   "backup": false
+  },
+  {
+   "n": 93,
+   "lang": "hi",
+   "group": "tuned",
+   "noise": false,
+   "voice": "aditya_hi_conversational",
+   "said": "इमरान का पिछला हिसाब, चार सौ रुपये मिल गए",
+   "heard": "Imran का पिछला हिसाब, ₹400 मिल गए।",
+   "want": "payment_received Imran 400",
+   "got": "payment_received Imran 400",
+   "result": "right",
+   "seconds": 8.47,
+   "backup": false
+  },
+  {
+   "n": 94,
+   "lang": "hi",
+   "group": "tuned",
+   "noise": true,
+   "voice": "ritu_hi_customer",
+   "said": "कविता जी के नाम पर तीन सौ दस लिख लो",
+   "heard": "कविता जी के नाम पर 310 लिख लूँ?",
+   "want": "credit_sale Kavita 310",
+   "got": "said: Kavita ka kuch baaki nahi hai.",
+   "result": "missed",
+   "seconds": 4.84,
+   "backup": false
+  },
+  {
+   "n": 95,
+   "lang": "hi",
+   "group": "tuned",
+   "noise": false,
+   "voice": "kabir_hi_conversational",
+   "said": "गुप्ता ट्रेडर्स को साढ़े चार हज़ार की पेमेंट कर दी",
+   "heard": "Gupta Traders को 4500 की payment कर दी।",
+   "want": "supplier_paid Gupta 4500",
+   "got": "supplier_paid Gupta 4500",
+   "result": "right",
+   "seconds": 6.29,
+   "backup": false
+  },
+  {
+   "n": 96,
+   "lang": "hi",
+   "group": "tuned",
+   "noise": true,
+   "voice": "roopa_hi_conversational",
+   "said": "सुरेश भाई की किस्त भर दी, ढाई हज़ार",
+   "heard": "Suresh भाई की किस्त भर दी, 2500।",
+   "want": "loan_repaid Suresh 2500",
+   "got": "loan_repaid Suresh 2500",
+   "result": "right",
+   "seconds": 7.02,
+   "backup": false
+  },
+  {
+   "n": 97,
+   "lang": "hi",
+   "group": "tuned",
+   "noise": false,
+   "voice": "shubh_hi_customer",
+   "said": "दूध वाले को छह सौ रुपये दिए महीने के",
+   "heard": "दूध वाले को ₹600 दिए महीने के।",
+   "want": "expense - 600",
+   "got": "supplier_paid दूध वाले 600 (asks: party)",
+   "result": "asked",
+   "seconds": 4.12,
+   "backup": false
+  },
+  {
+   "n": 98,
+   "lang": "hi",
+   "group": "tuned",
+   "noise": true,
+   "voice": "simran_hi_conversation",
+   "said": "ऑटो का भाड़ा डेढ़ सौ लगा",
+   "heard": "Auto का भाड़ा 150 लगा।",
+   "want": "expense - 150",
+   "got": "expense - 150",
+   "result": "right",
+   "seconds": 1.87,
+   "backup": false
+  },
+  {
+   "n": 99,
+   "lang": "hi",
+   "group": "tuned",
+   "noise": false,
+   "voice": "aditya_hi_conversational",
+   "said": "मम्मी की दवाई के लिए सात सौ गल्ले से लिए",
+   "heard": "मम्मी की दवाई के लिए 700 गल्ले से लिए।",
+   "want": "owner_took - 700",
+   "got": "owner_took - 700",
+   "result": "right",
+   "seconds": 5.14,
+   "backup": true
+  },
+  {
+   "n": 100,
+   "lang": "hi",
+   "group": "tuned",
+   "noise": true,
+   "voice": "ritu_hi_customer",
+   "said": "रमेश पाँच सौ साठ का घी और तेल ले गया, शनिवार को पैसे देगा",
+   "heard": "Ramesh 560 का ghee और tel ले गया, शनिवार को पैसे देगा।",
+   "want": "credit_sale Ramesh 560 due=2026-12-26",
+   "got": "credit_sale Ramesh 560 due=2026-12-26",
+   "result": "right",
+   "seconds": 4.62,
+   "backup": false
+  },
+  {
+   "n": 101,
+   "lang": "hi",
+   "group": "tuned",
+   "noise": false,
+   "voice": "kabir_hi_conversational",
+   "said": "Sunita returned three hundred rupees in cash",
+   "heard": "Sunita returned 300 to pay in cash.",
+   "want": "payment_received Sunita 300",
+   "got": "? Sunita 300 (asks: type)",
+   "result": "asked",
+   "seconds": 25.02,
+   "backup": false
+  },
+  {
+   "n": 102,
+   "lang": "hi",
+   "group": "tuned",
+   "noise": true,
+   "voice": "roopa_hi_conversational",
+   "said": "Paid the electricity bill, eleven hundred rupees",
+   "heard": "Paid the electricity bill eleven hundred Rupee.",
+   "want": "expense - 1100",
+   "got": "expense - 1100",
+   "result": "right",
+   "seconds": 10.81,
+   "backup": true
+  },
+  {
+   "n": 103,
+   "lang": "hi",
+   "group": "tuned",
+   "noise": false,
+   "voice": "shubh_hi_customer",
+   "said": "सुनीता बोल रही थी कि कल दो हज़ार दे देगी",
+   "heard": "सुनीता बोल रही थी कि कल 2000 दे देगी।",
+   "want": "due_receive Sunita 2000 due=2026-12-24",
+   "got": "due_receive Sunita 2000 due=2026-12-24",
+   "result": "right",
+   "seconds": 32.07,
+   "backup": false
+  },
+  {
+   "n": 104,
+   "lang": "hi",
+   "group": "tuned",
+   "noise": true,
+   "voice": "simran_hi_conversation",
+   "said": "गुप्ता जी का आदमी छह हज़ार का सामान छोड़ गया, पेमेंट बाद में",
+   "heard": "Gupta जी का आदमी 6000 का सामान छोड़ गया, payment बाद में।",
+   "want": "purchase_credit Gupta 6000",
+   "got": "? Gupta 6000 (asks: type)",
+   "result": "asked",
+   "seconds": 7.75,
+   "backup": false
+  },
+  {
+   "n": 105,
+   "lang": "hi",
+   "group": "tuned",
+   "noise": false,
+   "voice": "aditya_hi_conversational",
+   "said": "चावल बस दो किलो बचे हैं",
+   "heard": "चावल बस 2 kg बचे हैं।",
+   "want": "running_low चावल",
+   "got": "running_low चावल",
+   "result": "right",
+   "seconds": 12.47,
+   "backup": false
+  },
+  {
+   "n": 106,
+   "lang": "hi",
+   "group": "tuned",
+   "noise": true,
+   "voice": "ritu_hi_customer",
+   "said": "किसी ने आज शैम्पू के पाउच माँगे, हमारे पास थे नहीं",
+   "heard": "किसी ने आज shampoo के pouch मांगे, हमारे पास थे नहीं।",
+   "want": "asked_for शैम्पू",
+   "got": "asked_for shampoo",
+   "result": "wrong",
+   "seconds": 3.97,
+   "backup": false
+  },
+  {
+   "n": 107,
+   "lang": "hi",
+   "group": "tuned",
+   "noise": false,
+   "voice": "kabir_hi_conversational",
+   "said": "इमरान पर कुल कितना बकाया है?",
+   "heard": "Imran पर कुल कितना बकाया है?",
+   "want": "say 640",
+   "got": "said: Imran ka ₹640 baaki hai.",
+   "result": "right",
+   "seconds": 2.29,
+   "backup": false
+  },
+  {
+   "n": 108,
+   "lang": "hi",
+   "group": "tuned",
+   "noise": true,
+   "voice": "roopa_hi_conversational",
+   "said": "अभी गल्ले में गिनकर देखा, सात हज़ार दो सौ पचास निकले",
+   "heard": "अभी गल्ले में गिनकर देखा, 7250 निकले।",
+   "want": "count 7250",
+   "got": "count 7250",
+   "result": "right",
+   "seconds": 8.48,
+   "backup": false
+  },
+  {
+   "n": 109,
+   "lang": "hi",
+   "group": "tuned",
+   "noise": false,
+   "voice": "shubh_hi_customer",
+   "said": "हाँ भाई, आता हूँ, दो मिनट रुको",
+   "heard": "हाँ भाई, आता हूँ, 2 minute रुको।",
+   "want": "nothing",
+   "got": "said: ",
+   "result": "right",
+   "seconds": 4.68,
+   "backup": false
+  },
+  {
+   "n": 110,
+   "lang": "hi",
+   "group": "tuned",
+   "noise": true,
+   "voice": "simran_hi_conversation",
+   "said": "रमेश को नौ सौ, अरे नहीं, सात सौ का सामान उधार दिया",
+   "heard": "रमेश को 900? अरे नहीं, 700 का सामान उधार दिया।",
+   "want": "credit_sale Ramesh 700",
+   "got": "credit_sale Ramesh 700",
+   "result": "right",
+   "seconds": 6.78,
+   "backup": false
+  },
+  {
+   "n": 111,
+   "lang": "hi",
+   "group": "tuned",
+   "noise": false,
+   "voice": "aditya_hi_conversational",
+   "said": "बैंक से पाँच हज़ार निकालकर गल्ले में रखे",
+   "heard": "Bank से 5000 निकालकर गल्ले में रखे।",
+   "want": "to_cash 5000",
+   "got": "to_cash 5000",
+   "result": "right",
+   "seconds": 42.19,
+   "backup": false
+  },
+  {
+   "n": 112,
+   "lang": "mr",
+   "group": "tuned",
+   "noise": true,
+   "voice": "ishita_mr_conversational",
+   "said": "इमरानने आज नऊशे रुपये दिले",
+   "heard": "Imran-ने आज ₹900 दिले.",
+   "want": "payment_received Imran 900",
+   "got": "payment_received Imran 900",
+   "result": "right",
+   "seconds": 9.68,
+   "backup": false
+  },
+  {
+   "n": 113,
+   "lang": "mr",
+   "group": "tuned",
+   "noise": false,
+   "voice": "nilesh_mr_conversation",
+   "said": "कविताला एकशे ऐंशी रुपयांचा किराणा उधारीवर दिला",
+   "heard": "Kavita-ला ₹180-चा किराणा उधारीवर दिला.",
+   "want": "credit_sale Kavita 180",
+   "got": "credit_sale Kavita 180",
+   "result": "right",
+   "seconds": 43.1,
+   "backup": false
+  },
+  {
+   "n": 114,
+   "lang": "mr",
+   "group": "tuned",
+   "noise": true,
+   "voice": "ishita_mr_conversational",
+   "said": "लाईट बिल तेराशे रुपये भरलं",
+   "heard": "Light bill ₹1300 भरला.",
+   "want": "expense - 1300",
+   "got": "expense - 1300",
+   "result": "right",
+   "seconds": 8.52,
+   "backup": false
+  },
+  {
+   "n": 115,
+   "lang": "hi",
+   "group": "new",
+   "noise": false,
+   "voice": "shubh_hi_customer",
+   "said": "रमेश के यहाँ नौ सौ का राशन भिजवाया, उधार में",
+   "heard": "Ramesh के यहाँ 900 का राशन भिजवाया, उधार में।",
+   "want": "credit_sale Ramesh 900",
+   "got": "credit_sale Ramesh 900",
+   "result": "right",
+   "seconds": 8.62,
+   "backup": false
+  },
+  {
+   "n": 116,
+   "lang": "hi",
+   "group": "new",
+   "noise": true,
+   "voice": "simran_hi_conversation",
+   "said": "सुनीता मैडम पंद्रह सौ का चेक दे गईं",
+   "heard": "Sunita Madam 1500 का check दे गईं।",
+   "want": "payment_received Sunita 1500",
+   "got": "payment_received Sunita 1500 bank",
+   "result": "wrong",
+   "seconds": 7.14,
+   "backup": false
+  },
+  {
+   "n": 117,
+   "lang": "hi",
+   "group": "new",
+   "noise": false,
+   "voice": "aditya_hi_conversational",
+   "said": "इमरान ने गूगल पे पर दो सौ चालीस डाल दिए",
+   "heard": "Imran ने Google Pay पर 240 डाल दिए।",
+   "want": "payment_received Imran 240 bank",
+   "got": "payment_received Imran 240 bank",
+   "result": "right",
+   "seconds": 33.58,
+   "backup": false
+  },
+  {
+   "n": 118,
+   "lang": "hi",
+   "group": "new",
+   "noise": true,
+   "voice": "ritu_hi_customer",
+   "said": "कविता को एक दर्जन अंडे दिए, चौरासी रुपये बाकी",
+   "heard": "कविता को 1 dozen अंडे दिए, ₹84 बाकी।",
+   "want": "credit_sale Kavita 84",
+   "got": "credit_sale कविता ? + payment_received Kavita 84 (asks: amount)",
+   "result": "asked",
+   "seconds": 10.96,
+   "backup": false
+  },
+  {
+   "n": 119,
+   "lang": "hi",
+   "group": "new",
+   "noise": false,
+   "voice": "kabir_hi_conversational",
+   "said": "गुप्ता जी को पुराने बिल के तीन हज़ार दो सौ थमा दिए",
+   "heard": "गुप्ता जी को पुराने bill के 3200 थमा दिए।",
+   "want": "supplier_paid Gupta 3200",
+   "got": "? Gupta 3200 (asks: type)",
+   "result": "asked",
+   "seconds": 48.24,
+   "backup": false
+  },
+  {
+   "n": 120,
+   "lang": "hi",
+   "group": "new",
+   "noise": true,
+   "voice": "roopa_hi_conversational",
+   "said": "सुरेश को ब्याज के साढ़े तीन सौ पकड़ा दिए",
+   "heard": "Suresh को ब्याज के 350 पकड़ा दिए।",
+   "want": "interest_paid - 350",
+   "got": "interest_paid - 350",
+   "result": "right",
+   "seconds": 10.55,
+   "backup": false
+  },
+  {
+   "n": 121,
+   "lang": "hi",
+   "group": "new",
+   "noise": false,
+   "voice": "shubh_hi_customer",
+   "said": "दुकान की सफाई वाली को पाँच सौ दिए",
+   "heard": "दुकान की सफाई वाली को 500 दिए।",
+   "want": "expense - 500",
+   "got": "expense - 500",
+   "result": "right",
+   "seconds": 5.31,
+   "backup": false
+  },
+  {
+   "n": 122,
+   "lang": "hi",
+   "group": "new",
+   "noise": true,
+   "voice": "simran_hi_conversation",
+   "said": "तराजू की मरम्मत पर एक सौ अस्सी खर्च",
+   "heard": "तराजू की मरम्मत पर 180 खर्च।",
+   "want": "expense - 180",
+   "got": "expense - 180",
+   "result": "right",
+   "seconds": 6.6,
+   "backup": false
+  },
+  {
+   "n": 123,
+   "lang": "hi",
+   "group": "new",
+   "noise": false,
+   "voice": "aditya_hi_conversational",
+   "said": "बेटे की ट्यूशन के लिए गल्ले से बारह सौ निकाले",
+   "heard": "बेटे की tuition के लिए गल्ले से 1200 निकाले।",
+   "want": "owner_took - 1200",
+   "got": "owner_took - 1200",
+   "result": "right",
+   "seconds": 5.24,
+   "backup": false
+  },
+  {
+   "n": 124,
+   "lang": "hi",
+   "group": "new",
+   "noise": true,
+   "voice": "ritu_hi_customer",
+   "said": "रमेश तीन सौ पचहत्तर का सौदा ले गया है, सोमवार तक देगा",
+   "heard": "Ramesh 375 का सौदा ले गया है, सोमवार तक देगा।",
+   "want": "credit_sale Ramesh 375 due=2026-12-28",
+   "got": "credit_sale Ramesh 375 due=2026-12-28",
+   "result": "right",
+   "seconds": 12.85,
+   "backup": false
+  },
+  {
+   "n": 125,
+   "lang": "hi",
+   "group": "new",
+   "noise": false,
+   "voice": "kabir_hi_conversational",
+   "said": "Suresh gave me five thousand as a loan",
+   "heard": "Suresh gave me 5000 as a loan.",
+   "want": "loan_taken Suresh 5000",
+   "got": "loan_taken Suresh 5000",
+   "result": "right",
+   "seconds": 9.46,
+   "backup": false
+  },
+  {
+   "n": 126,
+   "lang": "hi",
+   "group": "new",
+   "noise": true,
+   "voice": "roopa_hi_conversational",
+   "said": "Rent paid, three thousand five hundred",
+   "heard": "Rent paid 3500.",
+   "want": "expense - 3500",
+   "got": "expense - 3500",
+   "result": "right",
+   "seconds": 9.43,
+   "backup": false
+  },
+  {
+   "n": 127,
+   "lang": "hi",
+   "group": "new",
+   "noise": false,
+   "voice": "shubh_hi_customer",
+   "said": "गुप्ता जी को शुक्रवार तक चार हज़ार पहुँचाने हैं",
+   "heard": "गुप्ता जी को शुक्रवार तक 4000 पहुँचाने हैं।",
+   "want": "due_pay Gupta 4000 due=2026-12-25",
+   "got": "due_pay Gupta 4000 (asks: due)",
+   "result": "asked",
+   "seconds": 25.3,
+   "backup": false
+  },
+  {
+   "n": 128,
+   "lang": "hi",
+   "group": "new",
+   "noise": true,
+   "voice": "simran_hi_conversation",
+   "said": "गुप्ता जी के यहाँ से सात हज़ार का माल उतरा, हिसाब बाद में होगा",
+   "heard": "गुप्ता जी के यहां से 7000 का माल उतरा, हिसाब बाद में होगा।",
+   "want": "purchase_credit Gupta 7000",
+   "got": "? Gupta 7000 (asks: type)",
+   "result": "asked",
+   "seconds": 10.7,
+   "backup": false
+  },
+  {
+   "n": 129,
+   "lang": "hi",
+   "group": "new",
+   "noise": false,
+   "voice": "aditya_hi_conversational",
+   "said": "साबुन की आखिरी पेटी खुल गई",
+   "heard": "साबुन की आखरी पेटी खुल गई।",
+   "want": "running_low साबुन",
+   "got": "ran_out साबुन",
+   "result": "wrong",
+   "seconds": 16.96,
+   "backup": false
+  },
+  {
+   "n": 130,
+   "lang": "hi",
+   "group": "new",
+   "noise": true,
+   "voice": "ritu_hi_customer",
+   "said": "दो ग्राहक पूछ रहे थे कि डायपर रखते हो क्या",
+   "heard": "2 ग्राहक पूछ रहे थे कि Oats रखते हो क्या?",
+   "want": "asked_for डायपर",
+   "got": "asked_for Oats",
+   "result": "wrong",
+   "seconds": 3.4,
+   "backup": false
+  },
+  {
+   "n": 131,
+   "lang": "hi",
+   "group": "new",
+   "noise": false,
+   "voice": "kabir_hi_conversational",
+   "said": "रमेश पर कितना चढ़ा हुआ है?",
+   "heard": "रमेश पर कितना चढ़ा हुआ है।",
+   "want": "say 2,500",
+   "got": "said: Ramesh ka ₹2,500 baaki hai.",
+   "result": "right",
+   "seconds": 5.15,
+   "backup": false
+  },
+  {
+   "n": 132,
+   "lang": "hi",
+   "group": "new",
+   "noise": true,
+   "voice": "roopa_hi_conversational",
+   "said": "कैश गिना, पाँच हज़ार नौ सौ है",
+   "heard": "Cash किना 5900 है।",
+   "want": "count 5900",
+   "got": "count 5900",
+   "result": "right",
+   "seconds": 5.04,
+   "backup": false
+  },
+  {
+   "n": 133,
+   "lang": "hi",
+   "group": "new",
+   "noise": false,
+   "voice": "shubh_hi_customer",
+   "said": "आज तो बारिश ने धंधा चौपट कर दिया",
+   "heard": "आज तो बारिश ने धंधा चौपट कर दिया।",
+   "want": "nothing",
+   "got": "said: Samajh nahi aaya. Jaise boliye: Ramesh ko 200 ka saman udhaar diya.",
+   "result": "right",
+   "seconds": 3.16,
+   "backup": false
+  },
+  {
+   "n": 134,
+   "lang": "hi",
+   "group": "new",
+   "noise": true,
+   "voice": "simran_hi_conversation",
+   "said": "कविता को चार सौ का, सॉरी, तीन सौ का सामान उधार दिया",
+   "heard": "कविता को 400 का sorry 300 का सामान उधार दिया।",
+   "want": "credit_sale Kavita 300",
+   "got": "credit_sale Kavita 300",
+   "result": "right",
+   "seconds": 7.23,
+   "backup": true
+  },
+  {
+   "n": 135,
+   "lang": "hi",
+   "group": "new",
+   "noise": false,
+   "voice": "aditya_hi_conversational",
+   "said": "गल्ले के तीन हज़ार बैंक में जमा करा दिए",
+   "heard": "गल्ले के 3000 bank में जमा करा दिए।",
+   "want": "to_bank 3000",
+   "got": "to_bank 3000",
+   "result": "right",
+   "seconds": 6.66,
+   "backup": false
+  },
+  {
+   "n": 136,
+   "lang": "mr",
+   "group": "new",
+   "noise": true,
+   "voice": "ishita_mr_conversational",
+   "said": "सुनीताकडून आठशे रुपये मिळाले",
+   "heard": "Sunita-कडून ₹800 मिळाले.",
+   "want": "payment_received Sunita 800",
+   "got": "payment_received Sunita 800",
+   "result": "right",
+   "seconds": 6.09,
+   "backup": false
+  },
+  {
+   "n": 137,
+   "lang": "mr",
+   "group": "new",
+   "noise": false,
+   "voice": "nilesh_mr_conversation",
+   "said": "रमेशने सहाशे रुपयांचं सामान उधार नेलं",
+   "heard": "Ramesh-ने ₹600-चं सामान उधार नेलं.",
+   "want": "credit_sale Ramesh 600",
+   "got": "credit_sale Ramesh 600",
+   "result": "right",
+   "seconds": 6.58,
+   "backup": false
+  },
+  {
+   "n": 138,
+   "lang": "mr",
+   "group": "new",
+   "noise": true,
+   "voice": "ishita_mr_conversational",
+   "said": "गुप्तांचे चार हजार रुपये देऊन टाकले",
+   "heard": "Gupta-चे ₹4000 देऊन टाकले.",
+   "want": "supplier_paid Gupta 4000",
+   "got": "? Gupta 4000 (asks: type)",
+   "result": "asked",
+   "seconds": 3.98,
    "backup": false
   }
  ],
  "yes": {
-  "replies": 420,
+  "replies": 714,
   "saved": 0
  },
  "calls": [

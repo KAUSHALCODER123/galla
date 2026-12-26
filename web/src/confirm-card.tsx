@@ -67,7 +67,7 @@ export function ConfirmCard({ card, aloud, missed, onChange, onClosed, onStale }
             </div>
           )}
           <button className="button main wide" disabled={busy}
-            onClick={() => void act(async () => { const { say: said, person } = await api.confirm(card); onClosed(said, person); })}>{say("yes")}</button>
+            onClick={() => void act(async () => { const { say: said, person } = await api.confirm(card); onClosed(said, person); })}>{say(card.removes ? "undo_yes" : "yes")}</button>
         </>
       )}
       {(lost || missed) && <p className="note warn" role="status">{say("not_got")}</p>}

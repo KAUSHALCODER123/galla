@@ -218,6 +218,7 @@ def test_quiet_people_are_never_suggested(demo: TestClient) -> None:
 @pytest.mark.parametrize("words, expected", [
     ("Ramesh ka kitna baaki hai?", "Ramesh ka ₹2,500 baaki hai."),
     ("Suresh ka kitna baaki hai?", "Suresh ko ₹10,000 dena hai."),
+    ("Ramesh par kul kitna bakaya hai?", "Ramesh ka ₹2,500 baaki hai."),
     ("Kal kisko dena hai?", "Suresh ko ₹10,000 dena hai."),
     ("Sabse zyada kiska baaki hai?", "Ramesh"),
     ("Kul kitna udhaar baaki hai?", "₹5,140"),

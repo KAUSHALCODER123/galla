@@ -33,6 +33,12 @@ def test_a_short_reply_is_filled_in() -> None:
     assert (entry.type, entry.money_pot, entry.due_text) == (EntryType.EXPENSE, "unknown", None)
 
 
+def test_the_goods_named_in_an_entry_do_not_spoil_the_reply() -> None:
+    entry = {"type": "credit_sale", "party_text": "Kavita", "amount_text": "120", "amount_rupees": 120, "item_text": "doodh"}
+    reply = {"intent": "record", "entries": [entry]}
+    assert sarvam(chat(json.dumps(reply))).understand("Kavita 120 ka doodh le gayi").entries[0].item_text == "doodh"
+
+
 @pytest.mark.parametrize("content", [
     "", "{", "[]", '{"intent":"record","entries":[{"type":"gift"}]}', '{"intent":"record","x":1}',
 ])

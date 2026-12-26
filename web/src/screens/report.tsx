@@ -3,6 +3,7 @@ import { percent, plain, report, sums, type Row } from "../report";
 /** Public, and in English: it is for people judging Galla, not for the shopkeeper. */
 export default function ReportScreen() {
   const all = sums(report.rows);
+  const starter = report.rows.filter((r) => r.group === "starter").length;
   const fresh = sums(report.rows.filter((r) => r.group === "new"));
   const finished = report.calls.filter((c) => c.result === "finished").length;
   const failed = report.rows.filter((r) => r.result !== "right");
@@ -32,7 +33,7 @@ export default function ReportScreen() {
 
       <section>
         <h2>What went wrong</h2>
-        <p>{failed.length} of {all.total} sentences. In {all.wrong} the card was wrong: a brand name was misheard. In the others Galla asked a question it should not have needed, which costs the shopkeeper a few seconds.</p>
+        <p>{failed.length} of {all.total} sentences. In {all.wrong} the card was wrong, for example because a product name was misheard. {all.missed} gave no card at all. In the others Galla asked a question it should not have needed, which costs the shopkeeper a few seconds.</p>
         <Rows rows={failed} />
       </section>
 
@@ -43,7 +44,9 @@ export default function ReportScreen() {
           <li>"Kal Ramesh ne teen sau wapas diya" was once dated today, because the model left out "kal". Our own code now puts the day back.</li>
           <li>"Bank se teen hazaar nikale" was once read as money taken for home. Fixed.</li>
           <li>Speech recognition writes "paune do sau" as "पौने 200". Our code reads that as ₹175. The model said ₹199, so Galla asks.</li>
-          <li>Everyday phrases such as "de gaye", "chuka diya" and "le gayi" still make Galla ask which way the money went. That is why the new sentences score lower.</li>
+          <li>Everyday phrases such as "de gaye", "chuka diya" and "le gayi" made Galla ask which way the money went. We taught it those. Less common ones, such as "thama diye" and "maal utra", still make it ask, so the new sentences score lower.</li>
+          <li>We wrote new sentences three times, and never fixed anything for a set before scoring it. The first two sets scored 13 of 24. This one scored {fresh.right} of {fresh.total}.</li>
+          <li>The laptop's internet was slow during this run. The day's first run, of 90 sentences, took 0.5 seconds in the middle.</li>
         </ul>
       </section>
 
@@ -52,7 +55,7 @@ export default function ReportScreen() {
         <ul className="learned">
           <li>Sentences in Hindi, Marathi and a little English, in 8 voices. Half have other people talking and a hiss underneath.</li>
           <li>The sound went through the same steps as in the app: Saaras v4, Sarvam 105B, Prism and our own checks. We ran it from a laptop, so a phone on a slow network will take longer.</li>
-          <li>20 sentences come from our first plan, 46 helped us find bugs, and {fresh.total} were kept away until the fixes were done.</li>
+          <li>{starter} sentences come from our first plan, {all.total - starter - fresh.total} helped us find bugs, and {fresh.total} were kept away until the fixes were done.</li>
           <li>In the calls a script answered with recorded words. They did not go through Sarvam's live voice line, which we tried by hand.</li>
         </ul>
         <p className="small">The code is <a href="https://github.com/KAUSHALCODER123/galla/blob/main/scripts/voice_test.py">scripts/voice_test.py</a> and the sentences are in <a href="https://github.com/KAUSHALCODER123/galla/blob/main/tests/voice_set.txt">tests/voice_set.txt</a>.</p>

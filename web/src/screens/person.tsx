@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useLocation } from "wouter";
-import { api, type Person, type PersonPage } from "../api";
+import { api, type Card, type Person, type PersonPage } from "../api";
 import { useApp } from "../app";
+import { ConfirmCard } from "../confirm-card";
 import { Icon } from "../icons";
 import { shareParchi, slip } from "../parchi";
 import { hush, playBack } from "../voice";
@@ -44,7 +45,7 @@ export function PersonScreen({ id }: { id: string }) {
             {entries.length === 0 && <p>{say("no_history")}</p>}
             <ul className="list">
               {entries.map((entry) => (
-                <EntryRow key={entry.id} entry={entry} busy={busy}
+                <EntryRow key={entry.id} entry={entry} name={person.name} busy={busy} onFixed={page.reload}
                   onDeleteVoice={() => void run(async () => { await api.deleteVoice(entry.id); await page.reload(); })}
                   onUndo={() => void run(async () => { await api.undo(entry.id); await page.reload(); })} />
               ))}
@@ -57,28 +58,60 @@ export function PersonScreen({ id }: { id: string }) {
   );
 }
 
-type RowProps = { entry: PersonPage["entries"][number]; busy: boolean; onUndo: () => void; onDeleteVoice: () => void };
+type RowProps = { entry: PersonPage["entries"][number]; name: string; busy: boolean; onFixed: () => Promise<void>; onUndo: () => void; onDeleteVoice: () => void };
 
-function EntryRow({ entry, busy, onUndo, onDeleteVoice }: RowProps) {
+function EntryRow({ entry, name, busy, onFixed, onUndo, onDeleteVoice }: RowProps) {
   const { say, money } = useApp();
-  const [asking, setAsking] = useState(false);
+  const [open, setOpen] = useState<"fix" | "undo" | null>(null);
   const closed = entry.undone || entry.is_undo;
   return (
     <li className={entry.undone ? "undone" : ""}>
-      <span><b>{entry.title}</b><small>{entry.day}{entry.undone && `, ${say("undone")}`}{entry.is_undo && `, ${say("is_undo")}`}</small></span>
+      <span><b>{entry.title}</b><small>{entry.day}{entry.undone && `, ${say("undone")}`}{entry.is_undo && `, ${say("is_undo")}`}</small>{entry.was && <small>{entry.was}</small>}</span>
       <span className="end">
         <b>{money(entry.amount)}</b>
-        {!closed && !asking && <button className="chip" onClick={() => setAsking(true)}>{say("undo")}</button>}
+        {!closed && !open && <button className="chip" onClick={() => setOpen("fix")}>{say("fix")}</button>}
       </span>
       {entry.voice && <OwnVoice id={entry.id} busy={busy} onDelete={onDeleteVoice} />}
-      {asking && !closed && (
+      {open === "fix" && !closed && <FixEntry entry={entry} name={name} onFixed={onFixed} onUndo={() => setOpen("undo")} onClose={() => setOpen(null)} />}
+      {open === "undo" && !closed && (
         <div className="sure">
           <p>{say("undo_sure")}</p>
           <button className="button" disabled={busy} onClick={onUndo}>{say("undo_yes")}</button>
-          <button className="plain" onClick={() => setAsking(false)}>{say("cancel")}</button>
+          <button className="plain" onClick={() => setOpen(null)}>{say("cancel")}</button>
         </div>
       )}
     </li>
+  );
+}
+
+type FixProps = Pick<RowProps, "entry" | "name" | "onFixed" | "onUndo"> & { onClose: () => void };
+
+/** The right amount and name first, then the same card as everywhere else. Its yes writes both entries. */
+function FixEntry({ entry, name, onFixed, onUndo, onClose }: FixProps) {
+  const { say } = useApp();
+  const { busy, error, run } = useAction();
+  const [rupees, setRupees] = useState(String(entry.amount / 100));
+  const [who, setWho] = useState(name);
+  const [card, setCard] = useState<Card>();
+  const [clientId, setClientId] = useState(() => crypto.randomUUID());
+  const look = (event: FormEvent) => {
+    event.preventDefault();
+    void run(async () => {
+      setCard(await api.fixEntry(entry.id, clientId, Math.round(Number(rupees) * 100), who.trim() || null));
+      setClientId(crypto.randomUUID());
+    });
+  };
+  const done = () => { onClose(); void onFixed(); };
+  if (card) return <div className="sure"><ConfirmCard card={card} aloud={false} missed={false} onChange={setCard} onClosed={done} onStale={done} /></div>;
+  return (
+    <form className="sure fields" onSubmit={look}>
+      <label>{say("fix_amount")}<input inputMode="decimal" required value={rupees} onChange={(e) => setRupees(e.target.value.replace(/[^\d.]/g, "").slice(0, 10))} /></label>
+      <label>{say("fix_name")}<input required maxLength={60} value={who} onChange={(e) => setWho(e.target.value)} /></label>
+      <Problem code={error} />
+      <button className="button main" disabled={busy || !(Number(rupees) > 0)}>{say("fix_see")}</button>
+      <button type="button" className="button" onClick={onUndo}>{say("undo")}</button>
+      <button type="button" className="plain" onClick={onClose}>{say("cancel")}</button>
+    </form>
   );
 }
 

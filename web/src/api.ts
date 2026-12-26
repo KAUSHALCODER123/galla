@@ -93,6 +93,8 @@ export const api = {
   pot: (card: Card, bank: boolean) => json<Card>("POST", `/drafts/${card.id}/pot`, { version: card.version, bank }),
   confirm: (card: Card) => json<S["Done"]>("POST", `/drafts/${card.id}/confirm`, { version: card.version }),
   reject: (card: Card) => json<unknown>("POST", `/drafts/${card.id}/reject`),
+  fixEntry: (entryId: string, client_id: string, amount: number, name: string | null) =>
+    json<Card>("POST", `/entries/${entryId}/fix`, { client_id, amount, name }),
   undo: (entryId: string) => json<unknown>("POST", `/entries/${entryId}/reverse`),
 
   home: () => json<Home>("GET", "/home"),

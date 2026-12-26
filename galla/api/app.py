@@ -43,6 +43,7 @@ WEB = Path(__file__).parents[2] / "web" / "dist"
 STATUS = {
     "signed_out": 401, "wrong_pin": 401, "locked": 429, "too_many": 429, "not_found": 404, "phone_taken": 409,
     "changed_elsewhere": 409, "already_closed": 409, "already_an_undo": 409, "not_clear_yet": 409,
+    "only_undo": 409, "nothing_changed": 409,
     "no_voice_consent": 403, "voice_down": 503, "bad_audio": 415, "call_ended": 409,
     "bill_down": 503, "bad_bill": 415, "bill_too_long": 413, "bill_locked": 415,
 }
@@ -335,6 +336,12 @@ def reject(draft_id: UUID, shop: ShopDep) -> s.Done:
 @post("/api/entries/{entry_id}/reverse")
 def reverse(entry_id: UUID, shop: ShopDep) -> s.Done:
     return s.Done(say=view.spoken(shop.desk().reverse(entry_id, "app"), shop.lang))
+
+
+@post("/api/entries/{entry_id}/fix")
+def fix(entry_id: UUID, body: s.EntryFix, shop: ShopDep) -> s.CardOut:
+    """The card that would put this entry right. Nothing changes before its yes."""
+    return view.card(shop.desk().fix_entry(entry_id, client_id=body.client_id, amount=body.amount, name=body.name), shop.lang)
 
 
 @get("/api/entries/{entry_id}/voice", response_class=Response)

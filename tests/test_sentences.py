@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 
 from galla.core.entries import EntryType
-from galla.understand.heard import Heard, HeardEntry, Intent
+from galla.understand.heard import Heard, HeardEntry, HeardStock, Intent, StockType
 from galla.understand.lines import CountLine, DueLine, EntryLine, Line, StockLine, to_drafts
 from galla.understand.rules import understand
 from galla.understand.second_opinion import wants_opinion
@@ -66,6 +66,30 @@ def hear(words: str, known: Facts | None = None) -> list[tuple[Line, Question | 
     ("Sunita ने 2000 में से 1500 दे दिए", E.PAYMENT_RECEIVED, 1500, "Sunita"),
     ("Suresh से 5000 और उधार लिए", E.LOAN_TAKEN, 5000, "Suresh"),
     ("पौने 200 का सामान Sunita को उधार", E.CREDIT_SALE, 175, "Sunita"),
+    ("Ramesh भाई ₹1500 दे गए।", E.PAYMENT_RECEIVED, 1500, "Ramesh"),
+    ("Kal Sunita 300 de gayi thi", E.PAYMENT_RECEIVED, 300, "Sunita"),
+    ("Ramesh 500 de chuka hai", E.PAYMENT_RECEIVED, 500, "Ramesh"),
+    ("Sunita 400 का राशन ले गई, पैसे बाद में देगी", E.CREDIT_SALE, 400, "Sunita"),
+    ("कविता 120 का दूध और bread उधार ले गई।", E.CREDIT_SALE, 120, "Kavita"),
+    ("Ramesh 250 ka tel le gaya", E.CREDIT_SALE, 250, "Ramesh"),
+    ("Sunita ko 90 rupaye ka sabun diya", E.CREDIT_SALE, 90, "Sunita"),
+    ("Ramesh के खाते में 250 और लिख दो।", E.CREDIT_SALE, 250, "Ramesh"),
+    ("Sunita ke khate mein 80 jod do", E.CREDIT_SALE, 80, "Sunita"),
+    ("गुप्ता जी का 8000 चुका दिया।", E.SUPPLIER_PAID, 8000, "Gupta Traders"),
+    ("Suresh के loan में से 3000 लौटा दी।", E.LOAN_REPAID, 3000, "Suresh"),
+    ("Ramesh को 700 नहीं 800 का सामान उधार दिया।", E.CREDIT_SALE, 800, "Ramesh"),
+    ("Sunita ko 500 ka nahi, 600 ka saman diya", E.CREDIT_SALE, 600, "Sunita"),
+    ("Sunita-ला ₹350-चं सामान उधार दिलं.", E.CREDIT_SALE, 350, "Sunita"),
+    ("Gupta-ना ₹2500 दिले.", E.SUPPLIER_PAID, 2500, "Gupta Traders"),
+    ("गुप्ता जी से 2000 का माल लिया, पैसे दे दिए।", E.PURCHASE_CASH, 2000, None),
+    ("रमेश आया था, 800 देके गया।", E.PAYMENT_RECEIVED, 800, "Ramesh"),
+    ("Sunita ka beta 300 de ke gaya", E.PAYMENT_RECEIVED, 300, "Sunita"),
+    ("Ramesh का पिछला हिसाब, ₹400 मिल गए।", E.PAYMENT_RECEIVED, 400, "Ramesh"),
+    ("Sunita जी के नाम पर 310 लिख लो", E.CREDIT_SALE, 310, "Sunita"),
+    ("Gupta Traders को 4500 की payment कर दी।", E.SUPPLIER_PAID, 4500, "Gupta Traders"),
+    ("Suresh भाई की किस्त भर दी, 2500।", E.LOAN_REPAID, 2500, "Suresh"),
+    ("Gupta जी का आदमी 6000 का सामान छोड़ गया, payment बाद में।", E.PURCHASE_CREDIT, 6000, "Gupta Traders"),
+    ("Gupta ji 5000 ka maal de gaye, paise baaki hai", E.PURCHASE_CREDIT, 5000, "Gupta Traders"),
 ])
 def test_clear_sentences_need_no_question(words: str, kind: EntryType, rupees: int, name: str | None) -> None:
     [(line, question)] = hear(words)
@@ -82,6 +106,11 @@ def test_clear_sentences_need_no_question(words: str, kind: EntryType, rupees: i
     ("Ramesh se das hazaar liya", "type"),  # he owes us: paid back, or lent?
     ("Ramesh ne paanch sau liya", "type"),  # goods or cash?
     ("Imran ne paanch sau diya", "type"),  # customer and supplier
+    ("Gupta ji 5000 ka maal de gaye", "type"),  # paid for, or on udhaar?
+    ("Ramesh ka 500 chuka diya", "type"),  # he owes us, so what did we pay?
+    ("Kavita 500 de gayi", "type"),  # owes nothing
+    ("Suresh 500 le gaya", "type"),  # paid back, or lent?
+    ("Ramesh ke khate mein 500 jama likh do", "type"),  # jama is money in, likh do is udhaar
     ("Ramesh ko do teen sau ka saman diya", "amount"),
     ("Ramesh ko saman udhaar diya", None),  # no amount at all: nothing to save
     ("Rakesh ko sau ka saman udhaar", "party"),
@@ -252,6 +281,45 @@ def test_bank_to_cash_box_is_not_money_for_home(words: str, to_bank: bool) -> No
     [line] = draft.lines
     assert settle(line, facts()) is None
     assert isinstance(line, EntryLine) and (line.type, line.positive) == (E.TRANSFER, to_bank)
+
+
+def _from_model(words: str, **entry: object) -> Line:
+    heard = Heard(intent=Intent.RECORD, entries=[HeardEntry(source_words=words, **entry)])  # type: ignore[arg-type]
+    [draft] = to_drafts(heard, words, NOW)
+    return draft.lines[0]
+
+
+def test_a_model_never_makes_a_cash_adjustment() -> None:
+    line = _from_model("गल्ले में गिनकर देखा, 7250 निकले", type=E.COUNT_ADJUSTMENT, amount_text="7250", amount_rupees=7250)
+    assert isinstance(line, CountLine) and settle(line, facts()) is None and line.amount_paise == 725000
+
+
+def test_a_month_is_not_the_day_it_happened() -> None:
+    line = _from_model("दूध वाले को ₹600 दिए महीने के", type=E.EXPENSE, amount_text="₹600", amount_rupees=600,
+                       happened_text="महीने के")
+    assert settle(line, facts()) is None
+
+
+def test_goods_are_not_returned_when_only_cash_was_named() -> None:
+    line = _from_model("Sunita returned 300 in cash", type=E.CUSTOMER_RETURN, party_text="Sunita", amount_text="300",
+                       amount_rupees=300)
+    question = settle(line, facts())
+    assert question and question.id == "type"
+
+
+def test_goods_that_were_sold_make_no_second_card() -> None:
+    words = "Sunita 400 का राशन ले गई"
+    entry = HeardEntry(type=E.CREDIT_SALE, party_text="Sunita", amount_text="400", amount_rupees=400, source_words=words)
+    stock = [HeardStock(type=StockType.STILL_THERE, item_text="राशन"), HeardStock(type=StockType.RAN_OUT, item_text="चीनी")]
+    drafts = to_drafts(Heard(intent=Intent.RECORD, entries=[entry], stock=stock), words + ", चीनी खत्म", NOW)
+    assert [line.item for d in drafts for line in d.lines if isinstance(line, StockLine)] == ["चीनी"]
+
+
+@pytest.mark.parametrize("copied", ["Gupta जी का आदमी", "Gupta ji ka ladka"])
+def test_someone_sent_by_a_person_is_that_person(copied: str) -> None:
+    line = _from_model(f"{copied} 600 दे गया", type=E.PAYMENT_RECEIVED, party_text=copied, amount_text="600", amount_rupees=600)
+    assert isinstance(line, EntryLine) and line.party and line.party.text.split()[0] == "Gupta" and "का" not in line.party.text
+    assert settle(line, facts()) is None or line.party.id
 
 
 def test_the_paid_part_of_a_sale_keeps_its_direction() -> None:

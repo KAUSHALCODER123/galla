@@ -228,7 +228,7 @@ class ShopStore:
         )
         return draft_id
 
-    _DRAFT = """SELECT d.id, d.payload, d.status, d.version, u.words
+    _DRAFT = """SELECT d.id, d.utterance_id, d.payload, d.status, d.version, u.words
                 FROM drafts d JOIN utterances u ON u.shop_id = d.shop_id AND u.id = d.utterance_id
                 WHERE d.shop_id = %(shop)s"""
 
@@ -249,6 +249,14 @@ class ShopStore:
 
     def close_draft(self, draft_id: UUID, status: str) -> None:
         self._run("UPDATE drafts SET status = %(status)s WHERE shop_id = %(shop)s AND id = %(id)s", id=draft_id, status=status)
+
+    def close_fixes_of(self, entry_ids: Sequence[UUID]) -> None:
+        """A card that would fix these entries has nothing left to fix."""
+        self._run(
+            """UPDATE drafts SET status = 'rejected' WHERE shop_id = %(shop)s AND status = 'open'
+                 AND jsonb_exists_any(payload -> 'replaces', %(ids)s::text[])""",
+            ids=[str(i) for i in entry_ids],
+        )
 
     def bill_saved(self, issuer: str, number: str) -> bool:
         """Was this bill already written, and not undone since?"""
@@ -293,9 +301,13 @@ class ShopStore:
                   e.bank_change_paise AS bank, e.balance_change_paise AS balance, e.happened_at, e.shop_day,
                   e.reverses_entry_id AS reverses, r.id AS reversed_by, e.created_at,
                   EXISTS (SELECT 1 FROM drafts d JOIN voice_notes v ON v.shop_id = d.shop_id AND v.utterance_id = d.utterance_id
-                          WHERE d.shop_id = e.shop_id AND d.id = e.draft_id) AS voice
+                          WHERE d.shop_id = e.shop_id AND d.id = e.draft_id) AS voice,
+                  w.type AS was_type, w.amount_paise AS was_amount, wp.name AS was_name
                 FROM entries e LEFT JOIN parties p ON p.shop_id = e.shop_id AND p.id = e.party_id
                 LEFT JOIN entries r ON r.shop_id = e.shop_id AND r.reverses_entry_id = e.id
+                LEFT JOIN drafts f ON f.shop_id = e.shop_id AND f.id = e.draft_id AND e.reverses_entry_id IS NULL
+                LEFT JOIN entries w ON w.shop_id = e.shop_id AND w.id = (f.payload -> 'replaces' ->> (e.line_no - 1))::uuid
+                LEFT JOIN parties wp ON wp.shop_id = w.shop_id AND wp.id = w.party_id
                 WHERE e.shop_id = %(shop)s"""
 
     def entry(self, entry_id: UUID) -> Row | None:
@@ -319,6 +331,13 @@ class ShopStore:
                LIMIT 1""",
             type=kind.value, amount=amount, party=party_id, since=since,
         ) is not None
+
+    def usual_amount(self) -> int:
+        row = self._one(
+            """SELECT percentile_disc(0.5) WITHIN GROUP (ORDER BY amount_paise) AS paise FROM entries
+               WHERE shop_id = %(shop)s AND reverses_entry_id IS NULL"""
+        )
+        return int(row["paise"] or 0) if row else 0
 
     def spent_since(self, day: date) -> int:
         row = self._one(
@@ -421,6 +440,13 @@ class ShopStore:
         return self._run(
             "UPDATE dues SET status = %(status)s WHERE shop_id = %(shop)s AND id = ANY(%(ids)s) AND status = 'open'",
             ids=list(due_ids), status=status,
+        )
+
+    def due_of(self, entry_id: UUID) -> Row | None:
+        return self._one(
+            """SELECT to_pay, amount_paise AS amount, due_day, spoken_date FROM dues
+               WHERE shop_id = %(shop)s AND entry_id = %(id)s AND status = 'open'""",
+            id=entry_id,
         )
 
     def cancel_dues_of(self, entry_id: UUID) -> None:

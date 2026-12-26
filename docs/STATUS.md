@@ -10,14 +10,14 @@ Updated with every feature commit. "Done" means it works in the running app and 
 | Set up a shop, demo shop, two ways to start without login | Partly | Call permission, days off, opening cash and first names in setup |
 | Speak or type an entry | Partly | Hold to talk, "continue" after 25 seconds |
 | Every kind of money entry | Partly | `count_adjustment` at day close |
-| Confirm, fix and undo | Partly | Own confirmation for big amounts, fix after saving in one step, "last wala hata do" |
+| Confirm, fix and undo | Done | |
 | Ask a question | Partly | Last buying price |
 | Payment dates and promises | Partly | Loan instalments, end date for "mat yaad dilao" |
 | Tomorrow's plan and shortfall | Partly | Names behind "Aane wala" and "Dene wala", usual daily takings after 7 day closes |
 | Evening call | Partly | Works in the app as a live call with Voice Agents, and with buttons when the line is busy. No phone call: that needs a phone number |
 | Order list by voice | Done | |
 | Fast, stuck and asked-for list | Partly | "Itna mangwa lo", festival note |
-| Test report page | Partly | Works at `/report`, without login: 90 spoken sentences and 10 calls. The voices are computer-made. The plan asks for 60 real recordings, and we have none |
+| Test report page | Partly | Works at `/report`, without login: 138 spoken sentences and 10 calls. The voices are computer-made. The plan asks for 60 real recordings, and we have none |
 | README, live link, video | Partly | Live link, video |
 
 ## P1

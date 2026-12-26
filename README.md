@@ -31,7 +31,7 @@ These are screenshots of the running app with made-up names and money.
 - Photo or PDF of a bill, EMI or loan paper becomes a card with the name, amount and last date
 - Hear your own words again beside a saved entry. This is off until the shopkeeper turns it on, only their shop can play it, and each recording is deleted after 30 days
 - Tomorrow's plan: money needed, money in hand, the shortfall, and up to 3 people to ask
-- Saved entries are never changed. A mistake is undone by a new entry
+- Saved entries are never changed. Say "150 nahi 180", "Ramesh nahi Rakesh" or "last wala hata do", and after a yes Galla writes a reversing entry and the right one. The history shows both
 - "Paisa kahan gaya?" shows what came in and went out over the last 7 days. It says so when a day's sales are missing, and it never calls the result profit
 - One tip a day from the shop's own khata, on that screen and at the end of the evening check. If nothing in the khata supports a tip, there is none
 - Questions such as "Ramesh ka kitna baaki hai?"
@@ -127,7 +127,7 @@ Then, in a second terminal:
 .venv/Scripts/python -m pytest -q
 ```
 
-The voice test speaks the 90 sentences in [tests/voice_set.txt](tests/voice_set.txt) to the real Sarvam APIs and holds 10 evening calls. It needs your key and the database running, costs about ₹30 and takes 3 minutes. The results go to the [test report](https://galla-oht34plyjq-el.a.run.app/report):
+The voice test speaks the 138 sentences in [tests/voice_set.txt](tests/voice_set.txt) to the real Sarvam APIs and holds 10 evening calls. It needs your key and the database running, costs about ₹45 and takes 5 to 20 minutes, depending on your connection. The results go to the [test report](https://galla-oht34plyjq-el.a.run.app/report):
 
 ```bash
 .venv/Scripts/python -X utf8 scripts/voice_test.py

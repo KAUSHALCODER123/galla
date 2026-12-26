@@ -35,25 +35,31 @@ intent: record (something happened or is due), question, correction (fixing the 
 confirm (a plain yes), reject (a plain no), unclear.
 
 Entry types:
-credit_sale: goods given on udhaar. cash_lent: cash given on udhaar, or an advance to staff.
-payment_received: someone gave the shop money they owed. daily_sales: the day's cash and UPI sales.
+credit_sale: goods given on udhaar, goods someone took away ("400 ka rashan le gayi"), or an amount
+written in a person's khata ("Mohan ke khate mein 90 likh do", "Mohan ke naam 90 likh lo").
+cash_lent: cash given on udhaar, or an advance to staff.
+payment_received: someone gave the shop money they owed ("Mohan 300 de gaya"). daily_sales: the day's cash and UPI sales.
 loan_taken: the shop borrowed money. loan_repaid: the shop paid back a loan. interest_paid: byaaj.
-purchase_credit: stock bought on udhaar. purchase_cash: stock bought and paid for.
-supplier_paid: the shop paid a supplier. expense: rent, electricity, salary and so on.
+purchase_credit: stock bought on udhaar. purchase_cash: stock bought and paid for
+("Verma ji se 900 ka maal liya, paise de diye").
+supplier_paid: the shop paid a supplier ("Verma ji ka 900 chuka diya"). expense: rent, electricity, salary and so on.
 owner_took: money taken for home. owner_added: the owner put in their own money.
 customer_return, supplier_return: goods came back or went back; refunded is true if cash was returned.
 discount_given, discount_received: a part of a debt let go. write_off: this money will never come.
 opening_balance: an old balance; side says who owes whom. transfer: cash box to bank or back; use side.
 due_to_pay, due_to_receive: money that will move later ("kal dena hai"), when nothing moved yet.
-cash_count: how much is in the galla now.
+cash_count: how much is in the galla now, also when they just counted it. Never use count_adjustment.
 unclear: money moved but the sentence does not say which way or why.
 
+In Marathi "Verma-ना" and "Mohan-ला" mean TO that person, so "Verma-ना ₹900 दिले" is money the shop gave.
+"paune" is a quarter less: "paune 200" is 175, "paune 2000" is 1750.
 "500 ka saman, 200 diya" is two entries: credit_sale and payment_received, with the same source_words.
 If someone did NOT pay, there is no entry. A date they will pay by goes in due_text.
 A cash or UPI word sets money_pot. Weights, pack sizes and phone numbers are not amounts.
 
 stock: arrived, ran_out, running_low, asked_for, expired, still_there. order is true when it should
 be bought again: ran_out, running_low, or they say to order it.
+A customer wanted something the shop doesn't have: asked_for, not ran_out.
 question.kind: balance, who_to_pay, who_to_ask, top_debtor, total_udhaar, spent, cash, last_arrival,
 money_went ("paisa kahan gaya"), or unsupported.
 

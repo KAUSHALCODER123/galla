@@ -5,6 +5,7 @@ second opinion on direction from the ne/ko/se words. It prefers "unclear" to a c
 """
 import re
 from dataclasses import dataclass, field
+from itertools import pairwise
 
 from ..core.amounts import is_amount_word, parse_amount
 from ..core.dates import ANY_DATE_WORD
@@ -22,10 +23,14 @@ def _w(words: str) -> frozenset[str]:
 
 NOT = _w("nahi nahin nai na nako")
 GOODS = _w("saman saaman maal mal rashan kirana sauda")
-CREDIT = _w("udhaar udhar udhari baaki baki credit khate")
+CREDIT = _w("udhaar udhar udhari baaki baki bakaya credit khate naam")
 CASH = _w("nakad cash naqad")
 BANK = _w("upi online bank gpay phonepe paytm khate-mein account")
 BACK = _w("wapas vapas lautaya lauta lautaye chukaya chukaye chukta jama")
+PAID_OFF = _w("chuka chukaya chukaye chukta lauta lauti lautaya lautaye")
+LOAN = _w("loan karja karj karz qarz kist kisht emi")
+PAYMENT = _w("payment")
+SENT_BY = _w("aadmi ladka ladki beta beti naukar")
 GAVE = _w("diya diye die di dila dedi dili dile gave paid")
 TOOK = _w("liya liye lie li le ghetla ghetle took")
 CAME = _w("aaya aayi aaye mila mile mili received")
@@ -45,10 +50,16 @@ NE, KO, SE, OF = _w("ne unhone"), _w("ko la"), _w("se kadun"), _w("ka ki ke")
 PARTICLES = NE | KO | SE | OF
 _NOT_A_NAME = (
     PARTICLES | GOODS | CREDIT | CASH | BANK | BACK | GAVE | TOOK | CAME | WILL | KG | SPEND | HOME | OWN | SALES
-    | LOSS | QUESTION | OLD_DEBT | ORDER | INTEREST | NOT | ANY_DATE_WORD
+    | LOSS | QUESTION | OLD_DEBT | ORDER | INTEREST | NOT | ANY_DATE_WORD | PAID_OFF | LOAN | PAYMENT | SENT_BY
     | _w("aaj ab aur phir to toh bhi hi hai hain tha thi mein me par liye customer galla galle rupaye rupees rs paisa"
-         " paise paisay naya wala lie usko uska usne wo woh maine humne mera sab sabka i the a to from dukan dukaan")
+         " paise paisay naya men de deke leke naam hisaab gaya gayi gaye gai gae kul baad likh likho jod"
+         " wala lie usko uska usne wo woh maine humne main hum mera sab sabka"
+         " i the a to from dukan dukaan")
 )
+
+
+_GONE = _w("gaya gayi gaye gai gae chuka chuki chuke")
+_RUPEES = _w("rupaye rupaya rupees rupay rs")
 
 
 @dataclass
@@ -67,9 +78,23 @@ class Clause:
     def said_not(self) -> bool:
         return self.has(NOT)
 
+    def names_goods(self) -> bool:
+        """ "saman", or an amount of something: "120 ka doodh". A loan is never "500 ka"."""
+        return self.has(GOODS) or (not self.has(LOAN) and any(
+            k in OF and i > 0 and self.keys[i + 1] not in PAYMENT | CREDIT
+            and (is_amount_word(self.words[i - 1]) or self.keys[i - 1] in _RUPEES)
+            for i, k in enumerate(self.keys[:-1])
+        ))
+
+    def went(self, verb: str) -> bool:
+        """ "de gaya" and "de chuka hai": the person named first did it. Hindi leaves out "ne" here."""
+        said = " ".join(self.keys).replace(f"{verb} ke ", f"{verb} ").replace(f"{verb}ke ", f"{verb} ").split()
+        return any(a == verb and b in _GONE for a, b in pairwise(said))
+
 
 def _corrected(text: str) -> str:
     """ "1500, nahi nahi, 1600 ka saman": only the last version counts."""
+    text = _last_amount(text)
     parts = re.split(r"[,.]?\s*(?:nahi|nahin|नहीं|नही)[\s,]+(?:nahi|nahin|नहीं|नही)[\s,]*", text, flags=re.IGNORECASE)
     if len(parts) < 2:
         return text
@@ -77,6 +102,24 @@ def _corrected(text: str) -> str:
     amount = _amount(before)
     kept = [w for i, w in enumerate(before.words) if not amount or i not in amount[1]]
     return " ".join([*kept, parts[-1]])
+
+
+def _last_amount(text: str) -> str:
+    """ "700 nahi 800" and "500 ka nahi, 600 ka": the first number was a slip."""
+    said = tokens(text)
+    for i, word in enumerate(said):
+        after = i + 2 if said[i + 1:i + 2] == [","] else i + 1
+        if key(word) not in NOT or after >= len(said) or not is_amount_word(said[after]):
+            continue
+        start = i
+        while start > 0 and (key(said[start - 1]) in OF | _RUPEES or said[start - 1] == ","):
+            start -= 1
+        slip = start
+        while start > 0 and is_amount_word(said[start - 1]):
+            start -= 1
+        if start < slip:
+            return " ".join(said[:start] + said[after:])
+    return text
 
 
 def _amount(clause: Clause) -> tuple[str, range] | None:
@@ -138,6 +181,8 @@ def _first_name(clause: Clause) -> str | None:
     """Southern and eastern languages have no word for "ne": the giver simply comes first."""
     name: list[str] = []
     for word, k in zip(clause.words, clause.keys, strict=True):
+        if not name and k in ANY_DATE_WORD:
+            continue  # "kal Sunita 300 de gayi"
         if (k in _NOT_A_NAME and k not in HONORIFICS) or is_amount_word(word) or len(name) == 3:
             break
         name.append(word)
@@ -145,7 +190,7 @@ def _first_name(clause: Clause) -> str | None:
 
 
 def _date_text(clause: Clause) -> str | None:
-    found = [i for i, k in enumerate(clause.keys) if k in ANY_DATE_WORD and k not in _w("abhi")]
+    found = [i for i, k in enumerate(clause.keys) if k in ANY_DATE_WORD and k not in _w("abhi pichla gaya gayi gaye")]
     if not found:
         return None
     start, stop = found[0], found[-1] + 1
@@ -162,10 +207,12 @@ def _entry(clause: Clause) -> HeardEntry | None:
     amount = _amount(clause)
     giver, receiver, source = _named(clause, NE), _named(clause, KO), _named(clause, SE)
     owner = _named(clause, OF)
-    if clause.has(_w("unhone")) and not (giver or receiver or source):
+    came_and_gave, took_away, left_here = clause.went("de"), clause.went("le"), clause.went("chhod") or clause.went("chod")
+    if (clause.has(_w("unhone")) or came_and_gave or took_away or left_here) and not (giver or receiver or source):
         giver = _first_name(clause)
     party = giver or receiver or source or owner
     has = clause.has
+    gave, goods = has(GAVE) or came_and_gave or (has(PAYMENT) and has(_w("kar kiya ki"))), clause.names_goods()
     kind: EntryType | str = "unclear"
     side = "unknown"
     refunded = False
@@ -189,7 +236,7 @@ def _entry(clause: Clause) -> HeardEntry | None:
         side = "to_cash" if has(_w("nikala nikale")) else "to_bank"
     elif has(INTEREST) and has(GAVE):
         kind = E.INTEREST_PAID
-    elif has(LOSS):
+    elif has(LOSS) and not left_here:
         kind = E.DISCOUNT_RECEIVED if giver else E.DISCOUNT_GIVEN
     elif has(HOME) and has(TOOK, GAVE):
         kind, party = E.OWNER_TOOK, None
@@ -202,21 +249,31 @@ def _entry(clause: Clause) -> HeardEntry | None:
         refunded = has(CASH) or has(_w("refund"))
     elif has(SPEND) and has(GAVE, _w("hua bhara")) and not (receiver and has(CREDIT)):
         kind, party = E.EXPENSE, None
+    elif giver and (came_and_gave or left_here) and has(GOODS) and not has(BACK):
+        kind = E.PURCHASE_CREDIT if has(CREDIT, _w("baad")) else "unclear"  # goods dropped off. Were they paid for?
+    elif has(LOAN, PAID_OFF) and gave and owner and not (giver or receiver):
+        kind, party = E.LOAN_REPAID if has(LOAN) else E.SUPPLIER_PAID, owner
+    elif owner and has(_w("khate khata naam")) and has(_w("likh likho jod jodo")) and not has(BACK, GAVE):
+        kind = E.CREDIT_SALE
     elif source and has(GOODS):
         kind = E.PURCHASE_CREDIT if has(CREDIT) else E.PURCHASE_CASH
     elif not party and has(GOODS) and has(TOOK, CAME):
         kind = E.PURCHASE_CASH if has(CASH) else "unclear"
     elif source and has(TOOK):
         kind = E.LOAN_TAKEN
-    elif (source and has(CAME, BACK)) or (giver and has(GAVE, BACK)):
+    elif (
+        (source and has(CAME, BACK))
+        or (giver and (gave or has(BACK)))
+        or (owner and not (giver or receiver) and not goods and (has(CAME) or clause.went("mil")))  # "Imran ka 400 mil gaya"
+    ):
         kind = E.PAYMENT_RECEIVED
     elif giver and has(TOOK):
-        kind = E.CREDIT_SALE if has(GOODS) else E.CASH_LENT if has(CASH) else "unclear"
+        kind = E.CREDIT_SALE if goods or has(CREDIT) else E.CASH_LENT if has(CASH) else "unclear"
     elif receiver and has(BACK) and has(GAVE):
         kind = E.LOAN_REPAID
-    elif receiver and has(GOODS, CREDIT) and (has(GAVE, CREDIT)):
-        kind = E.CASH_LENT if has(CASH) and not has(GOODS) else E.CREDIT_SALE
-    elif receiver and has(GAVE):
+    elif receiver and (goods or has(CREDIT)) and (gave or has(CREDIT)):
+        kind = E.CASH_LENT if has(CASH) and not goods else E.CREDIT_SALE
+    elif receiver and gave:
         kind = E.SUPPLIER_PAID
     elif amount is None:
         return None
@@ -315,13 +372,19 @@ def _span(clause: Clause) -> str | None:
     return " ".join(w for w, k in zip(clause.words, clause.keys, strict=True) if k in _w("is hafte mahine")) or None
 
 
+def _complete(clause: Clause) -> bool:
+    return bool(_amount(clause)) or clause.has(QUESTION, WILL, NOT) or _stock(clause) is not None
+
+
 def _clauses(text: str) -> list[Clause]:
     parts = re.split(r"[;!?।\n]+|[.,](?!\d)|\s+(?:aur|phir|और|फिर|ani|आणि|and)\s+", text)
     clauses = [Clause(p) for p in parts if p and p.strip()]
     joined: list[Clause] = []
     for clause in clauses:
-        complete = bool(_amount(clause)) or clause.has(QUESTION, WILL, NOT) or _stock(clause) is not None
-        if joined and not complete:
+        complete = _complete(clause)
+        # "Ramesh aaya tha, 800 de gaya": the amount needs the name before the pause.
+        nameless = _amount(clause) is not None and not _named(clause, PARTICLES) and not clause.has(QUESTION, WILL, NOT)
+        if joined and (not complete or (nameless and not _complete(joined[-1]))):
             joined[-1] = Clause(f"{joined[-1].text} {clause.text}")
         else:
             joined.append(clause)

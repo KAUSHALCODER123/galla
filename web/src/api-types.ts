@@ -307,6 +307,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/entries/{entry_id}/fix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fix
+         * @description The card that would put this entry right. Nothing changes before its yes.
+         */
+        post: operations["fix_api_entries__entry_id__fix_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/entries/{entry_id}/voice": {
         parameters: {
             query?: never;
@@ -817,6 +837,8 @@ export interface components {
             warnings: string[];
             /** Goods */
             goods: string[];
+            /** Removes */
+            removes: boolean;
             say: components["schemas"]["Spoken"];
         };
         /** ChangeOut */
@@ -891,6 +913,15 @@ export interface components {
             /** Day */
             day: string | null;
         };
+        /** EntryFix */
+        EntryFix: {
+            /** Client Id */
+            client_id: string;
+            /** Amount */
+            amount: number;
+            /** Name */
+            name?: string | null;
+        };
         /** EntryOut */
         EntryOut: {
             /**
@@ -910,6 +941,8 @@ export interface components {
             is_undo: boolean;
             /** Undone */
             undone: boolean;
+            /** Was */
+            was: string | null;
             /** Voice */
             voice: boolean;
         };
@@ -1825,6 +1858,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fix_api_entries__entry_id__fix_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: {
+                galla_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntryFix"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardOut"];
                 };
             };
             /** @description Validation Error */

@@ -51,6 +51,12 @@ class MessageIn(_In):
     client_id: ClientId
 
 
+class EntryFix(_In):
+    client_id: ClientId
+    amount: Annotated[int, Field(gt=0, le=1_000_000_00)]  # paise
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)] | None = None
+
+
 class Answer(_In):
     version: int
     words: Words
@@ -163,6 +169,7 @@ class CardOut(BaseModel):
     question: QuestionOut | None
     warnings: list[str]
     goods: list[str]
+    removes: bool  # a yes takes the entry out
     say: Spoken
 
 
@@ -238,6 +245,7 @@ class EntryOut(BaseModel):
     day: str
     is_undo: bool
     undone: bool
+    was: str | None  # what it said before it was put right
     voice: bool  # the shopkeeper's recording of it can be played
 
 

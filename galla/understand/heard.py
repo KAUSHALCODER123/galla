@@ -45,6 +45,7 @@ class _Strict(BaseModel):
 class HeardEntry(_Strict):
     type: EntryType | Literal["due_to_pay", "due_to_receive", "cash_count", "unclear"]
     party_text: str | None = None
+    item_text: str | None = None  # the goods. Not used yet, but both models like to add it
     amount_text: str | None = None
     amount_rupees: int | None = None
     money_pot: Literal["cash", "bank", "unknown"] = "unknown"

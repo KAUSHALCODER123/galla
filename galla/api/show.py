@@ -7,7 +7,7 @@ from ..core.dates import INDIA
 from ..core.entries import moves_money
 from ..core.phrase import Phrase, phrase
 from ..core.plan import Ask, Pay, Plan
-from ..desk import Card, plan_phrases, todo_phrases, why
+from ..desk import Card, plan_phrases, todo_phrases, was_phrase, why
 from ..say import Lang, Spoken, say, show, show_date, weekday
 from ..store.shop import Row
 from ..understand.lines import EntryLine
@@ -32,14 +32,15 @@ def card(c: Card, lang: Lang) -> s.CardOut:
                 kind=line.kind,
                 title=show(view.title, lang),
                 amount=view.amount,
-                pot=line.pot.value if isinstance(line, EntryLine) and moves else None,
+                pot=line.pot.value if isinstance(line, EntryLine) and moves and not c.removes else None,
                 notes=[show(n, lang) for n in view.notes],
                 after=show(view.after, lang) if view.after else None,
             )
         )
     return s.CardOut(
         id=c.id, version=c.version, words=c.words, lines=lines, question=question,
-        warnings=[show(w, lang) for w in c.warnings], goods=list(c.goods), say=spoken(c.read_aloud, lang),
+        warnings=[show(w, lang) for w in c.warnings], goods=list(c.goods), removes=c.removes,
+        say=spoken(c.read_aloud, lang),
     )
 
 
@@ -71,10 +72,12 @@ def person(row: Row) -> s.PersonOut:
 
 
 def entry(row: Row, lang: Lang) -> s.EntryOut:
+    now, was = (row["type"], row["name"], row["amount"]), (row["was_type"], row["was_name"], row["was_amount"])
     return s.EntryOut(
         id=row["id"], title=show(phrase(f"did_{row['type']}", name=row["name"] or ""), lang), amount=row["amount"],
         balance_change=row["balance"], day=show_date(row["shop_day"], lang), is_undo=row["reverses"] is not None,
-        undone=row["reversed_by"] is not None, voice=row["voice"],
+        undone=row["reversed_by"] is not None,
+        was=show(was_phrase(*was), lang) if was[0] and was != now else None, voice=row["voice"],
     )
 
 

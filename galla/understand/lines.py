@@ -42,6 +42,7 @@ class EntryLine(BaseModel):
     due_maybe: date | None = None  # a last date the reader was not sure of
     happened_text: str | None = None
     day: date | None = None  # None: today
+    at: datetime | None = None  # the exact moment, when it stands in for an entry already written
     in_last_count: bool | None = None
     write_off_checked: bool = False
     source_words: str = ""
@@ -104,10 +105,13 @@ class Draft(BaseModel):
     lines: list[Line]
     spoken_at: datetime
     bill: BillFacts | None = None
+    replaces: list[UUID] = []  # the saved entry each line stands in for, in the same order
+    removes: bool = False  # nothing is written in their place
 
 
 _NOT = {key(w) for w in "nahi nahin nai na nako".split()}
 _DONT = key("mat")
+_PERIOD = {key(w) for w in "mahine mahina hafte hafta month week is ka ke ki".split()}
 _AFTER_A_NAME = {key(w) for w in "ko ne se".split()}
 
 
@@ -122,6 +126,9 @@ def _spoken_name(text: str | None, transcript: str) -> str | None:
     words = (text or "").split()
     while len(words) > 1 and key(words[-1]) in _AFTER_A_NAME:  # the model copied "Mohan ko"
         words.pop()
+    said = [key(w) for w in words]
+    if len(words) > 2 and said[-1] in rules.SENT_BY and said[-2] in rules.OF:
+        words = words[:-2]  # "Gupta ji ka aadmi" came for Gupta ji
     if not (name := without_ending(" ".join(words))):
         return None
     said = keys(transcript)
@@ -133,13 +140,18 @@ def _spoken_name(text: str | None, transcript: str) -> str | None:
     return name if joined else None
 
 
+def _day(text: str | None) -> str | None:
+    """ "600 diye mahine ke" says what the money was for, not when it was given."""
+    return text if set(keys(text or "")) - _PERIOD else None
+
+
 def _line(heard: HeardEntry, transcript: str) -> Line:
     words = _spoken(heard.source_words, transcript) or transcript
     name = _spoken_name(heard.party_text, transcript)
     party = PartyRef(text=name) if name else None
     spoken_amount = _spoken(heard.amount_text, transcript)
     amount_text = number_alone(spoken_amount) if spoken_amount else None
-    if heard.type == "cash_count":
+    if heard.type in ("cash_count", EntryType.COUNT_ADJUSTMENT):  # only a day close adjusts the cash
         return CountLine(
             amount_text=amount_text, model_rupees=heard.amount_rupees, source_words=words
         )
@@ -152,9 +164,12 @@ def _line(heard: HeardEntry, transcript: str) -> Line:
             due_text=heard.due_text,
             source_words=words,
         )
+    kind = None if heard.type == "unclear" else EntryType(heard.type)
+    if kind in (EntryType.CUSTOMER_RETURN, EntryType.SUPPLIER_RETURN) and not rules.Clause(words).names_goods():
+        kind = None if rules.Clause(words).has(rules.CASH, rules.BANK) else kind  # "returned 300 in cash"
     side = {"they_owe_shop": True, "to_bank": True, "shop_owes_them": False, "to_cash": False}
     return EntryLine(
-        type=None if heard.type == "unclear" else EntryType(heard.type),
+        type=kind,
         party=party,
         amount_text=amount_text,
         model_rupees=heard.amount_rupees,
@@ -163,7 +178,7 @@ def _line(heard: HeardEntry, transcript: str) -> Line:
         refunded=heard.refunded,
         positive=side.get(heard.side),
         due_text=heard.due_text,
-        happened_text=heard.happened_text,
+        happened_text=_day(heard.happened_text),
         source_words=words,
     )
 
@@ -184,7 +199,7 @@ def _what_we_heard(line: EntryLine) -> None:
     if ours[0].type == EntryType.TRANSFER and line.type is not EntryType.TRANSFER and line.party is None:
         line.type, line.positive = EntryType.TRANSFER, ours[0].side == "to_bank"
     if not line.happened_text and not line.due_text:
-        line.happened_text, line.due_text = ours[0].happened_text, ours[0].due_text
+        line.happened_text, line.due_text = _day(ours[0].happened_text), ours[0].due_text
 
 
 def to_drafts(heard: Heard, transcript: str, spoken_at: datetime) -> list[Draft]:
@@ -209,7 +224,11 @@ def to_drafts(heard: Heard, transcript: str, spoken_at: datetime) -> list[Draft]
         else:
             drafts.append(Draft(lines=[line], spoken_at=spoken_at))
         last = line if isinstance(line, EntryLine) else None
+    sold = {k for d in drafts for x in d.lines if isinstance(x, EntryLine) and x.type is EntryType.CREDIT_SALE
+            for k in keys(x.source_words)}
     for signal in heard.stock:
+        if signal.type in (StockType.STILL_THERE, StockType.ARRIVED) and set(keys(signal.item_text)) <= sold:
+            continue  # the goods that were just sold on udhaar
         if signal.item_text.strip():
             stock = StockLine(
                 type=signal.type, item=signal.item_text.strip(), quantity=signal.quantity_text, order=signal.order
