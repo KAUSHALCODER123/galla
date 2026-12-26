@@ -18,6 +18,8 @@ Being built for the Sarvam Year-End Hackathon 2026, "Save More Money" track.
 
 These are screenshots of the running app with made-up names and money.
 
+[A 15-second recording of one entry](docs/one-entry-15s.mp4), filmed on the live link: speak, check the card, tap haan. The shopkeeper's voice in it is computer-made.
+
 ## What works today
 
 - Speak or type in Hindi, Hinglish, English, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil or Telugu, and get a card to check. Buttons, answers and the voice use the same language
