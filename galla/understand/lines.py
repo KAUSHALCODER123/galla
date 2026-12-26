@@ -1,4 +1,5 @@
 """Draft lines: the state a card is in while its questions are being answered."""
+import re
 from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
@@ -111,6 +112,7 @@ class Draft(BaseModel):
 
 
 _NOT = {key(w) for w in "nahi nahin nai na nako".split()}
+_AMOUNTS = re.compile(r"₹?\d[\d,]*")
 _DONT = key("mat")
 _PERIOD = {key(w) for w in "mahine mahina hafte hafta month week is ka ke ki".split()}
 _AFTER_A_NAME = {key(w) for w in "ko ne se".split()}
@@ -192,6 +194,9 @@ def _line(heard: HeardEntry, transcript: str) -> Line:
 
 
 def _not_paid(line: Line) -> bool:
+    if isinstance(line, DueLine) and line.amount_text is None:
+        clause = rules.Clause(line.source_words)
+        return clause.has(rules.NOT) and clause.has(rules.GAVE) and not clause.has(rules.WILL)
     """ "Ramesh ne paisa nahi diya" and "udhaar mat dena" are not money, even when a model makes an entry of it."""
     if not isinstance(line, EntryLine) or line.amount_text:
         return False
@@ -210,12 +215,23 @@ def _what_we_heard(line: EntryLine) -> None:
     if ours[0].type == EntryType.TRANSFER and line.type is not EntryType.TRANSFER and line.party is None:
         line.type, line.positive = EntryType.TRANSFER, ours[0].side == "to_bank"
     said, one = rules.Clause(line.source_words), ours[0].type
-    if one == EntryType.DISCOUNT_GIVEN and line.type in (EntryType.WRITE_OFF, EntryType.PAYMENT_RECEIVED, EntryType.CASH_LENT):
+    if one == EntryType.DISCOUNT_GIVEN and line.type is not EntryType.DISCOUNT_RECEIVED:
         line.type = EntryType.DISCOUNT_GIVEN  # "100 chhod diye"
     if one == EntryType.PURCHASE_CASH and line.type is EntryType.PURCHASE_CREDIT and (
         said.has(rules.PAISA) and said.has(rules.GAVE)
     ):
         line.type = EntryType.PURCHASE_CASH  # "maal liya, paise de diye"
+    if one == EntryType.CREDIT_SALE and line.type is EntryType.CASH_LENT and said.priced_goods() and not said.has(rules.CASH):
+        line.type = EntryType.CREDIT_SALE  # "200 ka recharge, udhaar mein"
+    if one in (EntryType.CUSTOMER_RETURN, EntryType.SUPPLIER_RETURN) and line.type in (
+        EntryType.CUSTOMER_RETURN, EntryType.SUPPLIER_RETURN,
+    ):
+        line.type = EntryType(one)  # "ne" brought it back, "ko" got it back
+    if line.type in (EntryType.OWNER_ADDED, EntryType.TRANSFER) and one == EntryType.SUPPLIER_PAID and ours[0].party_text:
+        line.type = EntryType.SUPPLIER_PAID  # "Gupta ji ke khate mein 2000 online daale" is not the owner's own money
+        line.party = line.party or PartyRef(text=rules.as_said(ours[0].party_text.split(), line.source_words))
+    if line.amount_text is None and line.model_rupees is None and len(_AMOUNTS.findall(line.source_words)) == 1:
+        line.amount_text, line.model_rupees = ours[0].amount_text, ours[0].amount_rupees  # one number, written with its ₹
     if not line.happened_text and not line.due_text:
         line.happened_text, line.due_text = _day(ours[0].happened_text), ours[0].due_text
 
@@ -233,7 +249,7 @@ def _one_thing(heard: Heard, transcript: str) -> list[HeardEntry]:
     if rupees is None:
         return heard.entries
     if not heard.entries:
-        nothing_else = heard.intent is Intent.QUESTION and not heard.stock
+        nothing_else = heard.intent not in (Intent.CORRECTION, Intent.REJECT) and not heard.stock
         return ours.entries if nothing_else and one in NEEDS_PARTY and ours.entries[0].party_text else heard.entries
     people = {tuple(keys(e.party_text)) for e in heard.entries if e.party_text}
     if len(heard.entries) > 1 and len(people) <= 1 and {e.amount_rupees for e in heard.entries} <= {None, rupees}:
@@ -253,7 +269,14 @@ def to_drafts(heard: Heard, transcript: str, spoken_at: datetime) -> list[Draft]
     """One card per thing that happened. A part-paid sale stays on one card."""
     drafts: list[Draft] = []
     last: EntryLine | None = None
-    for item in _one_thing(heard, transcript):
+    entries = _one_thing(heard, transcript)
+    if len(entries) == 1 and not heard.stock and not heard.question:
+        entries = [entries[0].model_copy(update={"source_words": transcript})]  # a part of it can miss who it was
+    if entries and all(e.party_text is None and e.amount_text is None for e in entries) and not heard.stock:
+        ours = rules.understand(transcript)  # "dahi khatta ho gaya" is about goods, and nobody and no money was named
+        if ours.stock and not ours.entries:
+            entries, heard = [], heard.model_copy(update={"stock": ours.stock})
+    for item in entries:
         line = _line(item, transcript)
         if _not_paid(line):
             continue

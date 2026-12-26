@@ -8,10 +8,10 @@ from galla.core.dates import When, parse_date
 from galla.core.entries import EntryType, Pot
 from galla.core.script import keys
 from galla.understand.heard import Heard, HeardEntry, HeardQuestion, HeardStock, Intent, QuestionKind, StockType
-from galla.understand.lines import DueLine, EntryLine, StockLine, to_drafts
+from galla.understand.lines import DueLine, EntryLine, Line, StockLine, to_drafts
 from galla.understand.rules import understand, without_slip
-from galla.understand.second_opinion import check_with_prism
-from galla.understand.settle import settle
+from galla.understand.second_opinion import check_with_prism, check_with_rules, wants_opinion
+from galla.understand.settle import Question, settle
 
 from .helpers import confirm, only_card
 from .test_sentences import NOW, facts, hear
@@ -158,3 +158,67 @@ def test_prism_is_not_asked_about_goods_left_at_the_shop() -> None:
     assert line.type is E.PURCHASE_CREDIT
     check_with_prism(line, "goods_went_out", 0.9, agreed=False)
     assert line.type is None, "with no second reading to lean on, ask"
+
+
+# --- what the fourth set of new sentences got wrong ------------------------------------------------
+
+def _model(words: str, kind: EntryType, party: str | None, rupees: int | None, **more: object) -> tuple[Line, Question | None]:
+    entry = HeardEntry(type=kind, party_text=party, amount_text=str(rupees) if rupees else None, amount_rupees=rupees,
+                       source_words=words, **more)  # type: ignore[arg-type]
+    [draft] = to_drafts(Heard(intent=Intent.RECORD, entries=[entry]), words, NOW)
+    [line] = draft.lines
+    if isinstance(line, EntryLine) and wants_opinion(line):
+        check_with_rules(line)
+    return line, settle(line, facts())
+
+
+@pytest.mark.parametrize("words, model, party, rupees, kind, name", [
+    ("Gupta जी के खाते में 2000 online डाल दिए", E.OWNER_ADDED, None, 2000, E.SUPPLIER_PAID, "Gupta Traders"),
+    ("Gupta जी के खाते में 2000 online डाल दिए", E.TRANSFER, "Gupta जी", 2000, E.SUPPLIER_PAID, "Gupta Traders"),
+    ("सुनीता ने 300 का आटा वापस कर दिया। उसके हिसाब से काट दो।", E.SUPPLIER_RETURN, "सुनीता", 300, E.CUSTOMER_RETURN, "Sunita"),
+    ("सुनीता ने 300 का आटा वापस कर दिया। उसके हिसाब से काट दो।", E.CUSTOMER_RETURN, "सुनीता", 300, E.CUSTOMER_RETURN, "Sunita"),
+    ("Ramesh के ₹100 छोड़ दिए", E.CREDIT_SALE, "Ramesh", 100, E.DISCOUNT_GIVEN, "Ramesh"),
+    ("मजदूर को 250 दिए सामान उतारने के", E.PURCHASE_CREDIT, "मजदूर", 250, E.EXPENSE, None),
+    ("Imran को 200 का recharge कर दिया, उधार में", E.CASH_LENT, "Imran", 200, E.CREDIT_SALE, "Imran"),
+    ("PhonePe पर सुनीता के 250 आए", E.PAYMENT_RECEIVED, "सुनीता", 250, E.PAYMENT_RECEIVED, "Sunita"),
+    ("Paid Gupta Ji,1000 BY UPI", E.SUPPLIER_PAID, "Gupta Ji", 1000, E.SUPPLIER_PAID, "Gupta Traders"),
+    ("Sunita के घर 420 का राशन पहुँचा दिया, पैसे बाद में देगी", E.CREDIT_SALE, "Sunita", 420, E.CREDIT_SALE, "Sunita"),
+    ("गुप्तांचे 4000 देऊन टाकले", E.SUPPLIER_PAID, "गुप्तांचे", 4000, E.SUPPLIER_PAID, "Gupta Traders"),
+])
+def test_the_fourth_set(words: str, model: EntryType, party: str | None, rupees: int, kind: EntryType, name: str | None) -> None:
+    line, question = _model(words, model, party, rupees)
+    assert question is None and isinstance(line, EntryLine) and line.type is kind
+    person = facts().person(line.party.id if line.party else None)
+    assert (person.name if person else None) == name
+
+
+def test_goods_given_to_a_worker_are_not_their_wages() -> None:
+    line, _ = _model("Mazdoor ko 250 ka saman diya", E.CREDIT_SALE, "Mazdoor", 250)
+    assert isinstance(line, EntryLine) and line.type is E.CREDIT_SALE
+
+
+@pytest.mark.parametrize("intent", [Intent.QUESTION, Intent.UNCLEAR, Intent.CONFIRM])
+def test_an_amount_for_a_khata_is_written_whatever_the_model_calls_it(intent: Intent) -> None:
+    [draft] = to_drafts(Heard(intent=intent), "कविता जी के नाम पर 310 लिख लूँ?", NOW)
+    assert isinstance(draft.lines[0], EntryLine) and draft.lines[0].amount_text
+
+
+def test_spoiled_goods_are_not_a_return() -> None:
+    words = "दही खट्टा हो गया, फेंकना पड़ा"
+    [draft] = to_drafts(Heard(intent=Intent.RECORD, entries=[HeardEntry(type=E.SUPPLIER_RETURN, source_words=words)]), words, NOW)
+    [line] = draft.lines
+    assert isinstance(line, StockLine) and line.type is StockType.EXPIRED and keys(line.item) == ["dahi"]
+
+
+def test_no_payment_is_not_a_promise() -> None:
+    words = "Ramesh ने पैसा नहीं दिया"
+    entry = HeardEntry(type="due_to_pay", party_text="Ramesh", source_words=words)
+    assert to_drafts(Heard(intent=Intent.RECORD, entries=[entry]), words, NOW) == []
+
+
+@pytest.mark.parametrize("words, asks", [
+    ("Ramesh-ला ₹400-चा माल उधार दिला", False), ("Ramesh-ला ₹400-चा माल, ₹50 उधार दिला", True),
+])
+def test_the_only_amount_in_the_sentence_is_used_when_the_model_left_it_out(words: str, asks: bool) -> None:
+    _, question = _model(words, E.CREDIT_SALE, "Ramesh", None)
+    assert bool(question and question.id == "amount") is asks

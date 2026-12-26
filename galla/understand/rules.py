@@ -36,11 +36,12 @@ PAYMENT = _w("payment")
 SENT_BY = _w("aadmi ladka ladki beta beti naukar")
 GAVE = _w("diya diye die di dila dedi dili dile gave paid thama thamae deun")
 TOOK = _w("liya liye lie li le ghetla ghetle took")
-CAME = _w("aaya aayi aaye mila mile mili received utra utri utre utara")
+CAME = _w("aae aaya aayi aaye mila mile mili received utra utri utre utara")
 UNLOADED = _w("utra utri utre utara utar")
 WILL = _w("dega degi denge dena deni dunga doonga padega deil dyaycha pahunchana pahunchane pahunchani")
 KG = _w("kilo kg gram gm litre liter packet pkt carton dabba peti bori dozen darjan piece pcs tin wala vala")
 SPEND = _w("bijli bill kiraya kharcha petrol chai salary tankha pagaar recharge mazdoori gaadi")
+WORKER = _w("mazdoor majdoor hamaal coolie kuli driver plumber electrician mistri mistry")
 MONTHLY = _w("mahina mahine month monthly")
 HOME = _w("ghar gharche home")
 OPENED = _w("khul khula khule khuli khol khola kholi khole")
@@ -90,11 +91,14 @@ class Clause:
 
     def names_goods(self) -> bool:
         """ "saman", or an amount of something: "120 ka doodh". A loan is never "500 ka"."""
-        return self.has(GOODS) or (not self.has(LOAN) and any(
+        return self.has(GOODS) or self.priced_goods()
+
+    def priced_goods(self) -> bool:
+        return not self.has(LOAN) and any(
             k in OF and i > 0 and self.keys[i + 1] not in PAYMENT | CREDIT | CHEQUE
             and (is_amount_word(self.words[i - 1]) or self.keys[i - 1] in _RUPEES)
             for i, k in enumerate(self.keys[:-1])
-        ))
+        )
 
     def by_cheque(self) -> bool:
         """ "1500 ka check", and not "galla check kiya"."""
@@ -185,17 +189,19 @@ def _is_money_word(clause: Clause, i: int) -> bool:
     if "-" in word:
         return all(is_amount_word(part) for part in word.split("-"))
     # "likh do" and "de do" end with the verb do, not the number two.
-    if clause.keys[i] == "do" and i > 0 and clause.keys[i - 1] in _w("likh de bata kar hata kal"):
+    if clause.keys[i] == "do" and i > 0 and clause.keys[i - 1] in _w("likh de bata kar hata kal kaat"):
         return False
     return is_amount_word(word)
 
 
 _AT_THEIRS = re.compile(r"\b(?:ke|के)\s+(?:yahan|yahaan|यहाँ|यहां|paas|पास)\s+(?=se\b|से\b|से\s)", re.IGNORECASE)
-_IN_HAND = re.compile(r"\b(?:ke|के)\s+(?:haath|hath|हाथ)\s+(?:mein|me|में)(?=\s)", re.IGNORECASE)
+_IN_HAND = re.compile(
+    r"\b(?:ke|के)\s+(?:(?:haath|hath|हाथ)\s+(?:mein|me|में)|(?:khate|khaate|खाते)\s+(?:mein|me|में)(?=.*\b(?:online|upi|bank|gpay|phonepe|paytm))"
+    r"|(?:ghar|घर)(?=\s+₹?\d))(?=\s)", re.IGNORECASE)
 
 
 def _plainly(clause: Clause) -> Clause:
-    """ "Gupta ji ke yahan se" is from Gupta ji, and "ke haath mein diye" is to them."""
+    """ "Gupta ji ke yahan se" is from Gupta ji. "Ke haath mein", "ke ghar 420 ka" and "ke khate mein online" are to them."""
     text = _IN_HAND.sub("ko", _AT_THEIRS.sub("", clause.text))
     return clause if text == clause.text else Clause(text)
 
@@ -254,6 +260,8 @@ def _entry(clause: Clause) -> HeardEntry | None:
         giver = _first_name(clause)
     if not (giver or receiver or source or owner) and has(_w("returned")):
         giver = _first_name(clause)  # "Sunita returned 300"
+    if not (giver or receiver or source or owner) and clause.keys[:1] == ["paid"]:
+        receiver = _first_name(Clause(" ".join(clause.text.split()[1:])))  # "Paid Gupta ji 1000"
     party = giver or receiver or source or owner
     gave, goods = has(GAVE) or came_and_gave or (has(PAYMENT) and has(_w("kar kiya ki"))), clause.names_goods()
     kind: EntryType | str = "unclear"
@@ -287,7 +295,7 @@ def _entry(clause: Clause) -> HeardEntry | None:
         kind, party = E.OWNER_ADDED, None
     elif has(OLD_DEBT) and has(CREDIT):
         kind, side = E.OPENING_BALANCE, "shop_owes_them" if receiver and has(_w("dena")) else "they_owe_shop"
-    elif has(BACK) and has(GOODS):
+    elif has(BACK) and goods:
         kind = E.SUPPLIER_RETURN if receiver else E.CUSTOMER_RETURN
         refunded = has(CASH) or has(_w("refund"))
     elif has(SPEND) and has(GAVE, _w("hua bhara")) and not (receiver and has(CREDIT, OLD_DEBT)):
@@ -337,7 +345,7 @@ def _entry(clause: Clause) -> HeardEntry | None:
 
 _STOCK = (
     (StockType.RUNNING_LOW, _w("khatam-ho kam")),
-    (StockType.EXPIRED, _w("expire expired kharab")),
+    (StockType.EXPIRED, _w("expire expired kharab phenkna phenk phenki")),
     (StockType.ASKED_FOR, _w("maang mang maangi")),
     (StockType.STILL_THERE, _w("pada padi pade")),
     (StockType.RAN_OUT, _w("khatam khallas samaapt")),
@@ -345,6 +353,7 @@ _STOCK = (
 _STOCK_NOISE = _w("khatam ho gaya gayi gaye rahi raha rahe kam hai hain abhi bhi customer log ek koi expire expired kharab"
                   " maang mang tha thi pada padi pade aaya aayi aaye wala vala carton packet peti bori mangwana mangwao"
                   " mangao order mangana mangwa karo do kar lo naya the ka ki ke ko sirf bacha bachi bache"
+                  " khatta khatti phenkna phenk phenki pada"
                   " grahak rakhte kya the diya di de la last gai gae kar") | GOODS | OPENED | LAST_ONE | INQUIRED | BUYER
 
 

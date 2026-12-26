@@ -123,6 +123,10 @@ _LETTERS = "\u0900-\u0963\u0966-\u0d7f"
 _ENDING = re.compile(rf"(?<=[A-Za-z0-9])-([{_LETTERS}]+)")
 _NUMBER = re.compile(rf"(\W*[0-9][0-9,.]*)-([{_LETTERS}\u200b-\u200d]+)(?:\s[^0-9]*)?")
 _OTHER_SCRIPT = re.compile("[\u0980-\u0d7f]")
+# Marathi bends a name for respect: गुप्तांचे is "of Gupta", गुप्तांना is "to Gupta". These bent words are not names.
+_RESPECT = re.compile(
+    rf"(?<![{_LETTERS}])(?!(?:त्य|ज्य|य|लोक|रुपय|पैस|पैश|मुल|सगळ्य|सर्व|ग्राहक)ां)"
+    rf"([{_LETTERS}]+ा)ं(चे|चा|ची|च्या|ना|नी|कडून)(?![{_LETTERS}])")
 _WORD = re.compile(rf"[{_LETTERS}]+")
 
 
@@ -132,6 +136,7 @@ def as_hindi(text: str) -> str:
     for words, hindi in _PHRASES.items():
         text = text.replace(words, hindi)
     text = _ENDING.sub(lambda m: f" {ENDINGS.get(m[1], m[1])}", text)
+    text = _RESPECT.sub(lambda m: m[0] if m[0] in WORDS else f"{m[1]} {ENDINGS[m[2]]}", text)
     return _WORD.sub(lambda m: WORDS.get(m[0], m[0]), text)
 
 
@@ -148,4 +153,4 @@ def number_alone(text: str) -> str:
 
 def without_ending(name: str) -> str:
     """Ramesh-কে is Ramesh. The name itself is never changed."""
-    return _ENDING.sub("", name.strip()) if _ENDING.search(name) else name.strip()
+    return _RESPECT.sub(r"\1", _ENDING.sub("", name.strip()))
