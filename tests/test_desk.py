@@ -13,7 +13,7 @@ from hypothesis import strategies as st
 from galla.api.session import Services
 from galla.core.entries import EntryType, Pot, effect
 from galla.providers.base import ProviderDown
-from galla.store.shop import NewEntry
+from galla.store.shop import NewEntry, Row, ShopStore
 from galla.understand import rules
 from galla.understand.heard import Heard, HeardEntry, Intent
 
@@ -21,6 +21,23 @@ from .conftest import Clock
 from .helpers import answer, balance, confirm, only_card, person_id, say, write
 
 CREDIT = "Ramesh ko paanch sau ka saman udhaar diya"
+
+
+def test_home_reads_balances_once_for_all_waiting_cards(demo: TestClient, clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    first = only_card(demo, CREDIT + ", kal dega")
+    clock.forward(days=2)
+    second = only_card(demo, CREDIT + ", kal dega")
+    reads = 0
+    people = ShopStore.people
+
+    def counted(store: ShopStore) -> list[Row]:
+        nonlocal reads
+        reads += 1
+        return people(store)
+
+    monkeypatch.setattr(ShopStore, "people", counted)
+    assert demo.get("/api/home").json()["open_cards"] == [first, second]
+    assert reads <= 2  # once for the plan and once for the cards
 
 
 def test_nothing_is_written_before_a_yes(demo: TestClient) -> None:

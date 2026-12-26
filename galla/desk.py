@@ -745,7 +745,9 @@ class Desk:
 
     def _card(self, store: ShopStore, row: Row, facts: Facts | None = None) -> Card:
         draft = Draft.model_validate(row["payload"])
-        facts = facts or _facts(store, draft.spoken_at)
+        return self._show_card(store, row, draft, facts or _facts(store, draft.spoken_at))
+
+    def _show_card(self, store: ShopStore, row: Row, draft: Draft, facts: Facts) -> Card:
         old = [e for i in draft.replaces if (e := store.entry(i))]
         if row["status"] == "open":
             facts = _without(facts, old)
@@ -811,7 +813,17 @@ class Desk:
 
     def open_cards(self) -> list[Card]:
         with self._open() as store:
-            return [self._card(store, row) for row in store.open_drafts()]
+            cards = []
+            facts = None
+            for row in store.open_drafts():
+                draft = Draft.model_validate(row["payload"])
+                # Balances and the last count are shared, but "kal" belongs to the day of each recording.
+                if facts is None:
+                    facts = _facts(store, draft.spoken_at)
+                else:
+                    facts = replace(facts, today=shop_day(draft.spoken_at), spoken_at=draft.spoken_at)
+                cards.append(self._show_card(store, row, draft, facts))
+            return cards
 
     def cards(self, draft_ids: list[UUID]) -> dict[UUID, Card]:
         """Cards as they were written, for looking back at a call."""
