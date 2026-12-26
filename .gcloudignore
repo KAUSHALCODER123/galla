@@ -6,6 +6,9 @@
 !Dockerfile
 !galla/
 !web/
+!cowork/
+cowork/*
+!cowork/agent.md
 web/dist
 web/node_modules
 **/__pycache__

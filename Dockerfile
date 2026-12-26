@@ -3,6 +3,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY web web
+COPY cowork/agent.md cowork/agent.md
 RUN npx vite build web
 
 FROM python:3.14-slim

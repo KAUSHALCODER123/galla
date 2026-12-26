@@ -43,6 +43,7 @@ Updated with every feature commit. "Done" means it works in the running app and 
 |---|---|
 | Hindi and nine more Indian languages: speaking, card, voice reply, parchi | Done. Tested live with computer-made speech, not by native speakers. Galla's own sentences are written in advance, because Sarvam Translate changed who owed whom |
 | "Apni bhasha mein padhein": a pasted message in the shopkeeper's language, only to be read | Done. Ten made-up messages tried live, [results below](#reading-a-message-in-your-own-language). Not read by native speakers |
+| A one-page summary of the month for the accountant or bank, through Sarvam Cowork | Yes. Our agent "Galla hisaab" made it in Cowork on 27 December, from the demo shop's khata file. The first run missed the daily sales, then we fixed its instructions. Our own code gets the same totals from that file. It has not been run on a real shop's khata, or on a file with a corrected entry in it. [How it works](cowork.md#galla-hisaab-one-page-for-the-accountant-or-bank) |
 | Bills from email become cards, through Sarvam Cowork | Partly. The MCP server at `/mcp`, its key in Settings and its limits work and are tested. Not run in Cowork yet: on 27 December it connected and read the list of tools. It now waits for Sarvam's security review, and no agent has used it. [Steps and one test](cowork.md) |
 | Long end-of-day recording (Dictate) | Done. Tested live in Hindi and Tamil with computer-made speech of up to 34 seconds, not a full 5 minutes |
 | Token Factory backup model (Gemma 4) | Done. Read the same 30 live test sentences right as Sarvam 105B. A real 105B outage was not seen, only simulated |
@@ -65,7 +66,8 @@ All of these ran live with the real key.
 | Document AI Extract | `read_bill` in `galla/providers/sarvam.py` | `tests/test_bill.py` |
 | Voice Agents | `galla/providers/agent.py`, `web/src/live.ts` | `tests/test_live_call.py` |
 | Sarvam Translate | `translate` in `galla/providers/sarvam.py`, checked by `galla/understand/reading.py` | `tests/test_reading.py`, `scripts/try_translate.py` |
-| Sarvam Cowork | `galla/api/mcp.py`, not run in Cowork yet | `tests/test_mcp.py` |
+| Sarvam Cowork, "Galla hisaab" | `cowork/agent.md`, shown in Settings by `MonthGuide` in `web/src/screens/settings.tsx` | `tests/test_cowork_sample.py`, `tests/mobile-flow.mjs`, run in Cowork by hand |
+| Sarvam Cowork, email bills | `galla/api/mcp.py`, not run in Cowork yet | `tests/test_mcp.py` |
 | Content Studio (Dubbing API) | `content_studio/dubbing_api.py`, `web/public/howto/` | Each dub was turned back into text and checked by hand |
 
 ## Which messages become a card

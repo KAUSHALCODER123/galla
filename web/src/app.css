@@ -115,6 +115,7 @@ summary { min-height: 48px; display: flex; align-items: center; color: var(--blu
 
 .report table { width: 100%; border-collapse: collapse; } .report th, .report td { padding: 12px 0; border-bottom: 1px solid var(--rule); text-align: left; font-weight: 400; vertical-align: top; }
 .report td { padding-left: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; } .report td:last-child { font-size: var(--title); font-weight: 800; line-height: 1.2; } .report thead th { font-size: var(--small); color: var(--muted); } .report thead th + th { padding-left: 14px; }
+.steps { display: grid; gap: 12px; padding: 12px 0 12px 24px; list-style: decimal; } .steps textarea, .steps .chip { margin-top: 8px; }
 .learned { display: grid; gap: 12px; } .report a:not(.button) { color: var(--blue); } .report details details { padding-left: var(--space); } .report .button { text-decoration: none; }
 .tested li { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; } .start a.small { justify-self: center; min-height: 48px; display: grid; align-content: center; }
 .start { padding-top: 20px; } .brand { font-size: var(--gap-size); line-height: 1; margin-top: 28px; } .pitch { font-size: var(--title); line-height: 1.35; margin-bottom: 8px; }

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useLocation } from "wouter";
 import { api, type Lang } from "../api";
+import instructions from "../../../cowork/agent.md?raw";
 import { useApp } from "../app";
 import { Icon } from "../icons";
 import { forgetAll } from "../outbox";
@@ -53,6 +54,7 @@ export function SettingsScreen() {
         <Link className="button wide" href="/daily"><Icon name="clock" />{say("daily")}</Link>
         <Link className="button wide" href="/howto">{say("howto")}</Link>
         <a className="button wide" href="/api/export" download>{say("export")}</a>
+        <MonthGuide />
         <button className="button wide" disabled={busy} onClick={() => leave(api.logout)}>{say("sign_out")}</button>
         {!erasing ? <button className="plain danger" onClick={() => setErasing(true)}>{say("erase")}</button> : (
           <div className="note bad">
@@ -64,6 +66,27 @@ export function SettingsScreen() {
         )}
       </div>
     </Page>
+  );
+}
+
+/** How to get a one-page summary of a month from Sarvam Cowork. Galla only gives the file and the instructions. */
+function MonthGuide() {
+  const { say } = useApp();
+  const [copied, setCopied] = useState(false);
+  return (
+    <details className="helper">
+      <summary>{say("month")}</summary>
+      <p className="small">{say("month_help")}</p>
+      <p className="note warn">{say("month_private")}</p>
+      <ol className="steps">
+        <li>{say("month_file")}</li>
+        <li>{say("month_agent")}
+          <textarea readOnly rows={4} lang="en" aria-label={say("month_steps")} value={instructions} onFocus={(e) => e.target.select()} />
+          <button type="button" className="chip" onClick={() => void navigator.clipboard.writeText(instructions).then(() => setCopied(true))}>{copied ? <span role="status">{say("copied")}</span> : say("copy")}</button></li>
+        <li>{say("month_attach")}</li>
+      </ol>
+      <p className="small">{say("month_check")}</p>
+    </details>
   );
 }
 

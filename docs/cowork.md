@@ -1,4 +1,38 @@
-# Connect Galla to Sarvam Cowork
+# Galla and Sarvam Cowork
+
+Galla uses Cowork in two separate ways.
+
+| Part | Where it stands |
+|---|---|
+| **Galla hisaab**: one page for the accountant or bank | Run on 27 December 2026, with demo data |
+| **Email bills**: a bill in your email becomes a card | Connected, waiting for Sarvam's review. Not run yet |
+
+## Galla hisaab: one page for the accountant or bank
+
+A Cowork agent reads the khata file and makes a one-page summary of a month. It needs no connection to Galla, only
+the file.
+
+1. In Galla, open Settings and tap **Khata download karein**. You get `galla-khata.csv`.
+2. In Cowork, make a new agent. Paste in the instructions from [cowork/agent.md](../cowork/agent.md). The same text has
+   a copy button in Settings, under **Mahine ka hisaab, Cowork se**.
+3. Attach the file and write the name of the month.
+4. Check the page yourself before you give it to anyone.
+
+**The file has your customers' names and what they owe. When you attach it, it goes to Sarvam.** Galla does not send it.
+
+We ran it on [the demo shop's file](../cowork/sample/galla-khata.csv). The first run missed the daily sales. We
+fixed the instructions, and it then gave these totals for December 2026:
+
+| Money in | Money out | Left | Udhaar given | Owed to the shop | Shop owes |
+|---|---|---|---|---|---|
+| ₹16,000 | ₹1,050 | ₹14,950 | ₹4,840 | ₹5,140 | ₹18,000 |
+
+`tests/test_cowork_sample.py` works out the same six totals with Galla's own rules. It checks our maths and the file. It
+does not run Cowork, so a later run could still go wrong. That is why step 4 is there.
+
+Not tried: a real shop's khata, and a file with a corrected entry in it.
+
+# Email bills
 
 Cowork can read your email. Galla can turn a bill or EMI message into a card. Connected, a bill in your email
 becomes a card in Galla, and you say haan or nahi to it in the app.

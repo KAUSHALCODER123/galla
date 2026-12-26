@@ -1,5 +1,6 @@
 // Entries, bills and the khata as a shopkeeper uses them, on a phone-size screen. scripts/walk.mjs runs it with the mock.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
 
 export async function mobileFlow(browser, url) {
@@ -63,4 +64,14 @@ export async function mobileFlow(browser, url) {
   await at("main > button.wide").click();
   await page.locator(".said").nth(1).waitFor();
   assert.equal(await page.locator(".card").count(), 0);
+
+  // The month guide copies the same instructions that are in the repo.
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: url });
+  await page.goto(`${url}/settings`);
+  const guide = page.locator("details", { has: page.locator(".steps") });
+  await guide.locator("summary").click();
+  await guide.locator("button").click();
+  const plain = (text) => text.replaceAll("\r", "");
+  await page.waitForFunction(() => document.querySelector(".steps [role=status]"));
+  assert.equal(plain(await page.evaluate(() => navigator.clipboard.readText())), plain(readFileSync("cowork/agent.md", "utf8")));
 }
