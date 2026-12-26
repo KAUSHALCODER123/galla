@@ -36,9 +36,9 @@ export function DayScreen() {
 
   const send = (what: Note) => void work.run(async () => {
     try {
-      const { reply } = await deliver(what);
+      const { reply, cards } = await deliver(what);
       if (reply) void sayAloud(reply, me.language);
-      go("/", { state: { said: reply } }); // the cards wait there
+      go("/", { replace: true, state: { said: reply, first: cards.map((c) => c.id) } }); // the cards wait there
     } catch (error) {
       if (!canWait(error)) throw error;
       await keep(what); // five minutes of talking must not be lost; home sends it when the network is back

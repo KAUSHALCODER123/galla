@@ -25,7 +25,7 @@ export function useLoad<T>(load: () => Promise<T>) {
     }
   }, []);
   useEffect(() => void reload(), [reload]);
-  return { data, error, reload };
+  return { data, error, reload, setData };
 }
 
 /** Runs one action at a time, so a double tap does nothing, and keeps its error for the screen. */

@@ -6,11 +6,12 @@ import { Icon } from "./icons";
 import { Problem, useAction } from "./ui";
 import { sayAloud } from "./voice";
 
-type Props = { card: Card; aloud: boolean; missed: boolean; onChange: (card: Card) => void; onClosed: (said: Spoken | null, person?: string | null) => void; onStale: () => void };
+type Props = { card: Card; aloud: boolean; missed: boolean; pending?: boolean; onChange: (card: Card) => void; onClosed: (said: Spoken | null, person?: string | null) => void; onStale: () => void };
 
-export function ConfirmCard({ card, aloud, missed, onChange, onClosed, onStale }: Props) {
+export function ConfirmCard({ card, aloud, missed, pending, onChange, onClosed, onStale }: Props) {
   const { say, money, me } = useApp();
-  const { busy, error, run } = useAction();
+  const { busy: acting, error, run } = useAction();
+  const busy = acting || !!pending;
   const [lost, setLost] = useState(false);
 
   const act = (action: () => Promise<void>) => run(async () => {
