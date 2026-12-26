@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from galla.core.dates import When, parse_date
 from galla.core.entries import EntryType, Pot
 from galla.core.script import keys
+from galla.evening import nothing_more
 from galla.understand.heard import Heard, HeardEntry, HeardQuestion, HeardStock, Intent, QuestionKind, StockType
 from galla.understand.lines import DueLine, EntryLine, Line, StockLine, to_drafts
 from galla.understand.rules import understand, without_slip
@@ -183,6 +184,7 @@ def _model(words: str, kind: EntryType, party: str | None, rupees: int | None, *
     ("PhonePe पर सुनीता के 250 आए", E.PAYMENT_RECEIVED, "सुनीता", 250, E.PAYMENT_RECEIVED, "Sunita"),
     ("Paid Gupta Ji,1000 BY UPI", E.SUPPLIER_PAID, "Gupta Ji", 1000, E.SUPPLIER_PAID, "Gupta Traders"),
     ("Sunita के घर 420 का राशन पहुँचा दिया, पैसे बाद में देगी", E.CREDIT_SALE, "Sunita", 420, E.CREDIT_SALE, "Sunita"),
+    ("Sunita के घर 420 का राशन पहुँचा दिया", E.CREDIT_SALE, "Sunita के घर", 420, E.CREDIT_SALE, "Sunita"),
     ("गुप्तांचे 4000 देऊन टाकले", E.SUPPLIER_PAID, "गुप्तांचे", 4000, E.SUPPLIER_PAID, "Gupta Traders"),
 ])
 def test_the_fourth_set(words: str, model: EntryType, party: str | None, rupees: int, kind: EntryType, name: str | None) -> None:
@@ -207,7 +209,7 @@ def test_spoiled_goods_are_not_a_return() -> None:
     words = "दही खट्टा हो गया, फेंकना पड़ा"
     [draft] = to_drafts(Heard(intent=Intent.RECORD, entries=[HeardEntry(type=E.SUPPLIER_RETURN, source_words=words)]), words, NOW)
     [line] = draft.lines
-    assert isinstance(line, StockLine) and line.type is StockType.EXPIRED and keys(line.item) == ["dahi"]
+    assert isinstance(line, StockLine) and line.type is StockType.EXPIRED and line.item == "दही"
 
 
 def test_no_payment_is_not_a_promise() -> None:
@@ -218,7 +220,16 @@ def test_no_payment_is_not_a_promise() -> None:
 
 @pytest.mark.parametrize("words, asks", [
     ("Ramesh-ला ₹400-चा माल उधार दिला", False), ("Ramesh-ला ₹400-चा माल, ₹50 उधार दिला", True),
+    ("Ramesh को 1 dozen अंडे दिए, ₹84 बाकी", False),
 ])
 def test_the_only_amount_in_the_sentence_is_used_when_the_model_left_it_out(words: str, asks: bool) -> None:
     _, question = _model(words, E.CREDIT_SALE, "Ramesh", None)
     assert bool(question and question.id == "amount") is asks
+
+
+@pytest.mark.parametrize("words, over", [
+    ("नहीं, सब ठीक है", True), ("Nahi, sab theek hai", True), ("bas, itna hi", True),
+    ("Maggi khatam ho gayi", False), ("sab theek hai", False),
+])
+def test_all_is_well_means_nothing_more(words: str, over: bool) -> None:
+    assert nothing_more(words) is over

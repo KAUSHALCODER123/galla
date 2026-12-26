@@ -43,7 +43,9 @@ _BUSY = {key(w) for w in "baad customer grahak busy ruko later".split()}
 _DONT_KNOW = {key(w) for w in "pata nahi gina baad".split()}
 # "Nahi, bas", "bas itna hi", "aur kuch nahi": nothing more to write.
 _ENOUGH = {key(w) for w in "bas nahi nahin na nai nothing".split()}
-_WITH_ENOUGH = _ENOUGH | {key(w) for w in "aur kuch itna itni hi abhi aaj ke liye ji bhai ho gaya hai else . , !".split()}
+_WITH_ENOUGH = _ENOUGH | {
+    key(w) for w in "sab theek sahi aur kuch itna itni hi abhi aaj ke liye ji bhai ho gaya hai else . , !".split()
+}
 _DISTRESS_WORDS = {key(w) for w in "suicide khudkushi aatmahatya".split()}
 _DISTRESS_PHRASES = ("mar jaunga", "mar jaungi", "marna chahta", "marna chahti", "jina nahi",
                      "khatam kar lunga", "khatam kar lungi")

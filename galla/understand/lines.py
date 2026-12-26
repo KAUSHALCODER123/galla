@@ -112,7 +112,6 @@ class Draft(BaseModel):
 
 
 _NOT = {key(w) for w in "nahi nahin nai na nako".split()}
-_AMOUNTS = re.compile(r"₹?\d[\d,]*")
 _DONT = key("mat")
 _PERIOD = {key(w) for w in "mahine mahina hafte hafta month week is ka ke ki".split()}
 _AFTER_A_NAME = {key(w) for w in "ko ne se".split()}
@@ -130,8 +129,8 @@ def _spoken_name(text: str | None, transcript: str) -> str | None:
     while len(words) > 1 and key(words[-1]) in _AFTER_A_NAME:  # the model copied "Mohan ko"
         words.pop()
     said = [key(w) for w in words]
-    if len(words) > 2 and said[-1] in rules.SENT_BY and said[-2] in rules.OF:
-        words = words[:-2]  # "Gupta ji ka aadmi" came for Gupta ji
+    if len(words) > 2 and said[-1] in rules.SENT_BY | rules.HOME and said[-2] in rules.OF:
+        words = words[:-2]  # "Gupta ji ka aadmi" came for Gupta ji, and "Sunita ke ghar" is Sunita
     if not (name := without_ending(" ".join(words))):
         return None
     said = keys(transcript)
@@ -193,6 +192,11 @@ def _line(heard: HeardEntry, transcript: str) -> Line:
     )
 
 
+def _one_amount(words: str) -> bool:
+    """ "1 dozen ande diye, ₹84 baaki" has one amount. So has "400 diye"."""
+    return len(re.findall(r"₹\s?\d[\d,]*", words) or re.findall(r"\d[\d,]*", words)) == 1
+
+
 def _not_paid(line: Line) -> bool:
     if isinstance(line, DueLine) and line.amount_text is None:
         clause = rules.Clause(line.source_words)
@@ -230,7 +234,7 @@ def _what_we_heard(line: EntryLine) -> None:
     if line.type in (EntryType.OWNER_ADDED, EntryType.TRANSFER) and one == EntryType.SUPPLIER_PAID and ours[0].party_text:
         line.type = EntryType.SUPPLIER_PAID  # "Gupta ji ke khate mein 2000 online daale" is not the owner's own money
         line.party = line.party or PartyRef(text=rules.as_said(ours[0].party_text.split(), line.source_words))
-    if line.amount_text is None and line.model_rupees is None and len(_AMOUNTS.findall(line.source_words)) == 1:
+    if line.amount_text is None and line.model_rupees is None and _one_amount(line.source_words):
         line.amount_text, line.model_rupees = ours[0].amount_text, ours[0].amount_rupees  # one number, written with its ₹
     if not line.happened_text and not line.due_text:
         line.happened_text, line.due_text = _day(ours[0].happened_text), ours[0].due_text
@@ -275,7 +279,8 @@ def to_drafts(heard: Heard, transcript: str, spoken_at: datetime) -> list[Draft]
     if entries and all(e.party_text is None and e.amount_text is None for e in entries) and not heard.stock:
         ours = rules.understand(transcript)  # "dahi khatta ho gaya" is about goods, and nobody and no money was named
         if ours.stock and not ours.entries:
-            entries, heard = [], heard.model_copy(update={"stock": ours.stock})
+            named = [s.model_copy(update={"item_text": rules.as_said(s.item_text.split(), transcript)}) for s in ours.stock]
+            entries, heard = [], heard.model_copy(update={"stock": named})
     for item in entries:
         line = _line(item, transcript)
         if _not_paid(line):
