@@ -46,7 +46,7 @@ _YESTERDAY = _words("kaal yesterday")
 _TWO_DAYS = _words("parson parso parva")
 _WEEKDAYS = [
     _words("somvar monday"), _words("mangalvar mangal tuesday"), _words("budhvar budh wednesday"),
-    _words("guruvar brihaspativar veervar thursday"), _words("shukravar shukra jumma friday"),
+    _words("guruvar brihaspativar brihasptivar veervar thursday"), _words("shukravar shukrvar shukra shukr jumma jume friday"),
     _words("shanivar shani saturday"), _words("ravivar itvar sunday"),
 ]
 _MONTHS = [

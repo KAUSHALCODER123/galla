@@ -16,7 +16,7 @@ from ..core.phrase import Phrase, Rupees, phrase
 from ..core.reply import Reply, read_reply
 from ..core.script import keys
 from .lines import CountLine, DueLine, EntryLine, Line, PartyRef, StockLine
-from .rules import CASH, CREDIT, GAVE, KO, NE, SE, TOOK, Clause
+from .rules import CASH, CREDIT, GAVE, KO, MONTHLY, NE, SE, TOOK, Clause
 
 E = EntryType
 JUST_COUNTED = timedelta(minutes=10)
@@ -282,6 +282,22 @@ def _in_count(line: EntryLine, facts: Facts) -> Question | None:
 # --- all together ---------------------------------------------------------------------------
 
 
+_HELPERS = frozenset(keys("wala wale vala"))
+
+
+def _monthly_bill(line: EntryLine, facts: Facts) -> bool:
+    """ "Doodh wale ko 600 diye mahine ke": a monthly bill, unless they are already in the khata."""
+    if line.party is None or line.party.id or line.party.is_new or line.type_checked:
+        return False
+    if line.type not in (None, E.SUPPLIER_PAID, E.CASH_LENT, E.LOAN_REPAID):
+        return False
+    clause = Clause(line.source_words)
+    if not (clause.has(MONTHLY) and clause.has(KO) and clause.has(GAVE)) or not _HELPERS & set(keys(line.party.text)):
+        return False
+    match = find(line.party.text, [Known(p.id, p.name) for p in facts.people])
+    return not match.same and not match.close
+
+
 def _settle_entry(line: EntryLine, facts: Facts) -> Question | None:
     if line.type is E.WRITE_OFF:
         if question := _party(line, facts):
@@ -302,6 +318,8 @@ def _settle_entry(line: EntryLine, facts: Facts) -> Question | None:
 
     if question := _amount(line):
         return question
+    if _monthly_bill(line, facts):
+        line.type, line.party, line.type_checked = E.EXPENSE, None, True
     needs_party = line.type in NEEDS_PARTY or (line.type is None and line.party is not None)
     if needs_party and (question := _party(line, facts)):
         return question

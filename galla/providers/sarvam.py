@@ -40,7 +40,8 @@ written in a person's khata ("Mohan ke khate mein 90 likh do", "Mohan ke naam 90
 cash_lent: cash given on udhaar, or an advance to staff.
 payment_received: someone gave the shop money they owed ("Mohan 300 de gaya"). daily_sales: the day's cash and UPI sales.
 loan_taken: the shop borrowed money. loan_repaid: the shop paid back a loan. interest_paid: byaaj.
-purchase_credit: stock bought on udhaar. purchase_cash: stock bought and paid for
+purchase_credit: stock bought on udhaar, also goods a supplier or their man unloaded or left at the shop
+("Verma ji ka aadmi 900 ka maal chhod gaya, paise baad mein"). purchase_cash: stock bought and paid for
 ("Verma ji se 900 ka maal liya, paise de diye").
 supplier_paid: the shop paid a supplier ("Verma ji ka 900 chuka diya"). expense: rent, electricity, salary and so on.
 owner_took: money taken for home. owner_added: the owner put in their own money.
@@ -59,6 +60,7 @@ A cash or UPI word sets money_pot. Weights, pack sizes and phone numbers are not
 
 stock: arrived, ran_out, running_low, asked_for, expired, still_there. order is true when it should
 be bought again: ran_out, running_low, or they say to order it.
+They opened the last box or packet: running_low, not ran_out.
 A customer wanted something the shop doesn't have: asked_for, not ran_out.
 question.kind: balance, who_to_pay, who_to_ask, top_debtor, total_udhaar, spent, cash, last_arrival,
 money_went ("paisa kahan gaya"), or unsupported.
@@ -102,6 +104,15 @@ _TURNS = [{"role": "system", "content": f"{PROMPT}\nShape: {json.dumps(Heard.mod
 for _said, _heard in EXAMPLES:
     _TURNS += [{"role": "user", "content": _said}, {"role": "assistant", "content": json.dumps(_heard, ensure_ascii=False)}]
 
+
+
+# Shop brands Saaras spells wrong without a hint ("Surge Excel"). They fill the places the shop's own names leave.
+BRANDS = ["Surf Excel", "Parle-G", "Clinic Plus", "Tata Salt", "Good Day", "Aashirvaad", "Britannia",
+          "Kurkure", "Dettol", "Colgate"]
+
+
+def _hints(names: list[str]) -> str:
+    return json.dumps([n[:64] for n in [*names, *BRANDS][:50]], ensure_ascii=False)
 
 
 def _field(meaning: str, **more: Any) -> dict[str, Any]:
@@ -194,7 +205,7 @@ class Sarvam:
             data={
                 "model": "saaras:v4",
                 "mode": "codemix",
-                "keyterms": json.dumps([n[:64] for n in names[:50]], ensure_ascii=False),
+                "keyterms": _hints(names),
                 **({"language_code": language} if language else {}),
             },
             timeout=HEARING,

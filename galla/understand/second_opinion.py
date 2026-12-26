@@ -40,5 +40,7 @@ def check_with_prism(line: EntryLine, movement: str, probability: float, *, agre
     """An unsure Prism raises a question only when the model and our rules don't already agree."""
     if line.type is None or (agreed and probability < MIN_CONFIDENCE):
         return
+    if agreed and rules.goods_were_left(line.source_words):
+        return  # Prism takes "maal utra" and "saman chhod gaya" for goods that left the shop, 3 times out of 3
     if probability < MIN_CONFIDENCE or MOVEMENTS[movement][0] != SHAPES[line.type]:
         line.type, line.type_checked = None, False

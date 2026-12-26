@@ -5,11 +5,11 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from ..core.entries import EntryType, Pot
+from ..core.entries import NEEDS_PARTY, EntryType, Pot
 from ..core.native import number_alone, without_ending
 from ..core.script import key, keys
 from . import rules
-from .heard import Heard, HeardEntry, StockType
+from .heard import Heard, HeardEntry, Intent, StockType
 
 
 class PartyRef(BaseModel):
@@ -33,6 +33,7 @@ class EntryLine(BaseModel):
     amount_choices: list[int] = []  # a bill with two totals, in paise
     pot: Pot = Pot.CASH
     pot_said: bool = False
+    cheque: bool = False
     refunded: bool = False
     positive: bool | None = None
     due_text: str | None = None
@@ -165,16 +166,23 @@ def _line(heard: HeardEntry, transcript: str) -> Line:
             source_words=words,
         )
     kind = None if heard.type == "unclear" else EntryType(heard.type)
-    if kind in (EntryType.CUSTOMER_RETURN, EntryType.SUPPLIER_RETURN) and not rules.Clause(words).names_goods():
-        kind = None if rules.Clause(words).has(rules.CASH, rules.BANK) else kind  # "returned 300 in cash"
+    said = rules.Clause(words)
+    if (
+        kind in (EntryType.CUSTOMER_RETURN, EntryType.SUPPLIER_RETURN)
+        and not said.names_goods() and said.has(rules.CASH, rules.BANK)
+    ):  # "returned 300 in cash"
+        ours = [e.type for e in rules.understand(words).entries]
+        kind = EntryType.PAYMENT_RECEIVED if ours == [EntryType.PAYMENT_RECEIVED] else None
     side = {"they_owe_shop": True, "to_bank": True, "shop_owes_them": False, "to_cash": False}
+    cheque = said.by_cheque()  # money in the bank one day, never in the cash box
     return EntryLine(
         type=kind,
         party=party,
         amount_text=amount_text,
         model_rupees=heard.amount_rupees,
-        pot=Pot.BANK if heard.money_pot == "bank" else Pot.CASH,
-        pot_said=heard.money_pot != "unknown",
+        pot=Pot.BANK if cheque or heard.money_pot == "bank" else Pot.CASH,
+        pot_said=cheque or heard.money_pot != "unknown",
+        cheque=cheque,
         refunded=heard.refunded,
         positive=side.get(heard.side),
         due_text=heard.due_text,
@@ -192,21 +200,60 @@ def _not_paid(line: Line) -> bool:
 
 
 def _what_we_heard(line: EntryLine) -> None:
-    """Puts back what a model sometimes leaves out: the day, and that "bank se nikale" went to the cash box."""
+    """Puts back what a model sometimes leaves out: the day, and that "bank se nikale" went to the cash box.
+
+    Also two kinds that one phrase settles. The card still shows it, and still needs its yes.
+    """
     ours = rules.understand(line.source_words).entries
     if len(ours) != 1:
         return
     if ours[0].type == EntryType.TRANSFER and line.type is not EntryType.TRANSFER and line.party is None:
         line.type, line.positive = EntryType.TRANSFER, ours[0].side == "to_bank"
+    said, one = rules.Clause(line.source_words), ours[0].type
+    if one == EntryType.DISCOUNT_GIVEN and line.type in (EntryType.WRITE_OFF, EntryType.PAYMENT_RECEIVED, EntryType.CASH_LENT):
+        line.type = EntryType.DISCOUNT_GIVEN  # "100 chhod diye"
+    if one == EntryType.PURCHASE_CASH and line.type is EntryType.PURCHASE_CREDIT and (
+        said.has(rules.PAISA) and said.has(rules.GAVE)
+    ):
+        line.type = EntryType.PURCHASE_CASH  # "maal liya, paise de diye"
     if not line.happened_text and not line.due_text:
         line.happened_text, line.due_text = _day(ours[0].happened_text), ours[0].due_text
+
+
+def _one_thing(heard: Heard, transcript: str) -> list[HeardEntry]:
+    """What to write when the model made too much, or nothing, of a sentence our own rules read as one entry.
+
+    "2000 ka maal liya, paise de diye" is one purchase, not a purchase and a payment. "310 likh loon?" asks to
+    write, not for an answer. The card still needs its yes.
+    """
+    ours = rules.understand(transcript)
+    if len(ours.entries) != 1 or ours.question or not isinstance(one := ours.entries[0].type, EntryType):
+        return heard.entries
+    rupees = ours.entries[0].amount_rupees
+    if rupees is None:
+        return heard.entries
+    if not heard.entries:
+        nothing_else = heard.intent is Intent.QUESTION and not heard.stock
+        return ours.entries if nothing_else and one in NEEDS_PARTY and ours.entries[0].party_text else heard.entries
+    people = {tuple(keys(e.party_text)) for e in heard.entries if e.party_text}
+    if len(heard.entries) > 1 and len(people) <= 1 and {e.amount_rupees for e in heard.entries} <= {None, rupees}:
+        return ours.entries
+    return heard.entries
+
+
+def _item(text: str) -> str:
+    """ "Surf Excel ka packet" is Surf Excel."""
+    words = text.split()
+    while len(words) > 1 and key(words[-1]) in rules.KG | rules.OF:
+        words.pop()
+    return " ".join(words)
 
 
 def to_drafts(heard: Heard, transcript: str, spoken_at: datetime) -> list[Draft]:
     """One card per thing that happened. A part-paid sale stays on one card."""
     drafts: list[Draft] = []
     last: EntryLine | None = None
-    for item in heard.entries:
+    for item in _one_thing(heard, transcript):
         line = _line(item, transcript)
         if _not_paid(line):
             continue
@@ -230,8 +277,10 @@ def to_drafts(heard: Heard, transcript: str, spoken_at: datetime) -> list[Draft]
         if signal.type in (StockType.STILL_THERE, StockType.ARRIVED) and set(keys(signal.item_text)) <= sold:
             continue  # the goods that were just sold on udhaar
         if signal.item_text.strip():
+            opened = len(heard.stock) == 1 and rules.last_one_opened(transcript)  # the last box is open: not finished yet
             stock = StockLine(
-                type=signal.type, item=signal.item_text.strip(), quantity=signal.quantity_text, order=signal.order
+                type=StockType.RUNNING_LOW if opened else signal.type, item=_item(signal.item_text),
+                quantity=signal.quantity_text, order=signal.order or opened,
             )
             drafts.append(Draft(lines=[stock], spoken_at=spoken_at))
     return drafts

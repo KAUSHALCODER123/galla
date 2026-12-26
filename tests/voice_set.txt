@@ -111,7 +111,7 @@ hi | Paid the electricity bill, eleven hundred rupees | expense - 1100
 hi | सुनीता बोल रही थी कि कल दो हज़ार दे देगी | due_receive Sunita 2000 due=2026-12-24
 hi | गुप्ता जी का आदमी छह हज़ार का सामान छोड़ गया, पेमेंट बाद में | purchase_credit Gupta 6000
 hi | चावल बस दो किलो बचे हैं | running_low चावल
-hi | किसी ने आज शैम्पू के पाउच माँगे, हमारे पास थे नहीं | asked_for शैम्पू
+hi | किसी ने आज शैम्पू के पाउच माँगे, हमारे पास थे नहीं | asked_for शैम्पू shampoo
 hi | इमरान पर कुल कितना बकाया है? | say 640
 hi | अभी गल्ले में गिनकर देखा, सात हज़ार दो सौ पचास निकले | count 7250
 hi | हाँ भाई, आता हूँ, दो मिनट रुको | nothing
@@ -120,28 +120,54 @@ hi | बैंक से पाँच हज़ार निकालकर ग�
 mr | इमरानने आज नऊशे रुपये दिले | payment_received Imran 900
 mr | कविताला एकशे ऐंशी रुपयांचा किराणा उधारीवर दिला | credit_sale Kavita 180
 mr | लाईट बिल तेराशे रुपये भरलं | expense - 1300
-# The third set, written after those fixes and run once. Nothing in Galla was changed because of them.
-hi+ | रमेश के यहाँ नौ सौ का राशन भिजवाया, उधार में | credit_sale Ramesh 900
-hi+ | सुनीता मैडम पंद्रह सौ का चेक दे गईं | payment_received Sunita 1500
-hi+ | इमरान ने गूगल पे पर दो सौ चालीस डाल दिए | payment_received Imran 240 bank
-hi+ | कविता को एक दर्जन अंडे दिए, चौरासी रुपये बाकी | credit_sale Kavita 84
-hi+ | गुप्ता जी को पुराने बिल के तीन हज़ार दो सौ थमा दिए | supplier_paid Gupta 3200
-hi+ | सुरेश को ब्याज के साढ़े तीन सौ पकड़ा दिए | interest_paid - 350
-hi+ | दुकान की सफाई वाली को पाँच सौ दिए | expense - 500
-hi+ | तराजू की मरम्मत पर एक सौ अस्सी खर्च | expense - 180
-hi+ | बेटे की ट्यूशन के लिए गल्ले से बारह सौ निकाले | owner_took - 1200
-hi+ | रमेश तीन सौ पचहत्तर का सौदा ले गया है, सोमवार तक देगा | credit_sale Ramesh 375 due=2026-12-28
-hi+ | Suresh gave me five thousand as a loan | loan_taken Suresh 5000
-hi+ | Rent paid, three thousand five hundred | expense - 3500
-hi+ | गुप्ता जी को शुक्रवार तक चार हज़ार पहुँचाने हैं | due_pay Gupta 4000 due=2026-12-25
-hi+ | गुप्ता जी के यहाँ से सात हज़ार का माल उतरा, हिसाब बाद में होगा | purchase_credit Gupta 7000
-hi+ | साबुन की आखिरी पेटी खुल गई | running_low साबुन
-hi+ | दो ग्राहक पूछ रहे थे कि डायपर रखते हो क्या | asked_for डायपर
-hi+ | रमेश पर कितना चढ़ा हुआ है? | say 2,500
-hi+ | कैश गिना, पाँच हज़ार नौ सौ है | count 5900
-hi+ | आज तो बारिश ने धंधा चौपट कर दिया | nothing
-hi+ | कविता को चार सौ का, सॉरी, तीन सौ का सामान उधार दिया | credit_sale Kavita 300
-hi+ | गल्ले के तीन हज़ार बैंक में जमा करा दिए | to_bank 3000
-mr+ | सुनीताकडून आठशे रुपये मिळाले | payment_received Sunita 800
-mr+ | रमेशने सहाशे रुपयांचं सामान उधार नेलं | credit_sale Ramesh 600
-mr+ | गुप्तांचे चार हजार रुपये देऊन टाकले | supplier_paid Gupta 4000
+# The third set, written after those fixes. 16 were right, twice. Galla was then taught from these too.
+# Two wants were corrected afterwards: a cheque goes to the bank, and "shampoo" is also right in English letters.
+hi | रमेश के यहाँ नौ सौ का राशन भिजवाया, उधार में | credit_sale Ramesh 900
+hi | सुनीता मैडम पंद्रह सौ का चेक दे गईं | payment_received Sunita 1500 bank
+hi | इमरान ने गूगल पे पर दो सौ चालीस डाल दिए | payment_received Imran 240 bank
+hi | कविता को एक दर्जन अंडे दिए, चौरासी रुपये बाकी | credit_sale Kavita 84
+hi | गुप्ता जी को पुराने बिल के तीन हज़ार दो सौ थमा दिए | supplier_paid Gupta 3200
+hi | सुरेश को ब्याज के साढ़े तीन सौ पकड़ा दिए | interest_paid - 350
+hi | दुकान की सफाई वाली को पाँच सौ दिए | expense - 500
+hi | तराजू की मरम्मत पर एक सौ अस्सी खर्च | expense - 180
+hi | बेटे की ट्यूशन के लिए गल्ले से बारह सौ निकाले | owner_took - 1200
+hi | रमेश तीन सौ पचहत्तर का सौदा ले गया है, सोमवार तक देगा | credit_sale Ramesh 375 due=2026-12-28
+hi | Suresh gave me five thousand as a loan | loan_taken Suresh 5000
+hi | Rent paid, three thousand five hundred | expense - 3500
+hi | गुप्ता जी को शुक्रवार तक चार हज़ार पहुँचाने हैं | due_pay Gupta 4000 due=2026-12-25
+hi | गुप्ता जी के यहाँ से सात हज़ार का माल उतरा, हिसाब बाद में होगा | purchase_credit Gupta 7000
+hi | साबुन की आखिरी पेटी खुल गई | running_low साबुन
+hi | दो ग्राहक पूछ रहे थे कि डायपर रखते हो क्या | asked_for डायपर diaper
+hi | रमेश पर कितना चढ़ा हुआ है? | say 2,500
+hi | कैश गिना, पाँच हज़ार नौ सौ है | count 5900
+hi | आज तो बारिश ने धंधा चौपट कर दिया | nothing
+hi | कविता को चार सौ का, सॉरी, तीन सौ का सामान उधार दिया | credit_sale Kavita 300
+hi | गल्ले के तीन हज़ार बैंक में जमा करा दिए | to_bank 3000
+mr | सुनीताकडून आठशे रुपये मिळाले | payment_received Sunita 800
+mr | रमेशने सहाशे रुपयांचं सामान उधार नेलं | credit_sale Ramesh 600
+mr | गुप्तांचे चार हजार रुपये देऊन टाकले | supplier_paid Gupta 4000
+# The fourth set, written after those fixes and scored before anything in Galla was changed for them.
+hi+ | सुनीता के घर चार सौ बीस का राशन पहुँचा दिया, पैसे बाद में देगी | credit_sale Sunita 420
+hi+ | इमरान ने उधार में से तीन सौ चुकता किए | payment_received Imran 300
+hi+ | रमेश पूरा हिसाब साफ कर गया, ढाई हज़ार दिए | payment_received Ramesh 2500
+hi+ | गुप्ता जी का लड़का चार हज़ार ले गया पुराने हिसाब के | supplier_paid Gupta 4000
+hi+ | पानी वाले को तीन सौ दे दिए | expense - 300
+hi+ | सुरेश का एक हज़ार लौटा दिया | loan_repaid Suresh 1000
+hi+ | गुप्ता जी के खाते में दो हज़ार ऑनलाइन डाल दिए | supplier_paid Gupta 2000 bank
+hi+ | माचिस के पैकेट खत्म होने वाले हैं | running_low माचिस
+hi+ | कोलगेट बस एक पीस बचा है | running_low Colgate कोलगेट
+hi+ | दही खट्टा हो गया, फेंकना पड़ा | expired दही
+hi+ | घर की गैस के लिए ग्यारह सौ गल्ले से उठाए | owner_took - 1100
+hi+ | मज़दूर को ढाई सौ दिए सामान उतारने के | expense - 250
+hi+ | सुनीता अगले मंगलवार को आठ सौ देगी | ask due
+hi+ | कल दुकान बंद थी | nothing
+hi+ | इमरान को दो सौ का रिचार्ज कर दिया उधार में | credit_sale Imran 200
+hi+ | फोनपे पर सुनीता के ढाई सौ आए | payment_received Sunita 250 bank
+hi+ | गुप्ता जी के यहाँ से अठारह सौ का तेल लिया, नकद दिया | purchase_cash - 1800
+hi+ | सुनीता ने तीन सौ का आटा वापस कर दिया, उसके हिसाब से काट दो | customer_return Sunita 300
+hi+ | गुप्ता जी का कितना देना बाकी है? | say 8,000
+hi+ | Gave Imran goods worth six hundred on credit | credit_sale Imran 600
+hi+ | Paid Gupta ji one thousand by UPI | supplier_paid Gupta 1000 bank
+mr+ | कविताला अडीचशे रुपयांचा किराणा उधार दिला | credit_sale Kavita 250
+mr+ | दुकानाचं वीज बिल बाराशे भरलं | expense - 1200
+mr+ | साबण संपत आला आहे | running_low साबण

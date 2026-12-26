@@ -124,12 +124,13 @@ class ShopStore:
         ) == 1
 
     def recent_names(self) -> list[str]:
+        """Hints for speech recognition. One-word items are left out: with "Oats" in the list, "diaper" was heard as Oats."""
         rows = self._all(
             """SELECT p.name, max(e.created_at) AS last FROM parties p
                LEFT JOIN entries e ON e.shop_id = p.shop_id AND e.party_id = p.id
                WHERE p.shop_id = %(shop)s GROUP BY p.id ORDER BY last DESC NULLS LAST LIMIT 40"""
         )
-        items = self._all("SELECT name FROM items WHERE shop_id = %(shop)s ORDER BY name LIMIT 10")
+        items = self._all("SELECT name FROM items WHERE shop_id = %(shop)s AND name LIKE '%% %%' ORDER BY name LIMIT 5")
         return [r["name"] for r in (*rows, *items)]
 
     def payment_facts(self) -> dict[UUID, Row]:

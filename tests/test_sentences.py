@@ -303,8 +303,7 @@ def test_a_month_is_not_the_day_it_happened() -> None:
 def test_goods_are_not_returned_when_only_cash_was_named() -> None:
     line = _from_model("Sunita returned 300 in cash", type=E.CUSTOMER_RETURN, party_text="Sunita", amount_text="300",
                        amount_rupees=300)
-    question = settle(line, facts())
-    assert question and question.id == "type"
+    assert settle(line, facts()) is None and isinstance(line, EntryLine) and line.type is E.PAYMENT_RECEIVED
 
 
 def test_goods_that_were_sold_make_no_second_card() -> None:

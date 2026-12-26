@@ -153,6 +153,7 @@ MESSAGES: dict[str, tuple[str, str, str]] = {
     "warn_old_due": ("Is bill ki last date nikal chuki hai.", "इस बिल की आख़िरी तारीख़ निकल चुकी है।", "The last date on this bill has passed."),
     "warn_twice": ("Yahi entry abhi likhi thi. Phir se likhni hai?", "यही एंट्री अभी लिखी थी। फिर से लिखनी है?", "You wrote this same entry just now. Write it again?"),
     "warn_big": ("Badi rakam hai: {amount}. Dhyan se dekh lijiye.", "बड़ी रकम है: {amount}। ध्यान से देख लीजिए।", "That's a large amount: {amount}. Please check it."),
+    "warn_cheque": ("Cheque hai. Paisa bank mein aane par hi pakka maniye.", "चेक है। पैसा बैंक में आने पर ही पक्का मानिए।", "It's a cheque. Count on it only once the bank has the money."),
     "warn_sales": ("Sirf cash aur UPI bikri. Udhaar isme mat jodiye.", "सिर्फ कैश और UPI बिक्री। उधार इसमें मत जोड़िए।", "Cash and UPI sales only. Leave credit sales out."),
     # Balances
     "owes": ("Ab {name} ka {amount} baaki hai.", "अब {name} का {amount} बाकी है।", "{name} now owes you {amount}."),

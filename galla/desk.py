@@ -645,6 +645,7 @@ class Desk:
         return Reaction(words, Intent.RECORD, tuple(shown), reply)
 
     def _understand(self, words: str, spoken_at: datetime) -> tuple[Heard, list[Draft]]:
+        words = rules.without_slip(words)
         try:
             heard = self._provider.understand(words)
         except ProviderDown:
@@ -724,6 +725,8 @@ class Desk:
                         same = phrase("warn_money_said" if money else "warn_bill_said", name=person["name"],
                                       amount=Rupees(line.amount_paise))
                     found.append(same)
+                if line.cheque:
+                    found.append(phrase("warn_cheque"))
                 if line.type is E.DAILY_SALES:
                     found.append(phrase("warn_sales"))
         return tuple(found)
