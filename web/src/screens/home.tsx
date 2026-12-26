@@ -22,6 +22,7 @@ export function HomeScreen() {
   const [queue, setQueue] = useState<Note[]>([]);
   const [changed, setChanged] = useState<Card>();
   const [aloud, setAloud] = useState(false);
+  const [answered, setAnswered] = useState<string>(); // a card that was just closed, until the list loads again
   const { reload } = home;
 
   const flush = useCallback(async () => {
@@ -62,12 +63,13 @@ export function HomeScreen() {
   };
 
   // One card at a time. The mic answers it, and words that don't fit it are a new note.
-  const waitingCards = home.data?.open_cards ?? [];
+  const waitingCards = (home.data?.open_cards ?? []).filter((c) => c.id !== answered);
   const oldest = waitingCards[0];
   const card = changed && changed.id === oldest?.id && changed.version > oldest.version ? changed : oldest;
   const closed = (said: Spoken | null, person: string | null = null, spoken = aloud) => {
     setReply(said);
     setSavedFor(person);
+    setAnswered(card?.id);
     if (said && spoken) void sayAloud(said, me.language);
     void reload();
   };

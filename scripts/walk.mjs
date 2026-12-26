@@ -37,6 +37,15 @@ try {
     await page.locator("header button").first().click();
     await page.locator(".tiles").waitFor();
   }
+  // Opened with no network, the app says so, and goes on by itself when the network is back.
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.goto(url);
+  await page.locator(".tiles").waitFor();
+  await page.context().setOffline(true);
+  await page.reload();
+  await page.locator(".note.bad").waitFor();
+  await page.context().setOffline(false);
+  await page.locator(".tiles").waitFor();
   await page.goto(`${url}/report`);
   await open("/report");
   console.log(`${tiles.length + 2} screens opened`);

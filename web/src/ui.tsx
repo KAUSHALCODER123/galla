@@ -55,6 +55,11 @@ export function Loading() {
 }
 
 export function Failed({ text, again, onAgain }: { text: string; again: string; onAgain: () => void }) {
+  // Nobody should have to tap when the network comes back, and a kept note is only sent once the screen is open.
+  useEffect(() => {
+    window.addEventListener("online", onAgain);
+    return () => window.removeEventListener("online", onAgain);
+  });
   return <div className="note bad" role="alert"><p>{text}</p><button className="button" onClick={onAgain}>{again}</button></div>;
 }
 

@@ -2,6 +2,8 @@
 
 A voice helper for small Indian shopkeepers. (A galla is a shop's cash box.) They tell it what happened, and it tells them how much money they need tomorrow, how much they have, and who to ask first.
 
+**[Watch the demo, 89 seconds](https://galla-oht34plyjq-el.a.run.app/howto/demo.mp4)**. Filmed on the live app at phone size. The shop's data is made up and the shopkeeper's voice is computer-made. Four waits are cut, and each cut says so on the screen.
+
 **[How often is Galla right?](https://galla-oht34plyjq-el.a.run.app/report)** Our test report, with every failure.
 
 **Try it: https://galla-oht34plyjq-el.a.run.app** No login. Tap "Chalti dukaan dekhein" for a shop with made-up data. It opens on tomorrow's shortfall: ₹4,000 short, and who to ask.
