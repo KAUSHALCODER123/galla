@@ -4,7 +4,7 @@
 
 It is a voice helper for small Indian shopkeepers. (A galla is a shop's cash box.) They say what happened, check a card and say "haan".
 
-**[Watch the demo, 89 seconds](https://galla-oht34plyjq-el.a.run.app/howto/demo.mp4)**. Filmed on the live app at phone size. The shop's data is made up and the shopkeeper's voice is computer-made. Four waits are cut, and each cut says so on the screen.
+**[Watch the demo, 89 seconds](https://galla-oht34plyjq-el.a.run.app/howto/demo.mp4)**. Filmed on the live app at phone size. The shop's data is made up and all voices are computer-made. The first 7 seconds were filmed separately. Four waits are cut, and each cut says so on the screen.
 
 **[How often is Galla right?](https://galla-oht34plyjq-el.a.run.app/report)** Our test report, with every failure. In the last run it got 173 of 186 spoken sentences right, asked a question it did not need to ask 11 times, and showed 2 wrong cards. Nothing was saved without a yes. We had already fixed Galla on 162 of those sentences, so look at the 24 new, harder ones: 14 right, 8 needless questions, 2 wrong. The voices are computer-made.
 
