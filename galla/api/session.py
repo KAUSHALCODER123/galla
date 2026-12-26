@@ -1,7 +1,8 @@
 """Who is asking. Every shop route gets its shop from the session cookie and from nowhere else."""
 import threading
-from collections import defaultdict, deque
+from collections import OrderedDict, defaultdict, deque
 from collections.abc import Callable
+from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -50,7 +51,27 @@ class RateLimit:
             seen.append(now)
 
 
-@dataclass(eq=False)  # compared by identity, so it can key the speech cache
+class Voices:
+    """The last sentences in Sarvam's voice. One that is still being made is waited for, not made and paid for twice."""
+
+    def __init__(self, provider: Provider) -> None:
+        self._provider, self._lock = provider, threading.Lock()
+        self._made: OrderedDict[tuple[str, str], Future[bytes | None]] = OrderedDict()
+        self._makers = ThreadPoolExecutor(8, thread_name_prefix="voice")
+
+    def ask(self, speech: str, language: str) -> Future[bytes | None]:
+        key = (speech, language)
+        with self._lock:
+            made = self._made.get(key)
+            if made is None or (made.done() and made.exception()):
+                made = self._made[key] = self._makers.submit(self._provider.speak, speech, language)
+            self._made.move_to_end(key)
+            if len(self._made) > 256:
+                self._made.popitem(last=False)
+        return made
+
+
+@dataclass(eq=False)
 class Services:
     config: Config
     db: Database
@@ -63,6 +84,9 @@ class Services:
     helpers: RateLimit = field(default_factory=lambda: RateLimit(60, 3600))  # for each shop's helper
     wrong_keys: RateLimit = field(default_factory=lambda: RateLimit(30, 3600))
     voice: RateLimit = field(default_factory=lambda: RateLimit(30, 60))
+
+    def __post_init__(self) -> None:
+        self.voices = Voices(self.provider)
 
 
 def hash_pin(pin: str) -> str:

@@ -145,6 +145,22 @@ def test_a_slow_answer_is_asked_for_once_more_and_the_first_one_wins(monkeypatch
         stuck.set()
 
 
+def test_a_slow_reading_is_asked_for_once_more_from_the_same_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("galla.providers.sarvam.HURRY", 0.05)
+    stuck, models = threading.Event(), list[str]()
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        models.append(json.loads(request.content)["model"])
+        if len(models) == 1:
+            stuck.wait(5)
+        return chat('{"intent": "record", "entries": []}')(request)
+
+    try:
+        assert sarvam(answer).understand("x").entries == [] and models == ["sarvam-105b", "sarvam-105b"]
+    finally:
+        stuck.set()
+
+
 def test_a_second_recording_is_not_sent_over_the_daily_limit(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("galla.providers.sarvam.HURRY", 0.01)
     asked, cost = list[int](), list[int]()

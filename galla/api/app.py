@@ -153,6 +153,14 @@ def _heard(reaction: Reaction, lang: Lang) -> s.Heard:
     )
 
 
+def _aloud(shop: Shop, heard: s.Heard) -> s.Heard:
+    """Starts on the voice before the app asks for it. The app always reads this sentence out."""
+    first = heard.reply or (heard.cards[0].say if heard.cards else None)
+    if first:
+        shop.services.voices.ask(first.speech, shop.lang.spoken_code)
+    return heard
+
+
 @post("/api/words")
 def say_words(body: s.Say, shop: ShopDep) -> s.Heard:
     shop.services.voice.check(str(shop.id))
@@ -212,7 +220,8 @@ def say_voice(
         with shop.open() as store:
             if store.has_consent("keep_voice"):
                 store.keep_voice(client_id, mime, data, shop.services.now() + KEEP_VOICE)
-    return _heard(reaction, shop.lang)
+    heard = _heard(reaction, shop.lang)
+    return _aloud(shop, heard) if age_seconds < 30 else heard  # an old note that waited for the network is not read out
 
 
 @post("/api/day")
@@ -273,7 +282,7 @@ def read_bill(
         read = shop.desk().read_bill(data, mime, pages, client_id=client_id, shop=shop.name, owner=shop.owner)
     except ProviderDown as error:
         raise DeskError("bill_down") from error
-    return _heard(read, shop.lang)
+    return _aloud(shop, _heard(read, shop.lang))
 
 
 @get("/api/originals")
@@ -321,7 +330,7 @@ def read_message(body: s.MessageIn, shop: ShopDep, request: Request) -> s.Heard:
     except ProviderDown as error:
         raise DeskError("bill_down") from error
     other = not is_secret(body.text) and language_of(body.text) != shop.lang.value.partition("-")[0]
-    return _heard(read, shop.lang).model_copy(update={"other_language": other})
+    return _aloud(shop, _heard(read, shop.lang)).model_copy(update={"other_language": other})
 
 
 @post("/api/messages/translate")
@@ -340,17 +349,12 @@ def transcribe(audio: Annotated[UploadFile, File()], shop: ShopDep) -> s.CallWor
     return s.CallWords(words=_listen(shop, audio)[:600])
 
 
-@lru_cache(maxsize=256)
-def _speech(use: Services, speech: str, language: str) -> bytes | None:
-    return use.provider.speak(speech, language)
-
-
 @post("/api/speech", response_class=Response, responses={200: {"content": {"audio/mpeg": {}}}, 204: {}})
 def speech(body: s.SpeechIn, shop: ShopDep) -> Response:
     """Audio for a sentence. 204 means: use the phone's own voice."""
     shop.services.voice.check(str(shop.id))
     try:
-        audio = _speech(shop.services, body.speech, shop.lang.spoken_code)
+        audio = shop.services.voices.ask(body.speech, shop.lang.spoken_code).result()
     except ProviderDown:
         audio = None
     return Response(audio, media_type="audio/mpeg") if audio else Response(status_code=204)
