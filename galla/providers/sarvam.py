@@ -123,7 +123,7 @@ BILL_SCHEMA = {"type": "object", "properties": {
     "kind": _field(
         "What this paper is. supplier_bill: goods the shop bought. utility_bill: electricity, water, phone, rent. "
         "loan_paper: a loan, EMI or money lent. sale_by_shop: a bill this shop gave its own customer. "
-        "not_a_bill: anything else, such as an advertisement, a photo or a bank statement",
+        "bank_statement: a list of money in and out of a bank account. not_a_bill: anything else, such as an advertisement",
         enum=[k.value for k in BillKind],
     ),
     "from_name": _field("Business or person who issued the paper or gave the loan, as printed"),
@@ -138,6 +138,15 @@ BILL_SCHEMA = {"type": "object", "properties": {
         "name": _field("Item name as printed"),
         "quantity": _field("Quantity with its unit as printed"),
         "amount": {"type": "number", "description": "Amount of this row in rupees"},
+    }}},
+    "statement": {"type": "array", "description": "Only for a bank statement: every row of it, in the printed order. Else empty",
+                  "items": {"type": "object", "properties": {
+        "date": _field("Date of the row exactly as printed"),
+        "name": _field("The other person or shop named in the row, such as RAMESH in UPI/CR/RAMESH. Not the bank. "
+                       "Null for a cash withdrawal, a charge or interest"),
+        "paid_in": _field("Amount credited in this row exactly as printed, or null"),
+        "paid_out": _field("Amount debited in this row exactly as printed, or null"),
+        "balance": _field("Balance after this row exactly as printed, or null"),
     }}},
 }}
 MESSAGE_RULES = """You read messages a small Indian shopkeeper received: SMS, email, bank or UPI alerts, statements.

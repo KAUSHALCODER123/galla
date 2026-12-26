@@ -4,6 +4,7 @@ from uuid import UUID
 
 from .core.dates import midday, shop_day
 from .core.entries import ROLE_FOR, EntryType, effect
+from .core.script import keys
 from .store.shop import NewEntry, ShopStore
 
 E = EntryType
@@ -49,7 +50,7 @@ def fill(store: ShopStore, user_id: UUID, now: datetime) -> None:
     store.add_count(cash=600000, bank=None, expected=None, at=now - timedelta(hours=1), day=today, draft_id=None)
 
     def stock(name: str, *signals: tuple[str, int, str | None]) -> UUID:
-        item = store.item(name, name.lower())
+        item = store.item(name, " ".join(keys(name)))
         for kind, days_ago, quantity in signals:
             store.add_stock_event(item, kind, quantity, now - timedelta(days=days_ago), None)
         return item

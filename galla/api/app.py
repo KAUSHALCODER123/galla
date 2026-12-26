@@ -19,13 +19,14 @@ from .. import desk as desks
 from ..core.dates import shop_day
 from ..core.phrase import Phrase, phrase
 from ..core.plan import Plan, still_open
-from ..core.stock import Insight, Signal, insight, wanted_count
+from ..core.stock import Insight, Signal, insight, order_like_last_time, sold_at_a_festival, wanted_count
 from ..demo import fill
 from ..desk import DeskError, Reaction
 from ..evening import CallState, EveningCall, Step
 from ..providers.base import ProviderDown
 from ..say import Lang, Spoken, show, show_date
 from ..store.accounts import PhoneTaken, hash_token
+from ..store.shop import Row
 from . import schemas as s
 from . import show as view
 from .session import COOKIE, Services, ServicesDep, Shop, ShopDep, hash_pin, pin_matches, set_session, visitor
@@ -35,6 +36,7 @@ MAX_AUDIO = 2_000_000
 MAX_DAY_AUDIO = 5_000_000  # 5 minutes from a phone is 1 to 3 MB
 MAX_BILL = 10_000_000
 MAX_BILL_PAGES = 5
+MAX_KEPT, MOST_KEPT = 5_000_000, 30  # bytes in one kept bill, and kept bills in one shop
 KEEP_VOICE = timedelta(days=30)
 PASS_LASTS = timedelta(minutes=10)
 AGENT_WAITS = 8.0  # seconds. Sarvam waits 15
@@ -45,7 +47,7 @@ STATUS = {
     "changed_elsewhere": 409, "already_closed": 409, "already_an_undo": 409, "not_clear_yet": 409,
     "only_undo": 409, "nothing_changed": 409,
     "no_voice_consent": 403, "voice_down": 503, "bad_audio": 415, "call_ended": 409,
-    "bill_down": 503, "bad_bill": 415, "bill_too_long": 413, "bill_locked": 415,
+    "bill_down": 503, "bad_bill": 415, "bill_too_long": 413, "bill_locked": 415, "too_many_kept": 409,
 }
 
 app_routes = FastAPI(title="Galla", docs_url=None, redoc_url=None)
@@ -268,6 +270,42 @@ def read_bill(
     return _heard(read, shop.lang)
 
 
+@get("/api/originals")
+def originals(shop: ShopDep) -> list[s.Original]:
+    """The bills the shopkeeper asked to keep."""
+    with shop.open() as store:
+        kept = store.originals()
+    return [s.Original(id=o["id"], words=o["words"], day=show_date(shop_day(o["kept_at"]), shop.lang)) for o in kept]
+
+
+@put("/api/originals/{draft_id}", status_code=204)
+def keep_original(draft_id: UUID, file: Annotated[UploadFile, File()], shop: ShopDep) -> None:
+    """The phone sends the file again, because it was not kept when it was read."""
+    data = file.file.read(MAX_KEPT + 1)
+    if len(data) > MAX_KEPT:
+        raise DeskError("bill_too_long")
+    mime, _ = _bill_pages(data)
+    with shop.open() as store:
+        if problem := store.keep_original(draft_id, mime, data, shop.services.now(), MOST_KEPT):
+            raise DeskError(problem)
+
+
+@get("/api/originals/{draft_id}", response_class=Response)
+def original(draft_id: UUID, shop: ShopDep) -> Response:
+    with shop.open() as store:
+        kept = store.original(draft_id)
+    if kept is None:
+        raise DeskError("not_found")
+    return Response(kept["file"], media_type=kept["mime"], headers={"Cache-Control": "no-store"})
+
+
+@delete("/api/originals/{draft_id}", status_code=204)
+def delete_original(draft_id: UUID, shop: ShopDep) -> None:
+    with shop.open() as store:
+        if not store.delete_original(draft_id):
+            raise DeskError("not_found")
+
+
 @post("/api/messages")
 def read_message(body: s.MessageIn, shop: ShopDep, request: Request) -> s.Heard:
     """A pasted SMS, email or statement. It is read by Sarvam and not kept here."""
@@ -379,7 +417,7 @@ def home(shop: ShopDep) -> s.Home:
 @get("/api/people")
 def people(shop: ShopDep) -> list[s.PersonOut]:
     with shop.open() as store:
-        return [view.person(p) for p in store.people()]
+        return [view.person(p, shop_day(shop.services.now())) for p in store.people()]
 
 
 @get("/api/people/{party_id}")
@@ -391,7 +429,7 @@ def person_page(party_id: UUID, shop: ShopDep) -> s.PersonPage:
         dues = still_open(store.open_dues(party_id), int(person["balance"]))
         entries = store.entries(party_id)
     return s.PersonPage(
-        person=view.person(person),
+        person=view.person(person, shop_day(shop.services.now())),
         dues=[
             s.DueOut(id=d.id, to_pay=d.to_pay, amount=d.amount, day=show_date(d.day, shop.lang) if d.day else None)
             for d in dues
@@ -403,7 +441,8 @@ def person_page(party_id: UUID, shop: ShopDep) -> s.PersonPage:
 @put("/api/people/{party_id}", status_code=204)
 def change_person(party_id: UUID, body: s.PersonChange, shop: ShopDep) -> None:
     with shop.open() as store:
-        if not store.change_person(party_id, detail=body.detail or None, dont_remind=body.dont_remind):
+        if not store.change_person(party_id, detail=body.detail or None, dont_remind=body.dont_remind,
+                                   until=body.dont_remind_until):
             raise DeskError("not_found")
 
 
@@ -429,14 +468,26 @@ def stock(shop: ShopDep) -> s.StockPage:
         orders, events = store.open_orders(), store.stock_events()
     signals: dict[str, list[Signal]] = {}
     for event in events:
-        signals.setdefault(event["name"], []).append(Signal(event["type"], event["happened_at"]))
+        signals.setdefault(event["name"], []).append(Signal(event["type"], event["happened_at"], event["quantity"]))
     found: dict[Insight, list[s.ItemInsight]] = {kind: [] for kind in Insight}
     for name, seen in signals.items():
         if kind := insight(seen, now):
             args = {"count": wanted_count(seen, now)} if kind is Insight.WANTED else {}
-            found[kind].append(s.ItemInsight(name=name, say=show(phrase(f"stock_{kind.value}", **args), shop.lang)))
+            said = [phrase(f"stock_{kind.value}", **args)]
+            if kind is Insight.FAST and sold_at_a_festival(seen):
+                said.append(phrase("stock_festival"))
+            found[kind].append(s.ItemInsight(name=name, say=view.spoken(said, shop.lang).text))
+
+    def suggest(order: Row) -> s.Suggested | None:
+        if order["quantity"] or not (this := order_like_last_time(signals.get(order["name"], []))):
+            return None
+        said = [phrase("stock_more" if this.more else "stock_same", last=this.last, quantity=this.quantity)]
+        if this.festival:
+            said.append(phrase("stock_festival"))
+        return s.Suggested(quantity=this.quantity, say=view.spoken(said, shop.lang).text)
+
     return s.StockPage(
-        orders=[s.OrderOut(id=o["id"], name=o["name"], quantity=o["quantity"]) for o in orders],
+        orders=[s.OrderOut(id=o["id"], name=o["name"], quantity=o["quantity"], suggest=suggest(o)) for o in orders],
         fast=found[Insight.FAST], stuck=found[Insight.STUCK], wanted=found[Insight.WANTED],
     )
 
@@ -469,6 +520,13 @@ def put_tip_away(shop: ShopDep) -> None:
 def change_order(order_id: UUID, body: s.OrderChange, shop: ShopDep) -> None:
     with shop.open() as store:
         if not store.close_order(order_id, body.status):
+            raise DeskError("not_found")
+
+
+@put("/api/orders/{order_id}/quantity", status_code=204)
+def order_quantity(order_id: UUID, body: s.OrderQuantity, shop: ShopDep) -> None:
+    with shop.open() as store:
+        if not store.set_order_quantity(order_id, body.quantity):
             raise DeskError("not_found")
 
 

@@ -1,13 +1,13 @@
 """Desk results to API shapes, in the shop's language."""
 from collections.abc import Iterable
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from ..core.dates import INDIA
 from ..core.entries import moves_money
 from ..core.phrase import Phrase, phrase
 from ..core.plan import Ask, Pay, Plan
-from ..desk import Card, plan_phrases, todo_phrases, was_phrase, why
+from ..desk import Card, plan_phrases, quiet, todo_phrases, was_phrase, why
 from ..say import Lang, Spoken, say, show, show_date, weekday
 from ..store.shop import Row
 from ..understand.lines import EntryLine
@@ -67,9 +67,10 @@ def plan(p: Plan, usual: int | None, lang: Lang) -> s.PlanOut:
     )
 
 
-def person(row: Row) -> s.PersonOut:
+def person(row: Row, today: date) -> s.PersonOut:
     return s.PersonOut(
-        id=row["id"], name=row["name"], detail=row["detail"], balance=int(row["balance"]), dont_remind=row["dont_remind"]
+        id=row["id"], name=row["name"], detail=row["detail"], balance=int(row["balance"]), dont_remind=quiet(row, today),
+        dont_remind_until=row["dont_remind_until"],
     )
 
 

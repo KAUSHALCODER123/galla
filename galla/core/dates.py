@@ -68,13 +68,25 @@ ANY_DATE_WORD = set().union(
 )
 
 
-def _in_month(year: int, month: int, day: int) -> date:
+def in_month(year: int, month: int, day: int) -> date:
     year, month = year + (month - 1) // 12, (month - 1) % 12 + 1
     return date(year, month, min(day, calendar.monthrange(year, month)[1]))
 
 
 def _count(word: str) -> int | None:
     return int(word) if word.isdigit() else ONES.get(word)
+
+
+def month_end(word: str, today: date) -> date | None:
+    """ "June tak" is the end of the next June."""
+    for index, names in enumerate(_MONTHS, start=1):
+        if key(word) in names:
+            return in_month(today.year + (index < today.month), index, 31)
+    return None
+
+
+def is_weekday(word: str) -> bool:
+    return any(key(word) in names for names in _WEEKDAYS)
 
 
 def parse_date(text: str, today: date, when: When) -> DateReading:
@@ -112,7 +124,7 @@ def parse_date(text: str, today: date, when: When) -> DateReading:
         return DateReading(today + timedelta(days=ahead))
 
     if have & _MONTH and have & _FIRST:
-        first = _in_month(today.year, today.month + 1, 1)
+        first = in_month(today.year, today.month + 1, 1)
         return DateReading(choices=(today, first)) if today.day == 1 else DateReading(first)
 
     for i, word in enumerate(words):
@@ -131,11 +143,11 @@ def parse_date(text: str, today: date, when: When) -> DateReading:
                     year += 1
                 if when is When.PAST and (index, number) > (today.month, today.day):
                     year -= 1
-                return DateReading(_in_month(year, index, number))
+                return DateReading(in_month(year, index, number))
         if (following in _DATE or len(words) == 1) and 1 <= number <= 31:
             passed = number <= today.day if when is When.FUTURE else number > today.day
             step = sign if passed else 0
-            return DateReading(_in_month(today.year, today.month + step, number))
+            return DateReading(in_month(today.year, today.month + step, number))
     return DateReading()
 
 

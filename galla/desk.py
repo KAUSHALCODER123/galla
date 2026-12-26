@@ -10,28 +10,31 @@ from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from uuid import UUID
 
+from .core.amounts import in_digits
 from .core.calls import Schedule, next_ring
 from .core.dates import When, parse_date, shop_day
 from .core.entries import NEEDS_PARTY, ROLE_FOR, Effect, EntryType, Pot, effect, moves_money
+from .core.instalments import schedule
 from .core.names import Known, find, normal
 from .core.phrase import Phrase, Rupees, phrase
 from .core.plan import Ask, Debtor, Due, Order, Plan, Reason, make_plan, rank, still_open, usual_takings
 from .core.reply import Reply, read_reply
-from .core.script import key, tokens
+from .core.script import key, keys, tokens
+from .core.tips import Price, Tip, tip
 from .core.tips import Shop as TipFacts
-from .core.tips import Tip, tip
 from .core.week import Moved, Week, first_day, week
 from .providers.base import Provider, ProviderDown
 from .store.shop import NewEntry, Row, ShopStore
 from .understand import message as messages
 from .understand import rules, settle
-from .understand.bill import to_draft
+from .understand.bill import BillKind, to_draft
 from .understand.correction import Correction, is_remove, read_correction
 from .understand.first_names import read_names
 from .understand.heard import Heard, HeardQuestion, Intent, QuestionKind
-from .understand.lines import CountLine, Draft, DueLine, EntryLine, Line, PartyRef, StockLine, to_drafts
+from .understand.lines import BoughtItem, CountLine, Draft, DueLine, EntryLine, Line, PartyRef, StockLine, to_drafts
 from .understand.second_opinion import check_with_prism, check_with_rules, wants_opinion
 from .understand.settle import Facts, Person, Question
+from .understand.statement import to_papers
 
 E = EntryType
 SAME_ENTRY_WINDOW = timedelta(minutes=10)
@@ -123,7 +126,13 @@ def _dues_left(store: ShopStore, balances: dict[UUID, int]) -> dict[UUID, list[D
     return {party: still_open(dues, balances.get(party, 0)) for party, dues in by_person.items()}
 
 
-def debtors(store: ShopStore, dues: dict[UUID, list[Due]], people: list[Row]) -> list[Debtor]:
+def quiet(person: Row, today: date) -> bool:
+    """ "Mat yaad dilao", until its last day when it has one."""
+    until = person["dont_remind_until"]
+    return bool(person["dont_remind"] and (until is None or until >= today))
+
+
+def debtors(store: ShopStore, dues: dict[UUID, list[Due]], people: list[Row], today: date) -> list[Debtor]:
     paid, asked, broken = store.payment_facts(), store.last_asked(), store.broken_promises()
     return [
         Debtor(
@@ -135,7 +144,7 @@ def debtors(store: ShopStore, dues: dict[UUID, list[Due]], people: list[Row]) ->
             broken_promises=broken.get(p["id"], 0),
             last_paid=paid.get(p["id"], {}).get("last_paid"),
             last_asked=asked.get(p["id"]),
-            dont_remind=p["dont_remind"],
+            dont_remind=quiet(p, today),
         )
         for p in people
         if p["balance"] > 0
@@ -154,7 +163,7 @@ def plan(store: ShopStore, now: datetime) -> Plan:
         cash_since=cash_since,
         bank_since=bank_since,
         keep_aside=store.settings()["keep_aside_paise"],
-        people=debtors(store, dues, people),
+        people=debtors(store, dues, people, shop_day(now)),
         names={p["id"]: p["name"] for p in people},
         dues=[d for left in dues.values() for d in left],
         orders=[Order(o["item_id"], o["name"], o["quantity"]) for o in store.open_orders()],
@@ -177,8 +186,12 @@ def tip_today(store: ShopStore, now: datetime) -> Tip | None:
     today = shop_day(now)
     people = {p["id"]: p for p in store.people()}
     dues = _dues_left(store, {pid: int(p["balance"]) for pid, p in people.items()})
+    came_in = [e for e in store.stock_events() if e["type"] == "arrived"]
     facts = TipFacts(
-        bought=[(e["name"], shop_day(e["happened_at"])) for e in store.stock_events() if e["type"] == "arrived"],
+        bought=[(e["name"], shop_day(e["happened_at"])) for e in came_in],
+        prices=[
+            Price(e["name"], shop_day(e["happened_at"]), e["price_paise"], e["price_unit"]) for e in came_in if e["price_paise"]
+        ],
         owed={p["name"]: int(p["balance"]) for p in people.values()},
         dues=[d for left in dues.values() for d in left],
         udhaar=store.udhaar_by_day(today - timedelta(days=13)),
@@ -256,11 +269,22 @@ def entry_effect(line: EntryLine) -> Effect:
     return effect(line.type, line.amount_paise, line.pot, refunded=line.refunded, positive=line.positive is not False)
 
 
+def parts(line: EntryLine | DueLine, facts: Facts) -> list[tuple[date, int]]:
+    """The days and amounts of a debt paid in parts."""
+    assert line.repeat and line.due_day and line.amount_paise
+    person = facts.person(line.party.id) if line.party else None
+    owed = max(0, (-1 if isinstance(line, DueLine) and line.to_pay else 1) * person.balance) if person else 0
+    each = line.repeat.each_paise or line.amount_paise
+    return schedule(line.due_day, line.repeat.every, line.repeat.times or 1, each, settle.parts_total(line, owed))
+
+
 def _view(line: Line, facts: Facts, balances: dict[str, int], ready: bool) -> LineView:
     notes: list[Phrase] = []
     if isinstance(line, StockLine):
         if line.quantity:
             notes.append(phrase("card_quantity", quantity=line.quantity))
+        if line.price_paise and line.price_unit:
+            notes.append(phrase("card_price", amount=Rupees(line.price_paise), unit=line.price_unit))
         if line.order:
             notes.append(phrase("card_to_order"))
         return LineView(line, phrase(f"did_{line.type.value}", item=line.item), None, tuple(notes), None)
@@ -271,7 +295,11 @@ def _view(line: Line, facts: Facts, balances: dict[str, int], ready: bool) -> Li
     has_khata = isinstance(line, DueLine) or line.type in NEEDS_PARTY
     if has_khata and line.party and line.party.printed and line.party.is_new:
         notes.append(phrase("card_new_name"))
-    if line.due_day:
+    if line.repeat and line.repeat.times and line.due_day:
+        plan_ = parts(line, facts)
+        notes.append(phrase(f"card_parts_{line.repeat.every.value}", amount=Rupees(plan_[0][1]), count=len(plan_),
+                            day=plan_[0][0], last=plan_[-1][0]))
+    elif line.due_day:
         paying = line.to_pay if isinstance(line, DueLine) else CREDIT_WITH_DATE.get(line.type or E.EXPENSE, False)
         notes.append(phrase("card_pay_on" if paying else "card_due", day=line.due_day))
     elif line.due_text:
@@ -283,6 +311,8 @@ def _view(line: Line, facts: Facts, balances: dict[str, int], ready: bool) -> Li
     if line.day and line.day != facts.today:
         notes.append(phrase("card_on_day", day=line.day))
     title = phrase(f"did_{line.type.value}", name=name) if line.type else phrase("did_unknown")
+    if line.type is E.COUNT_ADJUSTMENT:
+        title = phrase("did_count_more" if line.positive else "did_count_less")
     after = None
     if ready and line.party and line.amount_paise:
         person = facts.person(line.party.id)
@@ -349,6 +379,12 @@ def _read_aloud(views: list[LineView], question: Question | None, removes: bool 
             said.append(phrase("read_order" if view.line.order else "read_stock", what=view.title))
         elif isinstance(view.line, CountLine):
             said.append(phrase("read_count", amount=Rupees(view.amount or 0)))
+        elif view.line.repeat and view.line.repeat.times:
+            if view.line.repeat.each_paise:
+                said.append(phrase("read_how", how=view.notes[-1]))
+                said.append(phrase("read_entry", what=view.title, amount=Rupees(view.amount or 0)))
+            else:
+                said.append(phrase("read_part", what=view.title, how=view.notes[-1]))
         elif isinstance(view.line, DueLine) and view.line.due_day and view.line.add_to_khata is False:
             said.append(phrase("read_due", what=view.title, amount=Rupees(view.amount or 0), day=view.line.due_day))
         elif view.line.due_day:
@@ -366,6 +402,11 @@ def _only_said(line: str, transcript: str) -> str:
     said = set(re.findall(r"\d+", re.sub(r"(?<=\d),(?=\d)", "", transcript)))
     numbers = re.findall(r"\d+", re.sub(r"(?<=\d),(?=\d)", "", line))
     return line if set(numbers) <= said else re.sub(r"₹?\s*\d[\d,.]*", "", line)
+
+
+def _goods(item: BoughtItem) -> str:
+    price = f"₹{in_digits(item.price_paise).lstrip('₹')}/{item.price_unit}" if item.price_paise else None
+    return ", ".join(part for part in (item.name, item.quantity, price) if part)
 
 
 def _is_talk(draft: Draft) -> bool:
@@ -587,11 +628,22 @@ class Desk:
         draft = to_draft(bill, shop=shop, owner=owner, today=shop_day(now), read_at=now)
         words = bill.words or "?"
         with self._open() as store:
-            utterance = store.add_utterance(client_id, "bill", now, words, bill.model_dump_json())
+            kept = "{}" if bill.kind is BillKind.STATEMENT else bill.model_dump_json()  # the other rows are nobody's business
+            utterance = store.add_utterance(client_id, "bill", now, words, kept)
             if utterance is None:
                 row = store.utterance(client_id)
                 assert row
                 return self._repeat(store, row)
+            if bill.kind is BillKind.STATEMENT:
+                papers = [
+                    (paper, d) for paper, sure in to_papers(bill.statement or [])
+                    if (d := messages.to_card(
+                        paper, f"{paper.name} {paper.amount_text} {paper.date_text}", shop=shop, owner=owner,
+                        today=shop_day(now), read_at=now, linked=False, sure=sure))
+                ]
+                shown, others = self._from_papers(store, utterance, papers, _facts(store, now))
+                reply = tuple(others) if len(others) <= 3 else (phrase("stmt_others", count=len(others)),)
+                return Reaction(words, Intent.RECORD, shown, reply or (() if shown else (phrase("msg_nothing"),)))
             if draft is None:
                 paid = bill.payment == "paid" and bill.kind not in (None, "not_a_bill")
                 return Reaction(words, Intent.UNCLEAR, reply=(phrase("bill_already_paid" if paid else "bill_not_read"),))
@@ -615,34 +667,38 @@ class Desk:
             (p, d) for p in found
             if (d := messages.to_card(p, safe, shop=shop, owner=owner, today=shop_day(now), read_at=now, linked=linked))
         ]
+        summary = [f"{paper.name} {paper.amount_text}" for paper, _ in drafts]
+        words = ", ".join(summary)[:200] or "?"
         with self._open() as store:
-            facts = _facts(store, now)
-            known = [Known(p.id, p.name) for p in facts.people]
-            cards, strangers, summary = [], [], []
-            for paper, draft in drafts:
-                line = draft.lines[0]
-                assert isinstance(line, EntryLine | DueLine) and line.party
-                summary.append(f"{line.party.text} {paper.amount_text}")
-                if paper.kind in (messages.PaperKind.RECEIVED, messages.PaperKind.PAID) and not find(line.party.text, known).same:
-                    # A name the khata doesn't have is most likely a sale or an expense, so nothing is guessed.
-                    strangers.append(phrase("msg_not_in_khata", name=line.party.text, amount=Rupees(line.amount_paise or 0)))
-                else:
-                    cards.append(draft)
-            words = ", ".join(summary)[:200] or "?"
             utterance = store.add_utterance(client_id, "message", now, words, "{}")
             if utterance is None:
                 row = store.utterance(client_id)
                 assert row
                 return self._repeat(store, row)
-            shown = []
-            for position, draft in enumerate(cards):
-                for line in draft.lines:
-                    settle.settle(line, facts)
-                row = store.draft(store.add_draft(utterance, position, draft.model_dump_json()))
-                assert row
-                shown.append(self._card(store, row, facts))
+            shown, strangers = self._from_papers(store, utterance, drafts, _facts(store, now))
         reply = tuple(strangers) or (() if shown else (phrase("msg_nothing"),))
-        return Reaction(words, Intent.RECORD, tuple(shown), reply)
+        return Reaction(words, Intent.RECORD, shown, reply)
+
+    def _from_papers(
+        self, store: ShopStore, utterance: UUID, papers: list[tuple[messages.Paper, Draft]], facts: Facts
+    ) -> tuple[tuple[Card, ...], list[Phrase]]:
+        """Cards for what the khata knows, and a sentence for each name it doesn't."""
+        known = [Known(p.id, p.name) for p in facts.people]
+        shown: list[Card] = []
+        strangers: list[Phrase] = []
+        for paper, draft in papers:
+            line = draft.lines[0]
+            assert isinstance(line, EntryLine | DueLine) and line.party
+            if paper.kind in (messages.PaperKind.RECEIVED, messages.PaperKind.PAID) and not find(line.party.text, known).same:
+                # A name the khata doesn't have is most likely a sale or an expense, so nothing is guessed.
+                amount = line.amount_paise or line.amount_choices[0]
+                strangers.append(phrase("msg_not_in_khata", name=line.party.text, amount=Rupees(amount)))
+                continue
+            settle.settle(line, facts)
+            row = store.draft(store.add_draft(utterance, len(shown), draft.model_dump_json()))
+            assert row
+            shown.append(self._card(store, row, facts))
+        return tuple(shown), strangers
 
     def _understand(self, words: str, spoken_at: datetime) -> tuple[Heard, list[Draft]]:
         words = rules.without_slip(words)
@@ -687,7 +743,7 @@ class Desk:
         return Card(
             id=row["id"], version=row["version"], status=row["status"], words=row["words"], lines=tuple(views),
             question=question, warnings=warnings, read_aloud=(*warnings, *_read_aloud(views, question, draft.removes)),
-            goods=tuple(f"{i.name}, {i.quantity}" if i.quantity else i.name for i in draft.bill.items) if draft.bill else (),
+            goods=tuple(_goods(i) for i in draft.bill.items) if draft.bill else (),
             removes=draft.removes,
         )
 
@@ -809,6 +865,34 @@ class Desk:
         assert row
         return self._card(store, row)
 
+    def cash_difference(self) -> Card | None:
+        """At day close, when the box and the khata differ: a card to write the difference. None: nothing to say.
+
+        Without today's sales the difference means nothing, so nothing is offered."""
+        with self._open() as store:
+            counts = store.last_counts()
+            now = self._now()
+            today = shop_day(now)
+            if len(counts) < 2 or counts[0].day != today or today not in store.sales_days(today):
+                return None
+            last, before = counts
+            moved = store.moved_since(before.at)[0] - store.moved_since(last.at)[0]
+            off = last.cash - before.cash - moved
+            if not off:
+                return None
+            line = EntryLine(
+                type=E.COUNT_ADJUSTMENT, type_checked=True, amount_paise=abs(off), positive=off > 0, pot_said=True,
+                at=last.at, in_last_count=True,  # the count already has it
+            )
+            draft = Draft(lines=[line], spoken_at=now)
+            words = f"₹{abs(off) // 100}"
+            utterance = store.add_utterance(f"difference-{last.id}", "browser_call", now, words, "{}")
+            if utterance is None:
+                return None  # offered once for this count, and that is enough
+            row = store.draft(store.add_draft(utterance, 0, draft.model_dump_json()))
+            assert row
+            return self._card(store, row)
+
     # save
 
     def confirm(self, draft_id: UUID, version: int, via: str) -> tuple[Phrase, ...]:
@@ -850,7 +934,8 @@ class Desk:
         """Goods on a bill came in, which is what shows later whether they sell fast."""
         for bought in draft.bill.items if draft.bill else []:
             item = store.item(bought.name, " ".join(key(w) for w in bought.name.split()))
-            store.add_stock_event(item, "arrived", bought.quantity, facts.spoken_at, draft_id)
+            store.add_stock_event(
+                item, "arrived", bought.quantity, facts.spoken_at, draft_id, _price(bought.price_paise, bought.price_unit))
 
     def _party_id(self, store: ShopStore, ref: PartyRef | None, created: dict[str, UUID]) -> UUID | None:
         if ref is None:
@@ -867,7 +952,8 @@ class Desk:
     ) -> Phrase | None:
         if isinstance(line, StockLine):
             item = store.item(line.item, " ".join(key(w) for w in line.item.split()))
-            store.add_stock_event(item, line.type.value, line.quantity, facts.spoken_at, draft_id)
+            store.add_stock_event(
+                item, line.type.value, line.quantity, facts.spoken_at, draft_id, _price(line.price_paise, line.price_unit))
             if line.order:
                 store.add_order(item, line.quantity)
             return None
@@ -890,7 +976,10 @@ class Desk:
         if role := ROLE_FOR.get(line.type):
             store.add_role(party, role)
         paying = line.positive is False if line.type is E.OPENING_BALANCE else CREDIT_WITH_DATE.get(line.type)
-        if paying is not None and (line.due_day or line.due_text):
+        if paying is not None and line.repeat and line.repeat.times:
+            for day, amount in parts(line, facts):
+                store.add_due(party_id=party, to_pay=paying, amount=amount, day=day, words=None, entry_id=entry_id)
+        elif paying is not None and (line.due_day or line.due_text):
             store.add_due(
                 party_id=party, to_pay=paying, amount=line.amount_paise, day=line.due_day,
                 words=line.due_text, entry_id=entry_id,
@@ -915,8 +1004,9 @@ class Desk:
         balance = person.balance if person else 0
         known = max(0, -balance if line.to_pay else balance)
         entry_id = None
-        if line.add_to_khata and known < line.amount_paise:
-            missing = line.amount_paise - known
+        total = settle.parts_total(line, known)
+        if line.add_to_khata and known < total:
+            missing = total - known
             opening = NewEntry(
                 E.OPENING_BALANCE, missing, effect(E.OPENING_BALANCE, missing, positive=not line.to_pay), party,
                 facts.spoken_at, facts.today,
@@ -930,10 +1020,12 @@ class Desk:
             store.close_dues(late, "broken")
             store.close_dues([d.id for d in old if d.id not in late], "moved")
             moved_from = old[-1].id if old else None
-        store.add_due(
-            party_id=party, to_pay=line.to_pay, amount=line.amount_paise, day=line.due_day, words=line.due_text,
-            in_khata=line.add_to_khata is not False, entry_id=entry_id, moved_from=moved_from,
-        )
+        days = parts(line, facts) if line.repeat and line.repeat.times else [(line.due_day, line.amount_paise)]
+        for day, amount in days:
+            store.add_due(
+                party_id=party, to_pay=line.to_pay, amount=amount, day=day, words=line.due_text,
+                in_khata=line.add_to_khata is not False, entry_id=entry_id, moved_from=moved_from,
+            )
 
     def reject(self, draft_id: UUID) -> tuple[Phrase, ...]:
         with self._open() as store:
@@ -1000,7 +1092,7 @@ class Desk:
         if kind is QuestionKind.WHO_TO_ASK:
             people = store.people()
             dues = _dues_left(store, {p["id"]: int(p["balance"]) for p in people})
-            first = rank(debtors(store, dues, people), facts.today, plan(store, facts.spoken_at).gap or 0)[:1]
+            first = rank(debtors(store, dues, people, facts.today), facts.today, plan(store, facts.spoken_at).gap or 0)[:1]
             return tuple(phrase("ans_ask", name=a.name, amount=Rupees(a.amount), why=why(a)) for a in first) or (
                 phrase("ans_ask_none"),
             )
@@ -1012,14 +1104,29 @@ class Desk:
         if kind is QuestionKind.CASH:
             cash = expected_cash(store)
             return (phrase("ans_cash_unknown") if cash is None else phrase("ans_cash", amount=Rupees(cash)),)
+        if kind is QuestionKind.UNSUPPORTED and rules.asks_price(words):
+            asked = set(keys(words))
+            items = [e["name"] for e in store.stock_events() if set(e["match_key"].split()) <= asked]
+            if items:
+                kind, question.item_text = QuestionKind.LAST_ARRIVAL, max(items, key=len)
         if kind is QuestionKind.LAST_ARRIVAL and question.item_text:
             wanted = " ".join(key(w) for w in question.item_text.split())
-            days = [e["happened_at"] for e in store.stock_events() if e["type"] == "arrived" and e["match_key"] == wanted]
-            if days:
-                return (phrase("ans_arrival", item=question.item_text, day=shop_day(days[-1])),)
+            came = [e for e in store.stock_events() if e["type"] == "arrived" and e["match_key"] == wanted]
+            if came:
+                last = phrase("ans_arrival", item=question.item_text, day=shop_day(came[-1]["happened_at"]))
+                priced = next((e for e in reversed(came) if e["price_paise"]), None)
+                if priced is None:
+                    return (last, phrase("ans_price_none")) if rules.asks_price(words) else (last,)
+                rate = phrase("ans_price", day=shop_day(priced["happened_at"]), amount=Rupees(priced["price_paise"]),
+                              unit=priced["price_unit"])
+                return (rate,) if priced is came[-1] else (last, rate)
             return (phrase("ans_arrival_none", item=question.item_text),)
         store.add_unanswered(words)
         return (phrase("ans_unsupported"),)
+
+
+def _price(paise: int | None, unit: str | None) -> tuple[int, str] | None:
+    return (paise, unit) if paise and unit else None
 
 
 def _span_start(words: str | None, today: date) -> date:

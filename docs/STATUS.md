@@ -9,15 +9,15 @@ Updated with every feature commit. "Done" means it works in the running app and 
 |---|---|---|
 | Set up a shop, demo shop, two ways to start without login | Done | |
 | Speak or type an entry | Done | One recording is at most 28 seconds. Then Galla says so and the next press goes on |
-| Every kind of money entry | Partly | `count_adjustment` at day close |
+| Every kind of money entry | Done | At closing time Galla offers to write the cash difference only when today's sales were also told. Otherwise the difference may just be sales |
 | Confirm, fix and undo | Done | |
-| Ask a question | Partly | Last buying price |
-| Payment dates and promises | Partly | Loan instalments, end date for "mat yaad dilao" |
+| Ask a question | Done | The last buying price is known only for goods whose price was spoken or read from a bill |
+| Payment dates and promises | Done | Monthly and weekly instalments, at most 60. If the number of instalments is not known, only the next one is written |
 | Tomorrow's plan and shortfall | Done | |
 | Evening call | Partly | Works in the app as a live call with Voice Agents, and with buttons when the line is busy. No phone call: that needs a phone number |
 | Order list by voice | Done | |
-| Fast, stuck and asked-for list | Partly | "Itna mangwa lo", festival note |
-| Test report page | Partly | Works at `/report`, without login: 162 spoken sentences and 10 calls. Last published run: 146 right, 13 needless questions, 1 missed, 2 wrong cards, nothing saved without a yes, and a card about 0.6 seconds after the speech ends. Of the 24 sentences written last, 14 were right before we fixed anything for them. The voices are computer-made. The plan asks for 60 real recordings, and we have none |
+| Fast, stuck and asked-for list | Done | "Itna mangwa lijiye" needs a last quantity. The festival dates are typed in up to the end of 2027 |
+| Test report page | Partly | Works at `/report`, without login: 162 spoken sentences and 10 calls. Last published run: 146 right, 13 needless questions, 1 missed, 2 wrong cards, nothing saved without a yes, and a card about 0.6 seconds after the speech ends. Of the 24 sentences written last, 14 were right before we fixed anything for them. A later run on 26 Dec got 157 right, 4 needless questions, 0 missed and 1 wrong. We have since fixed that one, and we do not publish the run because by then we had worked on all of its sentences. The voices are computer-made. The plan asks for 60 real recordings, and we have none |
 | README, live link, video | Done | The [demo video](https://galla-oht34plyjq-el.a.run.app/howto/demo.mp4) is 89 seconds, filmed on the live app. Its closing-time check is the one with the mic button, because the live call had used up its share of the day's spending limit |
 
 ## P1
@@ -25,9 +25,10 @@ Updated with every feature commit. "Done" means it works in the running app and 
 | Feature | State | What is missing |
 |---|---|---|
 | Photo of a bill or loan paper | Done | Read live by Document AI. Not tried on a crumpled, handwritten or real bill |
-| Bill aur message (example inbox, "Galla ko bhejo") | Partly | A bank statement works as pasted text, not as a PDF. Sharing from another app was tested in Chrome on a laptop, not on an Android phone. The shopkeeper can't choose to keep the original |
+| Bill aur message (example inbox, "Galla ko bhejo") | Done | A bank statement works as pasted text or as a PDF. The PDF was tried live on one made-up statement, not on a real bank's. Sharing from another app was tested in Chrome on a laptop, not on an Android phone |
 | "Paisa kahan gaya?" | Done | |
-| One daily tip | Partly | Four of the five rules. "Buying price rose" needs item prices, which we don't save yet |
+| One daily tip | Done | "Buying price rose" needs two priced arrivals of the same item in the same unit |
+| Keep the original bill | Done | Off unless asked for. At most 30 files of 5 MB for one shop |
 | Export | Done | CSV |
 | Weak connection | Done | A note is kept on the phone and sent by itself later. If the app is opened with no network, it only says so and waits |
 | Shopkeeper calls Galla | Not started | Needs a phone number |

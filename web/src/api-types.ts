@@ -179,6 +179,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/originals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Originals
+         * @description The bills the shopkeeper asked to keep.
+         */
+        get: operations["originals_api_originals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/originals/{draft_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Original */
+        get: operations["original_api_originals__draft_id__get"];
+        /**
+         * Keep Original
+         * @description The phone sends the file again, because it was not kept when it was read.
+         */
+        put: operations["keep_original_api_originals__draft_id__put"];
+        post?: never;
+        /** Delete Original */
+        delete: operations["delete_original_api_originals__draft_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/messages": {
         parameters: {
             query?: never;
@@ -516,6 +558,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/{order_id}/quantity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Order Quantity */
+        put: operations["order_quantity_api_orders__order_id__quantity_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/calls": {
         parameters: {
             query?: never;
@@ -752,6 +811,14 @@ export interface components {
             done: components["schemas"]["Spoken"] | null;
             /** Person */
             person?: string | null;
+        };
+        /** Body_keep_original_api_originals__draft_id__put */
+        Body_keep_original_api_originals__draft_id__put: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
         };
         /** Body_read_bill_api_bills_post */
         Body_read_bill_api_bills_post: {
@@ -1117,6 +1184,27 @@ export interface components {
             name: string;
             /** Quantity */
             quantity: string | null;
+            suggest: components["schemas"]["Suggested"] | null;
+        };
+        /** OrderQuantity */
+        OrderQuantity: {
+            /** Quantity */
+            quantity: string;
+        };
+        /**
+         * Original
+         * @description A bill's photo or PDF the shopkeeper asked to keep.
+         */
+        Original: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Words */
+            words: string;
+            /** Day */
+            day: string;
         };
         /** PersonChange */
         PersonChange: {
@@ -1124,6 +1212,8 @@ export interface components {
             detail: string;
             /** Dont Remind */
             dont_remind: boolean;
+            /** Dont Remind Until */
+            dont_remind_until?: string | null;
         };
         /** PersonOut */
         PersonOut: {
@@ -1140,6 +1230,8 @@ export interface components {
             balance: number;
             /** Dont Remind */
             dont_remind: boolean;
+            /** Dont Remind Until */
+            dont_remind_until: string | null;
         };
         /** PersonPage */
         PersonPage: {
@@ -1260,6 +1352,13 @@ export interface components {
             stuck: components["schemas"]["ItemInsight"][];
             /** Wanted */
             wanted: components["schemas"]["ItemInsight"][];
+        };
+        /** Suggested */
+        Suggested: {
+            /** Quantity */
+            quantity: string;
+            /** Say */
+            say: string;
         };
         /** TaskOut */
         TaskOut: {
@@ -1640,6 +1739,134 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Heard"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    originals_api_originals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                galla_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Original"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    original_api_originals__draft_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: {
+                galla_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_original_api_originals__draft_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: {
+                galla_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_keep_original_api_originals__draft_id__put"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_original_api_originals__draft_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: {
+                galla_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -2337,6 +2564,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["OrderChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    order_quantity_api_orders__order_id__quantity_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: {
+                galla_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderQuantity"];
             };
         };
         responses: {

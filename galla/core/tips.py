@@ -14,12 +14,24 @@ QUIET_AFTER = 2
 QUIET_FOR = timedelta(days=30)
 
 
+PRICE_STEP = 100  # a rise under 1% is only rounding
+
+
+@dataclass(frozen=True)
+class Price:
+    item: str
+    day: date
+    paise: int
+    unit: str
+
+
 @dataclass(frozen=True)
 class Shop:
     bought: Sequence[tuple[str, date]]  # item, day it came in
     owed: Mapping[str, int]  # name, what they owe
     dues: Sequence[Due]
     udhaar: Sequence[tuple[date, int]]  # + given, - paid back
+    prices: Sequence[Price] = ()  # oldest first
 
 
 @dataclass(frozen=True)
@@ -55,7 +67,19 @@ def _same_day(shop: Shop, today: date) -> Phrase | None:
     return phrase("tip_same_day", day=busy, count=days[busy]) if busy else None
 
 
-RULES = {"same_day": _same_day, "same_item": _same_item, "growing": _growing, "one_person": _one_person}
+def _price_rose(shop: Shop, today: date) -> Phrase | None:
+    last: dict[tuple[str, str], Price] = {}
+    rose = None
+    for price in shop.prices:
+        before = last.get((price.item, price.unit))
+        fresh = 0 <= (today - price.day).days < 7
+        if fresh and before and (price.paise - before.paise) * PRICE_STEP > before.paise:
+            rose = phrase("tip_price", item=price.item, before=Rupees(before.paise), now=Rupees(price.paise), unit=price.unit)
+        last[price.item, price.unit] = price
+    return rose
+
+
+RULES = {"price": _price_rose, "same_day": _same_day, "same_item": _same_item, "growing": _growing, "one_person": _one_person}
 
 
 def tip(shop: Shop, today: date, dismissed: Sequence[tuple[str, date]]) -> Tip | None:

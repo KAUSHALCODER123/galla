@@ -34,7 +34,9 @@ These are screenshots of the running app with made-up names and money.
 - Nothing is written without a clear "haan", spoken or tapped
 - If a name, amount, direction or date is unclear, it asks one short question
 - Paste or share an SMS, bank alert, statement or email, and get a card for each bill or payment in it. A message with an OTP is never read. Links are cut out and the card warns about them
-- Photo or PDF of a bill, EMI or loan paper becomes a card with the name, amount and last date
+- Photo or PDF of a bill, EMI or loan paper becomes a card with the name, amount and last date. A bank statement PDF gives one card for each payment by someone in the khata. The file is deleted after reading unless you tap "keep"
+- "Suresh ko har mahine 2000 dena hai, 10 kist" writes all ten dates. Galla asks for the first day if you don't say it
+- Remembers what goods cost last time, and says how much to order from how fast the last lot sold
 - Hear your own words again beside a saved entry. This is off until the shopkeeper turns it on, only their shop can play it, and each recording is deleted after 30 days
 - A payment by cheque is noted as bank money, and the card says to wait until the cheque clears
 - Tomorrow's plan: money needed, money in hand, the shortfall, and up to 3 people to ask
@@ -62,7 +64,7 @@ These are screenshots of the running app with made-up names and money.
 | Sarvam Prism | Second opinion on whether money came in or went out | `movements` in [galla/providers/sarvam.py](galla/providers/sarvam.py), [galla/understand/second_opinion.py](galla/understand/second_opinion.py) |
 | Bulbul v4 Flash | Reads cards and answers aloud, with a voice for each language | `speak` in [galla/providers/sarvam.py](galla/providers/sarvam.py) |
 | Dictate | Splits a recording of the whole day into one line for each thing that happened | `split_day` in [galla/providers/sarvam.py](galla/providers/sarvam.py) |
-| Document AI Extract | Reads a photo or PDF of a bill or loan paper into a draft entry | `read_bill` in [galla/providers/sarvam.py](galla/providers/sarvam.py) |
+| Document AI Extract | Reads a photo or PDF of a bill, loan paper or bank statement into draft entries | `read_bill` in [galla/providers/sarvam.py](galla/providers/sarvam.py) |
 
 ### The live call
 

@@ -13,6 +13,8 @@ export function Stock() {
   const { busy, error, run } = useAction();
   const change = (id: string, status: "ordered" | "removed") =>
     void run(async () => { await api.order(id, status); await stock.reload(); });
+  const quantity = (id: string, much: string) =>
+    void run(async () => { await api.orderQuantity(id, much); await stock.reload(); });
   return (
     <Page title={say("stock")} back={() => go("/")}>
       <Problem code={error} />
@@ -32,6 +34,12 @@ export function Stock() {
                       <button className="chip" disabled={busy} onClick={() => change(o.id, "ordered")}>{say("ordered")}</button>
                       <button className="chip" disabled={busy} onClick={() => change(o.id, "removed")}>{say("remove")}</button>
                     </span>
+                    {o.suggest && (
+                      <div className="own-voice">
+                        <small>{o.suggest.say}</small>
+                        <button className="chip" disabled={busy} onClick={() => quantity(o.id, o.suggest?.quantity ?? "")}>{say("order_this_much")}</button>
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>

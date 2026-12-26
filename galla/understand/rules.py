@@ -6,15 +6,16 @@ second opinion on direction from the ne/ko/se words. It prefers "unclear" to a c
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from itertools import pairwise
+from itertools import pairwise, takewhile
 
 from ..core.amounts import is_amount_word, parse_amount
-from ..core.dates import ANY_DATE_WORD
+from ..core.dates import ANY_DATE_WORD, is_weekday
 from ..core.entries import EntryType
+from ..core.instalments import Every
 from ..core.names import HONORIFICS
 from ..core.native import only_digits
 from ..core.reply import Reply, read_reply
-from ..core.script import key, tokens
+from ..core.script import key, keys, tokens
 from .heard import Heard, HeardEntry, HeardQuestion, HeardStock, Intent, QuestionKind, StockType
 
 
@@ -39,7 +40,8 @@ TOOK = _w("liya liye lie li le ghetla ghetle took")
 CAME = _w("aae aaya aayi aaye mila mile mili received utra utri utre utara")
 UNLOADED = _w("utra utri utre utara utar")
 WILL = _w("dega degi denge dena deni dunga doonga padega deil dyaycha pahunchana pahunchane pahunchani")
-KG = _w("kilo kg gram gm litre liter packet pkt carton dabba peti bori dozen darjan piece pcs tin wala vala")
+KG = _w("kilo kg gram gm litre liter litar packet paiket kartan diba pkt carton dabba peti bori dozen darjan piece pcs tin wala"
+        " vala")
 SPEND = _w("bijli bill kiraya kharcha petrol chai salary tankha pagaar recharge mazdoori gaadi")
 WORKER = _w("mazdoor majdoor hamaal coolie kuli driver plumber electrician mistri mistry")
 MONTHLY = _w("mahina mahine month monthly")
@@ -70,7 +72,9 @@ NOT_A_NAME = (
 
 
 _GONE = _w("gaya gayi gaye gai gae gain gayin chuka chuki chuke")
-_RUPEES = _w("rupaye rupaya rupees rupay rs")
+_RUPEES = _w("rupaye rupaya rupees rupay rs रुपये रुपए रुपया")
+_MONTH_NAMES = _w("january jan february feb march april may june july august september october november december dec"
+                  " जनवरी फरवरी मार्च अप्रैल मई जून जुलाई अगस्त सितंबर अक्टूबर नवंबर दिसंबर")
 
 
 @dataclass
@@ -126,9 +130,56 @@ def without_slip(text: str) -> str:
     return _SORRY.sub("", text)
 
 
+_EACH, _TAREEKH, _WEEK = _w("har every prati"), _w("tareekh tarikh"), _w("hafte hafta week weekly")
+_PART, _UNTIL, _FIRST = _w("kist kisht kistein kisten emi instalment installment"), _w("tak until till"), _w("pehli pahli")
+
+
+@dataclass(frozen=True)
+class Parts:
+    """ "Har mahine ki 5 tareekh ko 2000, 10 kist": how a debt will be paid, as far as it was said."""
+
+    every: Every
+    rupees: int | None = None
+    times: int | None = None
+    day_text: str | None = None
+    until_text: str | None = None
+
+
+def in_parts(text: str) -> Parts | None:
+    said = Clause(text)
+    k = [*said.keys, "", ""]
+    start = every = None
+    for i in range(len(said.keys)):
+        if k[i] in _EACH and (k[i + 1] in MONTHLY | _WEEK or is_weekday(k[i + 1])):
+            start, every = i, Every.MONTH if k[i + 1] in MONTHLY else Every.WEEK
+        elif k[i] in _w("monthly weekly"):
+            start, every = i, Every.WEEK if k[i] in _WEEK else Every.MONTH
+        elif k[i] in MONTHLY | _WEEK and k[i + 1] in OF and k[i + 2] in _PART:
+            start, every = i, Every.MONTH if k[i] in MONTHLY else Every.WEEK
+    if start is None or every is None:
+        return None
+    used: set[int] = set()
+    times = day = until = None
+    for i, word in enumerate(said.words):
+        if k[i + 1] in _TAREEKH and is_amount_word(word):
+            day, used = f"{word} tareekh", used | {i}
+        elif k[i + 1] in _PART | MONTHLY | _WEEK and is_amount_word(word):
+            times, used = parse_amount(word), used | {i}
+        elif k[i] in _FIRST and every is Every.MONTH:
+            day = "pehli tareekh mahine"
+        elif k[i + 1] in _UNTIL and i and k[i] in _MONTH_NAMES:
+            number = said.words[i - 1] if said.words[i - 1].isdigit() else ""
+            until, used = f"{number} {word}".strip(), used | ({i - 1} if number else set())
+        elif is_weekday(word) and i > start:
+            day = word
+    rest = Clause(" ".join(w for i, w in enumerate(said.words) if i > start and i not in used))
+    amount = _amount(rest)
+    return Parts(every, parse_amount(amount[0]) if amount else None, times, day, until)
+
+
 def _corrected(text: str) -> str:
     """ "1500, nahi nahi, 1600 ka saman": only the last version counts."""
-    text = _last_amount(text)
+    text = last_amount(text)
     parts = re.split(r"[,.]?\s*(?:nahi|nahin|नहीं|नही)[\s,]+(?:nahi|nahin|नहीं|नही)[\s,]*", text, flags=re.IGNORECASE)
     if len(parts) < 2:
         return text
@@ -138,7 +189,7 @@ def _corrected(text: str) -> str:
     return " ".join([*kept, parts[-1]])
 
 
-def _last_amount(text: str) -> str:
+def last_amount(text: str) -> str:
     """ "700 nahi 800" and "500 ka nahi, 600 ka": the first number was a slip."""
     said = tokens(text)
     for i, word in enumerate(said):
@@ -395,6 +446,41 @@ def _stock(clause: Clause) -> HeardStock | None:
     )
 
 
+def asks_price(text: str) -> bool:
+    """ "Cheeni kitne ki aayi thi?" and "cheeni ka rate"."""
+    said = " ".join(keys(text))
+    return bool(re.search(r"\bkitne (?:ki|ka|ke|mein)\b|\b(?:rate|ret|bhav|dam|price|prais)\b", said))
+
+
+_ONE = _w("ek 1")
+
+
+def just_one(quantity: str | None) -> bool:
+    return bool(quantity) and key((quantity or "").split()[0]) in _ONE
+
+
+def rate_said(text: str) -> tuple[int, str] | None:
+    """ "44 rupaye kilo", "₹44 ka packet": what one of them costs, in rupees. "50 kilo" alone is only how much came.
+
+    "Ek peti 300 ki" is the same thing, said the other way round.
+    """
+    said = Clause(re.sub(r"₹\s?(\d[\d,]*)", r"\1 rupaye", text))
+    k = said.keys
+    for i in range(1, len(k)):
+        if k[i] not in KG:
+            continue
+        if k[i - 1] in _ONE:
+            after = " ".join(takewhile(is_amount_word, said.words[i + 1:]))
+            if after and (rupees := parse_amount(after)):
+                return rupees, said.words[i]
+        j = i - 1
+        while j >= 0 and (k[j] in OF | _RUPEES | _w("per prati har ek bhaav rate")):
+            j -= 1
+        if j < i - 1 and j >= 0 and is_amount_word(said.words[j]) and (rupees := parse_amount(said.words[j])):
+            return rupees, said.words[i]
+    return None
+
+
 def goods_were_left(text: str) -> bool:
     """ "maal utra", "saman chhod gaya": goods that came to the shop."""
     clause = Clause(text)
@@ -428,7 +514,7 @@ def _question(clause: Clause) -> HeardQuestion:
         kind = QuestionKind.BALANCE
     elif has(CREDIT, _w("lena")) and not party:
         kind = QuestionKind.TOTAL_UDHAAR
-    elif has(_w("aayi aaya aaye")):
+    elif has(_w("aayi aaya aaye bhaav rate ret")):
         kind = QuestionKind.LAST_ARRIVAL
     item = None
     if kind is QuestionKind.LAST_ARRIVAL:

@@ -15,11 +15,23 @@ from ..core.amounts import parse_printed_amount
 from ..core.dates import parse_printed_date
 from ..core.entries import EntryType
 from ..core.names import normal
+from ..core.stock import price_of_one
 from .lines import BillFacts, BoughtItem, Draft, DueLine, EntryLine, PartyRef
 from .settle import BILL_PAID_OR_NOT
 
 E = EntryType
 _MOST_ITEMS = 40
+_LONG_NUMBER = re.compile(r"(?<![\d,.])[\dXx*]*\d[\dXx* -]{4,}\d{4}(?![\d,])")
+
+
+def _mask(match: re.Match[str]) -> str:
+    digits = re.sub(r"\D", "", match[0])
+    return f"XX{digits[-4:]}" if len(digits) >= 9 or re.search(r"[Xx*]", match[0]) else match[0]
+
+
+def hide_accounts(text: str) -> str:
+    """Account numbers keep only their last four digits."""
+    return _LONG_NUMBER.sub(_mask, text)
 
 
 class BillKind(StrEnum):
@@ -27,6 +39,7 @@ class BillKind(StrEnum):
     UTILITY = "utility_bill"
     LOAN = "loan_paper"
     SALE = "sale_by_shop"
+    STATEMENT = "bank_statement"
     OTHER = "not_a_bill"
 
 
@@ -34,6 +47,15 @@ class BillItem(BaseModel):
     name: str | None = None
     quantity: str | None = None
     amount: Decimal | None = None
+
+
+class Row(BaseModel):
+    """One row of a bank statement, as printed."""
+    date: str | None = None
+    name: str | None = None
+    paid_in: str | None = None
+    paid_out: str | None = None
+    balance: str | None = None
 
 
 class Bill(BaseModel):
@@ -47,12 +69,14 @@ class Bill(BaseModel):
     total: Decimal | None = None
     payment: Literal["paid", "credit", "not_said"] | None = None
     items: list[BillItem] | None = None
+    statement: list[Row] | None = None
     unsure: list[str] = []  # fields the reader was not sure about
 
     @property
     def words(self) -> str:
         """How the card names the paper."""
-        return " ".join(part.strip() for part in (self.from_name, self.bill_number, self.total_text) if part)[:200]
+        total = None if self.kind is BillKind.STATEMENT else self.total_text  # what is left in the bank is no bill
+        return hide_accounts(" ".join(part.strip() for part in (self.from_name, self.bill_number, total) if part)[:200])
 
 
 def _same(name: str | None, ours: list[str]) -> bool:
@@ -79,7 +103,17 @@ def _item_name(printed: str) -> str:
 
 def _items(bill: Bill) -> list[BoughtItem]:
     named = [i for i in bill.items or [] if i.name and i.name.strip()]
-    return [BoughtItem(name=_item_name(i.name or ""), quantity=(i.quantity or "")[:40] or None) for i in named[:_MOST_ITEMS]]
+    printed = parse_printed_amount(bill.total_text or "")
+    adds_up = bool(printed) and all(i.amount for i in named) and sum(int((i.amount or 0) * 100) for i in named) == printed
+    found = []
+    for item in named[:_MOST_ITEMS]:
+        full = (item.name or "").split("/")[0].strip()
+        bought = BoughtItem(name=_item_name(full), quantity=(item.quantity or "")[:40] or None)
+        if adds_up and item.amount and (one := price_of_one(item.quantity, int(item.amount * 100))):
+            pack = full.removeprefix(bought.name).strip()  # a 10 kg sack and a 5 kg sack are different things
+            bought.price_paise, bought.price_unit = one[0], (f"{one[1]} ({pack})" if pack else one[1])[:40]
+        found.append(bought)
+    return found
 
 
 def to_draft(bill: Bill, *, shop: str, owner: str, today: date, read_at: datetime) -> Draft | None:
@@ -87,7 +121,7 @@ def to_draft(bill: Bill, *, shop: str, owner: str, today: date, read_at: datetim
     ours_to_collect = _same(bill.from_name, [shop, owner]) or bill.kind is BillKind.SALE
     other = bill.to_name if ours_to_collect else bill.from_name
     amount, choices = _totals(bill)
-    if bill.kind in (None, BillKind.OTHER) or not other or not (amount or choices):
+    if bill.kind in (None, BillKind.OTHER, BillKind.STATEMENT) or not other or not (amount or choices):
         return None
     if ours_to_collect and bill.payment == "paid":
         return None
@@ -96,7 +130,8 @@ def to_draft(bill: Bill, *, shop: str, owner: str, today: date, read_at: datetim
     written = parse_printed_date(bill.bill_date or "")
     seen = parse_printed_date(bill.due_date or "")
     due, maybe = (None, seen) if "due_date" in bill.unsure else (seen, None)
-    facts = BillFacts(issuer=normal(bill.from_name or ""), number=(bill.bill_number or "").strip()[:40] or None)
+    number = None if bill.kind is BillKind.LOAN else bill.bill_number  # a loan account is the same every month
+    facts = BillFacts(issuer=normal(bill.from_name or ""), number=(number or "").strip()[:40] or None)
     line: EntryLine | DueLine
     if bill.kind is BillKind.LOAN or (bill.kind is BillKind.UTILITY and bill.payment != "paid"):
         loan = bill.kind is BillKind.LOAN

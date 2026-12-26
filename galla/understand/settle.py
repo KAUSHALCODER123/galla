@@ -9,8 +9,9 @@ from datetime import date, datetime, timedelta
 from uuid import UUID
 
 from ..core.amounts import parse_amount
-from ..core.dates import When, midday, parse_date
+from ..core.dates import When, midday, month_end, parse_date
 from ..core.entries import NEEDS_PARTY, SHAPES, EntryType, Pot, moves_money
+from ..core.instalments import MOST, how_many, pay_day
 from ..core.names import Known, find, normal
 from ..core.phrase import Phrase, Rupees, phrase
 from ..core.reply import Reply, read_reply
@@ -228,6 +229,9 @@ def _happened(line: EntryLine, facts: Facts) -> Question | None:
 def _due(line: EntryLine | DueLine, facts: Facts) -> Question | None:
     if line.due_checked:
         return None
+    if line.repeat and not line.due_text:
+        following = pay_day(facts.today, line.repeat.every, 1)
+        return Question("due", phrase("ask_first_part"), _day_options([following]))
     if line.ask_due and line.due_maybe and line.due_maybe >= facts.today:
         options = (*_day_options([line.due_maybe]), Option(LATER, phrase("no_day")))
         return Question("due", phrase("ask_pay_by_maybe"), options)
@@ -245,6 +249,34 @@ def _due(line: EntryLine | DueLine, facts: Facts) -> Question | None:
         ask = phrase("ask_reminder_day", words=line.due_text)
         return Question("due", ask, (Option(LATER, phrase("no_day")),))
     return Question("due", phrase("ask_due_day"), _day_options([facts.today + timedelta(days=1)]))
+
+
+def _parts(line: EntryLine | DueLine, facts: Facts, balance: int = 0) -> Question | None:
+    """How many parts. Said, or worked out from the last day or from what the khata says is owed."""
+    repeat = line.repeat
+    if repeat is None or repeat.times or line.amount_paise is None or line.due_day is None:
+        return None
+    if repeat.until_text:
+        said = repeat.until_text
+        last = parse_date(said, facts.today, When.FUTURE).day or month_end(said, facts.today)
+        if last and last >= line.due_day:
+            repeat.times = how_many(line.due_day, repeat.every, last)
+            return None
+    owed = line.amount_paise if repeat.each_paise else balance
+    each = repeat.each_paise or line.amount_paise
+    if owed > each and -(-owed // each) <= MOST:
+        repeat.times = -(-owed // each)
+        return None
+    return Question("times", phrase("ask_times"), (Option(LATER, phrase("only_next_part")),))
+
+
+def parts_total(line: EntryLine | DueLine, balance: int = 0) -> int:
+    """Everything the parts come to. The khata's own figure wins when the last part is only smaller."""
+    assert line.amount_paise is not None
+    if line.repeat is None or line.repeat.each_paise:
+        return line.amount_paise
+    full = line.amount_paise * (line.repeat.times or 1)
+    return balance if full - line.amount_paise < balance <= full else full
 
 
 def happened_at(line: EntryLine, facts: Facts) -> datetime:
@@ -340,7 +372,7 @@ def _settle_entry(line: EntryLine, facts: Facts) -> Question | None:
     if line.type is E.TRANSFER and line.positive is None:
         options = (Option("to_bank", phrase("side_to_bank")), Option("to_cash", phrase("side_to_cash")))
         return Question("side", phrase("ask_transfer"), options)
-    return _happened(line, facts) or _due(line, facts) or _in_count(line, facts)
+    return _happened(line, facts) or _due(line, facts) or _parts(line, facts) or _in_count(line, facts)
 
 
 def _settle_due(line: DueLine, facts: Facts) -> Question | None:
@@ -352,15 +384,16 @@ def _settle_due(line: DueLine, facts: Facts) -> Question | None:
     person = facts.person(line.party.id) if line.party else None
     balance = person.balance if person else 0
     known = max(0, -balance if line.to_pay else balance)
-    if question := _amount(line, known) or _due(line, facts):
+    if question := _amount(line, known) or _due(line, facts) or _parts(line, facts, known):
         return question
     assert line.amount_paise is not None
-    if line.add_to_khata is None and known < line.amount_paise:
+    total = parts_total(line, known)
+    if line.add_to_khata is None and known < total:
         ask = phrase(
             "ask_add_to_khata",
             name=line.party.text if line.party else "",
             known=Rupees(known),
-            missing=Rupees(line.amount_paise - known),
+            missing=Rupees(total - known),
         )
         return _yes_no("add_to_khata", ask, "add_to_khata_yes", "add_to_khata_no")
     return None
@@ -455,6 +488,14 @@ def answer(line: Line, question: Question, words: str, facts: Facts) -> bool:
                     return False
                 line.due_day = day
             line.due_checked = True
+        case "times", EntryLine() | DueLine() if line.repeat:
+            count = 0 if picked == LATER else parse_amount(words) or 0
+            if picked != LATER and not 0 < count <= MOST:
+                return False
+            if count:
+                line.repeat.times = count
+            else:
+                line.repeat = None  # only the next one is written
         case "in_count", EntryLine() if picked:
             line.in_last_count = picked == YES
         case "write_off", EntryLine() if picked == YES:

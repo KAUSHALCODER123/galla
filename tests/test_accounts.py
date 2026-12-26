@@ -9,7 +9,8 @@ from galla.api.app import _safe_cell, app_routes
 from galla.api.session import RateLimit, Services
 
 from .conftest import Clock
-from .helpers import only_card, person_id, say, write
+from .helpers import confirm, only_card, person_id, say, write
+from .test_bill import PHOTO, send
 
 Visit = Callable[[], TestClient]
 
@@ -81,6 +82,11 @@ def test_shop_b_cannot_touch_shop_a(visit: Visit) -> None:
     page = a.get(f"/api/people/{ramesh}").json()
     call = a.post("/api/calls").json()["id"]
     order = a.get("/api/stock").json()["orders"][0]["id"]
+    [bill] = send(a).json()["cards"]
+    confirm(a, bill)
+    kept = f"/api/originals/{bill['id']}"
+    assert a.put(kept, files={"file": ("x", PHOTO)}).status_code == 204
+    assert b.put(kept, files={"file": ("x", PHOTO)}).status_code == 404
     before = a.get("/api/export").text
 
     version = {"version": card["version"]}
@@ -98,6 +104,9 @@ def test_shop_b_cannot_touch_shop_a(visit: Visit) -> None:
         ("DELETE", f"/api/entries/{page['entries'][0]['id']}/voice", None),
         ("POST", f"/api/dues/{page['dues'][0]['id']}/done", None),
         ("POST", f"/api/orders/{order}", {"status": "removed"}),
+        ("PUT", f"/api/orders/{order}/quantity", {"quantity": "2"}),
+        ("GET", kept, None),
+        ("DELETE", kept, None),
         ("POST", f"/api/calls/{call}/turn", {"words": "haan"}),
         ("POST", f"/api/calls/{call}/live", None),
     ]

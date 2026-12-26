@@ -14,7 +14,7 @@ from ..core.amounts import parse_printed_amount
 from ..core.dates import parse_printed_date
 from ..core.entries import EntryType, Pot
 from ..core.names import normal
-from .bill import Bill, BillKind, to_draft
+from .bill import Bill, BillKind, hide_accounts, to_draft
 from .lines import BillFacts, Draft, EntryLine, PartyRef
 
 LONGEST = 4000
@@ -29,7 +29,6 @@ _LINK = re.compile(
     r"\b[\w-]+(?:\.[\w-]+)*\.(?:com|in|co|net|org|ly|me|xyz|info|link|app|io)(?:/\S*)?(?=\W|$)",
     re.IGNORECASE,
 )
-_LONG_NUMBER = re.compile(r"(?<![\d,.])[\dXx*]*\d[\dXx* -]{4,}\d{4}(?![\d,])")
 
 
 class PaperKind(StrEnum):
@@ -60,15 +59,10 @@ def is_secret(text: str) -> bool:
     return bool(_OTP.search(text))
 
 
-def _mask(match: re.Match[str]) -> str:
-    digits = re.sub(r"\D", "", match[0])
-    return f"XX{digits[-4:]}" if len(digits) >= 9 or re.search(r"[Xx*]", match[0]) else match[0]
-
-
 def clean(text: str) -> tuple[str, bool]:
     """What may be sent to be read, and whether a link was cut out of it."""
     safe, links = _LINK.subn("[link]", text[:LONGEST])
-    return _LONG_NUMBER.sub(_mask, safe), links > 0
+    return hide_accounts(safe), links > 0
 
 
 def _in(part: str | None, text: str) -> str | None:
@@ -89,7 +83,8 @@ def _bill(paper: Paper, amount: str, text: str, owner: str) -> Bill:
     )
 
 
-def to_card(paper: Paper, text: str, *, shop: str, owner: str, today: date, read_at: datetime, linked: bool) -> Draft | None:
+def to_card(paper: Paper, text: str, *, shop: str, owner: str, today: date, read_at: datetime, linked: bool,
+            sure: bool = True) -> Draft | None:
     """None when it is not about money, or its name or amount is not in the message."""
     name, amount = _in(paper.name, text), _in(paper.amount_text, text)
     if paper.kind is PaperKind.OTHER or not name or not amount or not (paise := parse_printed_amount(amount)):
@@ -98,7 +93,8 @@ def to_card(paper: Paper, text: str, *, shop: str, owner: str, today: date, read
         day = parse_printed_date(_in(paper.date_text, text) or "")
         line = EntryLine(
             type=EntryType.PAYMENT_RECEIVED if paper.kind is PaperKind.RECEIVED else EntryType.SUPPLIER_PAID,
-            party=PartyRef(text=name[:60], printed=True), amount_paise=paise, pot=Pot.BANK, pot_said=True,
+            party=PartyRef(text=name[:60], printed=True), amount_paise=paise if sure else None,
+            amount_choices=[] if sure else [paise], pot=Pot.BANK, pot_said=True,
             day=day if day and day < today else None,
         )
         return Draft(lines=[line], spoken_at=read_at, bill=BillFacts(issuer=normal(name), linked=linked))

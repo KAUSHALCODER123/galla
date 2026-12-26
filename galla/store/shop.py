@@ -27,6 +27,14 @@ class NewEntry:
     shop_day: date
 
 
+@dataclass(frozen=True)
+class Counted:
+    id: UUID
+    cash: int
+    at: datetime
+    day: date
+
+
 class ShopStore:
     def __init__(self, conn: Connection[DictRow], shop_id: UUID) -> None:
         self._conn = conn
@@ -82,7 +90,7 @@ class ShopStore:
         self._one("SELECT set_config('galla.erase_shop', %(id)s, true)", id=str(self.shop_id))
         for table in (
             "tips_put_away", "calls", "unanswered_questions", "order_items",
-            "stock_events", "items", "cash_counts", "asks", "dues", "voice_notes",
+            "stock_events", "items", "cash_counts", "asks", "dues", "voice_notes", "originals",
         ):
             self._run(f"DELETE FROM {table} WHERE shop_id = %(shop)s")
         self._run("DELETE FROM entries WHERE shop_id = %(shop)s AND reverses_entry_id IS NOT NULL")
@@ -94,7 +102,8 @@ class ShopStore:
 
     def people(self) -> list[Row]:
         return self._all(
-            """SELECT p.id, p.name, p.detail, p.roles, p.dont_remind, COALESCE(sum(e.balance_change_paise), 0)::bigint AS balance
+            """SELECT p.id, p.name, p.detail, p.roles, p.dont_remind, p.dont_remind_until,
+                      COALESCE(sum(e.balance_change_paise), 0)::bigint AS balance
                FROM parties p LEFT JOIN entries e ON e.shop_id = p.shop_id AND e.party_id = p.id
                WHERE p.shop_id = %(shop)s GROUP BY p.id ORDER BY lower(p.name), p.id"""
         )
@@ -117,10 +126,11 @@ class ShopStore:
             id=party_id, role=role,
         )
 
-    def change_person(self, party_id: UUID, *, detail: str | None, dont_remind: bool) -> bool:
+    def change_person(self, party_id: UUID, *, detail: str | None, dont_remind: bool, until: date | None) -> bool:
         return self._run(
-            "UPDATE parties SET detail = %(detail)s, dont_remind = %(quiet)s WHERE shop_id = %(shop)s AND id = %(id)s",
-            id=party_id, detail=detail, quiet=dont_remind,
+            """UPDATE parties SET detail = %(detail)s, dont_remind = %(quiet)s, dont_remind_until = %(until)s
+               WHERE shop_id = %(shop)s AND id = %(id)s""",
+            id=party_id, detail=detail, quiet=dont_remind, until=until if dont_remind else None,
         ) == 1
 
     def recent_names(self) -> list[str]:
@@ -280,6 +290,43 @@ class ShopStore:
         )
         return row["paise"] if row else None
 
+    # --- a bill's own photo or PDF ---
+
+    def keep_original(self, draft_id: UUID, mime: str, file: bytes, at: datetime, most: int) -> str | None:
+        """Only for a bill that was written down. Returns why not, or None when it is kept."""
+        self.lock()
+        bill = self._one(
+            """SELECT 1 AS yes FROM drafts d JOIN utterances u ON u.shop_id = d.shop_id AND u.id = d.utterance_id
+               WHERE d.shop_id = %(shop)s AND d.id = %(id)s AND d.status = 'confirmed' AND u.channel = 'bill'""",
+            id=draft_id,
+        )
+        if bill is None:
+            return "not_found"
+        kept = self._one("SELECT count(*) AS n FROM originals WHERE shop_id = %(shop)s")
+        if kept and kept["n"] >= most:
+            return "too_many_kept"
+        self._run(
+            """INSERT INTO originals (draft_id, shop_id, mime, file, kept_at)
+               VALUES (%(id)s, %(shop)s, %(mime)s, %(file)s, %(at)s)
+               ON CONFLICT DO NOTHING""",
+            id=draft_id, mime=mime, file=file, at=at,
+        )
+        return None
+
+    def originals(self) -> list[Row]:
+        return self._all(
+            """SELECT o.draft_id AS id, o.mime, o.kept_at, u.words FROM originals o
+               JOIN drafts d ON d.shop_id = o.shop_id AND d.id = o.draft_id
+               JOIN utterances u ON u.shop_id = d.shop_id AND u.id = d.utterance_id
+               WHERE o.shop_id = %(shop)s ORDER BY o.kept_at DESC"""
+        )
+
+    def original(self, draft_id: UUID) -> Row | None:
+        return self._one("SELECT mime, file FROM originals WHERE shop_id = %(shop)s AND draft_id = %(id)s", id=draft_id)
+
+    def delete_original(self, draft_id: UUID) -> bool:
+        return self._run("DELETE FROM originals WHERE shop_id = %(shop)s AND draft_id = %(id)s", id=draft_id) == 1
+
     # --- entries ---
 
     def add_entry(
@@ -406,6 +453,14 @@ class ShopStore:
         )
         return (CashCount(row["counted_at"], row["cash_paise"], row["bank_paise"]), row["shop_day"]) if row else None
 
+    def last_counts(self) -> list[Counted]:
+        """The last two, newest first."""
+        rows = self._all(
+            """SELECT id, cash_paise, counted_at, shop_day FROM cash_counts WHERE shop_id = %(shop)s
+               ORDER BY counted_at DESC LIMIT 2"""
+        )
+        return [Counted(r["id"], r["cash_paise"], r["counted_at"], r["shop_day"]) for r in rows]
+
     def moved_since(self, moment: datetime) -> tuple[int, int]:
         """Cash and bank changes after a count. Entries from before it are already in the box."""
         row = self._one(
@@ -456,7 +511,7 @@ class ShopStore:
     def due_of(self, entry_id: UUID) -> Row | None:
         return self._one(
             """SELECT to_pay, amount_paise AS amount, due_day, spoken_date FROM dues
-               WHERE shop_id = %(shop)s AND entry_id = %(id)s AND status = 'open'""",
+               WHERE shop_id = %(shop)s AND entry_id = %(id)s AND status = 'open' ORDER BY due_day LIMIT 1""",
             id=entry_id,
         )
 
@@ -485,16 +540,21 @@ class ShopStore:
         found: UUID = row["id"]
         return found
 
-    def add_stock_event(self, item_id: UUID, kind: str, quantity: str | None, at: datetime, draft_id: UUID | None) -> None:
+    def add_stock_event(
+        self, item_id: UUID, kind: str, quantity: str | None, at: datetime, draft_id: UUID | None,
+        price: tuple[int, str] | None = None,
+    ) -> None:
         self._run(
-            """INSERT INTO stock_events (id, shop_id, item_id, draft_id, type, quantity, happened_at)
-               VALUES (%(id)s, %(shop)s, %(item)s, %(draft)s, %(type)s, %(quantity)s, %(at)s)""",
+            """INSERT INTO stock_events (id, shop_id, item_id, draft_id, type, quantity, happened_at, price_paise, price_unit)
+               VALUES (%(id)s, %(shop)s, %(item)s, %(draft)s, %(type)s, %(quantity)s, %(at)s, %(price)s, %(unit)s)""",
             id=uuid4(), item=item_id, draft=draft_id, type=kind, quantity=quantity, at=at,
+            price=price[0] if price else None, unit=price[1] if price else None,
         )
 
     def stock_events(self) -> list[Row]:
         return self._all(
-            """SELECT i.id AS item_id, i.name, i.match_key, s.type, s.quantity, s.happened_at FROM stock_events s
+            """SELECT i.id AS item_id, i.name, i.match_key, s.type, s.quantity, s.happened_at, s.price_paise, s.price_unit
+               FROM stock_events s
                JOIN items i ON i.shop_id = s.shop_id AND i.id = s.item_id
                WHERE s.shop_id = %(shop)s ORDER BY s.happened_at"""
         )
@@ -513,6 +573,12 @@ class ShopStore:
                JOIN items i ON i.shop_id = o.shop_id AND i.id = o.item_id
                WHERE o.shop_id = %(shop)s AND o.status = 'open' ORDER BY o.created_at"""
         )
+
+    def set_order_quantity(self, order_id: UUID, quantity: str) -> bool:
+        return self._run(
+            "UPDATE order_items SET quantity = %(quantity)s WHERE shop_id = %(shop)s AND id = %(id)s AND status = 'open'",
+            id=order_id, quantity=quantity,
+        ) == 1
 
     def close_order(self, order_id: UUID, status: str) -> bool:
         return self._run(

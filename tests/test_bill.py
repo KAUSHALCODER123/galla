@@ -59,7 +59,7 @@ def test_a_bill_becomes_a_card_and_is_saved_only_after_a_yes(demo: TestClient) -
     assert card["question"] is None
     assert (card["lines"][0]["title"], card["lines"][0]["amount"]) == ("Gupta Traders se udhaar maal", 684000)
     assert card["lines"][0]["notes"] == ["Shanivar 2 Jan ko dena hai", "Guruvar 24 Dec ki baat"]
-    assert card["goods"] == ["Aata, 10 bori", "Cheeni, 50 kg", "Tel, 6"]
+    assert card["goods"] == ["Aata, 10 bori, ₹390/bori (10 kg)", "Cheeni, 50 kg, ₹42/kg", "Tel, 6, ₹140/piece (1 L)"]
     assert balance(demo, "Gupta Traders") == -8000
 
     assert confirm(demo, card).status_code == 200

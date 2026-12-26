@@ -6,9 +6,12 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from ..core.amounts import parse_amount
 from ..core.entries import NEEDS_PARTY, EntryType, Pot
+from ..core.instalments import MOST, Every
 from ..core.native import number_alone, without_ending
 from ..core.script import key, keys
+from ..core.stock import unit_name
 from . import rules
 from .heard import Heard, HeardEntry, Intent, StockType
 
@@ -20,6 +23,15 @@ class PartyRef(BaseModel):
     id: UUID | None = None
     is_new: bool = False
     printed: bool = False  # read from a bill, so it was not misheard
+
+
+class Repeat(BaseModel):
+    """A debt paid in parts. `times` stays empty until it is said, or worked out from the khata."""
+
+    every: Every
+    each_paise: int | None = None  # empty when the line's own amount is one part
+    times: int | None = None
+    until_text: str | None = None
 
 
 class EntryLine(BaseModel):
@@ -47,6 +59,7 @@ class EntryLine(BaseModel):
     at: datetime | None = None  # the exact moment, when it stands in for an entry already written
     in_last_count: bool | None = None
     write_off_checked: bool = False
+    repeat: Repeat | None = None
     source_words: str = ""
 
 
@@ -65,6 +78,7 @@ class DueLine(BaseModel):
     ask_due: bool = False
     due_maybe: date | None = None  # a last date the reader was not sure of
     add_to_khata: bool | None = None  # the khata does not show this debt yet: add it?
+    repeat: Repeat | None = None
     source_words: str = ""
 
 
@@ -82,6 +96,8 @@ class StockLine(BaseModel):
     item: str
     quantity: str | None = None
     order: bool = False
+    price_paise: int | None = None  # of one unit
+    price_unit: str | None = None
 
 
 Line = Annotated[EntryLine | DueLine | CountLine | StockLine, Field(discriminator="kind")]
@@ -90,6 +106,8 @@ Line = Annotated[EntryLine | DueLine | CountLine | StockLine, Field(discriminato
 class BoughtItem(BaseModel):
     name: str
     quantity: str | None = None
+    price_paise: int | None = None  # of one unit, and only when the rows add up to the printed total
+    price_unit: str | None = None
 
 
 class BillFacts(BaseModel):
@@ -151,7 +169,7 @@ def _line(heard: HeardEntry, transcript: str) -> Line:
     words = _spoken(heard.source_words, transcript) or transcript
     name = _spoken_name(heard.party_text, transcript)
     party = PartyRef(text=name) if name else None
-    spoken_amount = _spoken(heard.amount_text, transcript)
+    spoken_amount = _spoken(heard.amount_text, rules.last_amount(transcript))  # in "700 nahi 800" the 700 was a slip
     amount_text = number_alone(spoken_amount) if spoken_amount else None
     if heard.type in ("cash_count", EntryType.COUNT_ADJUSTMENT):  # only a day close adjusts the cash
         return CountLine(
@@ -180,7 +198,7 @@ def _line(heard: HeardEntry, transcript: str) -> Line:
         type=kind,
         party=party,
         amount_text=amount_text,
-        model_rupees=heard.amount_rupees,
+        model_rupees=heard.amount_rupees if amount_text or not heard.amount_text else None,
         pot=Pot.BANK if cheque or heard.money_pot == "bank" else Pot.CASH,
         pot_said=cheque or heard.money_pot != "unknown",
         cheque=cheque,
@@ -234,7 +252,7 @@ def _what_we_heard(line: EntryLine) -> None:
     if line.type in (EntryType.OWNER_ADDED, EntryType.TRANSFER) and one == EntryType.SUPPLIER_PAID and ours[0].party_text:
         line.type = EntryType.SUPPLIER_PAID  # "Gupta ji ke khate mein 2000 online daale" is not the owner's own money
         line.party = line.party or PartyRef(text=rules.as_said(ours[0].party_text.split(), line.source_words))
-    if line.amount_text is None and line.model_rupees is None and _one_amount(line.source_words):
+    if line.amount_text is None and line.model_rupees is None and _one_amount(rules.last_amount(line.source_words)):
         line.amount_text, line.model_rupees = ours[0].amount_text, ours[0].amount_rupees  # one number, written with its ₹
     if not line.happened_text and not line.due_text:
         line.happened_text, line.due_text = _day(ours[0].happened_text), ours[0].due_text
@@ -261,10 +279,50 @@ def _one_thing(heard: Heard, transcript: str) -> list[HeardEntry]:
     return heard.entries
 
 
-def _item(text: str) -> str:
-    """ "Surf Excel ka packet" is Surf Excel."""
-    words = text.split()
-    while len(words) > 1 and key(words[-1]) in rules.KG | rules.OF:
+_OWED = (EntryType.LOAN_TAKEN, EntryType.PURCHASE_CREDIT, EntryType.CREDIT_SALE, EntryType.CASH_LENT)
+
+
+def _in_parts(drafts: list[Draft], transcript: str) -> list[Draft]:
+    """ "Suresh se 10000 liya, har mahine 2000 dunga, 5 kist" is one loan with parts: one card, not three."""
+    parts = rules.in_parts(transcript)
+    if parts is None or not drafts:
+        return drafts
+    lines = [x for d in drafts for x in d.lines if isinstance(x, EntryLine | DueLine)]
+    if not rules.Clause(transcript).has(rules.GAVE):  # "Saral Finance ki mahine ki kist 4250": nothing was paid yet
+        for d in drafts:
+            if isinstance(x := d.lines[0], EntryLine) and x.type in (None, EntryType.LOAN_REPAID) and x.party and x.amount_text:
+                d.lines = [DueLine(to_pay=True, party=x.party, amount_text=x.amount_text, model_rupees=x.model_rupees,
+                                   source_words=x.source_words)]
+        lines = [x for d in drafts for x in d.lines if isinstance(x, EntryLine | DueLine)]
+    new_debt = next((x for x in lines if isinstance(x, EntryLine) and x.type in _OWED and parts.rupees), None)
+    debt = new_debt or next((x for x in lines if isinstance(x, DueLine)), None)
+    if debt is None:  # "har mahine 2000 dena hai" was read as 2,000 spent
+        ours = [e for e in rules.understand(transcript).entries if e.type in ("due_to_pay", "due_to_receive")]
+        if len(ours) != 1 or len(drafts) != 1 or not isinstance(owed := _line(ours[0], transcript), DueLine):
+            return drafts
+        debt = owed
+        drafts = [Draft(lines=[debt], spoken_at=drafts[0].spoken_at)]
+    debt.repeat = Repeat(
+        every=parts.every, each_paise=parts.rupees * 100 if new_debt and parts.rupees else None,
+        times=parts.times if parts.times and 0 < parts.times <= MOST else None, until_text=parts.until_text,
+    )
+    debt.due_text = parts.day_text
+    said = {str(n) for n in (parts.rupees, parts.times) if n}
+
+    def the_same(line: Line) -> bool:
+        """What a model made of the parts, or of how many there are."""
+        if not isinstance(line, EntryLine | DueLine) or line is debt:
+            return False
+        other = debt.party and line.party and keys(line.party.text) != keys(debt.party.text)
+        vague = isinstance(line, DueLine) or line.type is None
+        return not other and vague and str(line.model_rupees or "") in said
+    return [d for d in drafts if not the_same(d.lines[0])]
+
+
+def _item(text: str, quantity: str | None) -> str:
+    """ "Surf Excel ka packet" is Surf Excel, and "Tel 5 litre" is Tel when 5 litre is how much came."""
+    words, count = text.split(), keys((quantity or "").partition(" ")[0])
+    while len(words) > 1 and (key(words[-1]) in rules.KG | rules.OF or keys(words[-1]) == count):
         words.pop()
     return " ".join(words)
 
@@ -281,12 +339,24 @@ def to_drafts(heard: Heard, transcript: str, spoken_at: datetime) -> list[Draft]
         if ours.stock and not ours.entries:
             named = [s.model_copy(update={"item_text": rules.as_said(s.item_text.split(), transcript)}) for s in ours.stock]
             entries, heard = [], heard.model_copy(update={"stock": named})
+    rate = rules.rate_said(transcript)
+    came = heard.stock
+    if rate and not any(e.party_text for e in entries):  # a model can take the price for how much came
+        came = rules.understand(transcript).stock or came
+    if not (rate and len(came) == 1 and came[0].type is StockType.ARRIVED):
+        rate = None
+    if rate:  # "tel 5 litre aaya, 140 rupaye litre" says what one costs, not that 140 was paid
+        not_money = (None, rate[0], parse_amount((came[0].quantity_text or "").partition(" ")[0]))
+        entries = [e for e in entries if e.party_text or parse_amount(number_alone(e.amount_text or "") or "") not in not_money]
+        heard = heard.model_copy(update={"stock": came})
     for item in entries:
         line = _line(item, transcript)
         if _not_paid(line):
             continue
         if isinstance(line, EntryLine):
             _what_we_heard(line)
+            if rate and line.model_rupees == rate[0] and not rules.just_one(came[0].quantity_text):
+                line.amount_text = line.model_rupees = None  # the price of one, so ask what all of it cost
         if (
             isinstance(line, EntryLine)
             and line.type is EntryType.PAYMENT_RECEIVED
@@ -307,8 +377,11 @@ def to_drafts(heard: Heard, transcript: str, spoken_at: datetime) -> list[Draft]
         if signal.item_text.strip():
             opened = len(heard.stock) == 1 and rules.last_one_opened(transcript)  # the last box is open: not finished yet
             stock = StockLine(
-                type=StockType.RUNNING_LOW if opened else signal.type, item=_item(signal.item_text),
-                quantity=signal.quantity_text, order=signal.order or opened,
+                type=StockType.RUNNING_LOW if opened else signal.type, item=_item(signal.item_text, signal.quantity_text),
+                quantity=signal.quantity_text,
+                order=signal.order or opened or signal.type in (StockType.RAN_OUT, StockType.RUNNING_LOW),
             )
+            if rate:
+                stock.price_paise, stock.price_unit = rate[0] * 100, unit_name(rate[1])
             drafts.append(Draft(lines=[stock], spoken_at=spoken_at))
-    return drafts
+    return _in_parts(drafts, transcript)

@@ -77,6 +77,14 @@ export const api = {
   day: (audio: Blob, clientId: string, ageSeconds: number) =>
     json<Heard>("POST", "/day", audioForm(audio, { client_id: clientId, age_seconds: String(ageSeconds) })),
   message: (text: string, clientId: string) => json<Heard>("POST", "/messages", { text, client_id: clientId }),
+  keptBills: () => json<S["Original"][]>("GET", "/originals"),
+  keptBill: async (id: string) => (await send("GET", `/originals/${id}`)).blob(),
+  keepBill: (id: string, file: Blob) => {
+    const form = new FormData();
+    form.append("file", file, "bill");
+    return done("PUT", `/originals/${id}`, form);
+  },
+  forgetBill: (id: string) => done("DELETE", `/originals/${id}`),
   bill: (file: Blob, clientId: string) => {
     const form = new FormData();
     form.append("file", file, "bill");
@@ -111,6 +119,7 @@ export const api = {
   week: () => json<WeekPage>("GET", "/week"),
   putTipAway: () => json<void>("POST", "/tip/put-away"),
   stock: () => json<StockPage>("GET", "/stock"),
+  orderQuantity: (id: string, quantity: string) => done("PUT", `/orders/${id}/quantity`, { quantity }),
   order: (id: string, status: "ordered" | "removed") => done("POST", `/orders/${id}`, { status }),
 
   calls: () => json<DailyCall>("GET", "/calls"),

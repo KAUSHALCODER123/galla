@@ -35,7 +35,7 @@ class CallState(BaseModel):
     card: UUID | None = None  # the card being talked about right now
     waiting: list[UUID] = []
     unclear: int = 0
-    cash_counted: bool = False
+    closing: bool = False  # the card is the cash difference, the last thing before stock
     written: list[UUID] = []  # cards that got a yes in this call
 
 
@@ -191,6 +191,9 @@ class EveningCall:
             if card:
                 state.card = card.id
                 return card.read_aloud
+        if state.closing:
+            state.closing = False
+            return self._next(state)
         if state.step is Step.CASH:
             state.step = Step.MORE
         if state.step is Step.STOCK:
@@ -199,6 +202,9 @@ class EveningCall:
 
     def _next(self, state: CallState) -> tuple[Phrase, ...]:
         if state.step is Step.MORE:
+            if card := self._desk.cash_difference():
+                state.card, state.closing = card.id, True
+                return card.read_aloud
             state.step = Step.STOCK
             return (phrase("call_stock"),)
         state.step = Step.ENDED

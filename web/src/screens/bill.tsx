@@ -10,7 +10,7 @@ import { inbox } from "../inbox";
 import { shrink } from "../photo";
 import { takeShared } from "../shared";
 import { TalkBar } from "../talk";
-import { Page, Problem, useAction } from "../ui";
+import { Page, Problem, useAction, useLoad } from "../ui";
 import { sayAloud } from "../voice";
 
 type Paper = { id: string; url: string | null } & ({ file: Blob } | { text: string });
@@ -21,7 +21,10 @@ export function BillScreen() {
   const reading = useAction();
   const [paper, setPaper] = useState<Paper>();
   const [card, setCard] = useState<Card>();
+  const [waiting, setWaiting] = useState<Card[]>([]); // a statement makes one card for each payment
   const [said, setSaid] = useState<Spoken | null>(null);
+  const [written, setWritten] = useState<string>(); // the bill just saved, whose photo can be kept
+  const [keptNow, setKeptNow] = useState(0);
 
   useEffect(() => () => { if (paper?.url) URL.revokeObjectURL(paper.url); }, [paper]);
 
@@ -29,14 +32,16 @@ export function BillScreen() {
 
   const read = (from: Paper) => void reading.run(async () => {
     const { cards, reply } = "text" in from ? await api.message(from.text, from.id) : await api.bill(from.file, from.id);
-    if (cards.length > 1) return go("/", { state: { said: reply } }); // the cards wait there, one at a time
     setCard(cards[0]);
+    setWaiting(cards.slice(1));
     setSaid(reply);
     const first = reply ?? cards[0]?.say;
     if (first) void sayAloud(first, me.language);
   });
   const take = async (file: Blob) => {
     setCard(undefined);
+    setWaiting([]);
+    setWritten(undefined);
     setSaid(null);
     const small = await shrink(file);
     const next = { id: crypto.randomUUID(), file: small, url: small.type.startsWith("image/") ? URL.createObjectURL(small) : null };
@@ -46,6 +51,8 @@ export function BillScreen() {
   const paste = (text: string) => {
     if (!text.trim()) return;
     setCard(undefined);
+    setWaiting([]);
+    setWritten(undefined);
     setSaid(null);
     const next = { id: crypto.randomUUID(), text: text.trim(), url: null };
     setPaper(next);
@@ -63,10 +70,12 @@ export function BillScreen() {
     if (file) void take(file);
   };
   const closed = (done: Spoken | null, _person?: string | null, spoken = true) => {
-    setCard(undefined);
+    if (done && paper && "file" in paper) setWritten(card?.id);
+    setCard(waiting[0]);
+    setWaiting(waiting.slice(1));
     setSaid(done);
-    if (!done) return go("/");
-    if (spoken) void sayAloud(done, me.language);
+    if (!done && !waiting.length && !written) return go("/");
+    if (done && spoken) void sayAloud(done, me.language);
   };
   const bar = useAnswer(card, { onChange: setCard, onClosed: (done, spoken) => closed(done, null, spoken) });
 
@@ -75,11 +84,19 @@ export function BillScreen() {
       {paper && (paper.url
         ? <img className="paper" src={paper.url} alt={say("bill")} />
         : <p className="note heard-text">{"text" in paper ? paper.text : say("bill_pdf")}</p>)}
-      {reading.busy && <p className="note" role="status">{say("bill_reading")}</p>}
+      {reading.busy && !written && <p className="note" role="status">{say("bill_reading")}</p>}
       <Problem code={reading.error} />
       {reading.error && paper && <button className="button main wide" onClick={() => read(paper)}>{say("retry")}</button>}
       {said && <p className="note said" role="status">{said.text}</p>}
-      {card && <ConfirmCard card={card} aloud missed={bar.missed} onChange={setCard} onClosed={closed} onStale={() => go("/")} />}
+      {written && !card && paper && "file" in paper && (
+        <button className="button wide" disabled={reading.busy} onClick={() => void reading.run(async () => {
+          await api.keepBill(written, paper.file);
+          setWritten(undefined);
+          setKeptNow((n) => n + 1);
+        })}><Icon name="file" />{say("bill_keep")}</button>
+      )}
+      {waiting.length > 0 && <p className="small">{say("cards_left")}: {waiting.length + 1}</p>}
+      {card && <ConfirmCard key={card.id} card={card} aloud missed={bar.missed} onChange={setCard} onClosed={closed} onStale={() => go("/")} />}
       <Problem code={bar.error} />
       {!card && !reading.busy && (
         <section>
@@ -105,11 +122,46 @@ export function BillScreen() {
               </ul>
             </details>
           )}
+          <KeptBills key={keptNow} />
           <p className="small">{say("bill_privacy")}</p>
           <p className="small">{say("message_privacy")}</p>
         </section>
       )}
       {card && <TalkBar busy={bar.busy} hint="reply_here" onWords={bar.onWords} onAudio={bar.onAudio} />}
     </Page>
+  );
+}
+
+/** Bills the shopkeeper chose to keep. Each one can be seen again or deleted. */
+function KeptBills() {
+  const { say } = useApp();
+  const kept = useLoad(api.keptBills);
+  const { busy, error, run } = useAction();
+  const [seen, setSeen] = useState<{ id: string; url: string; pdf: boolean }>();
+  useEffect(() => () => { if (seen) URL.revokeObjectURL(seen.url); }, [seen]);
+  if (!kept.data?.length) return null;
+  const look = (id: string) => void run(async () => {
+    const file = await api.keptBill(id);
+    setSeen({ id, url: URL.createObjectURL(file), pdf: file.type === "application/pdf" });
+  });
+  return (
+    <details>
+      <summary>{say("bill_kept")} ({kept.data.length})</summary>
+      <Problem code={error} />
+      <ul className="list">
+        {kept.data.map((bill) => (
+          <li key={bill.id}>
+            <span><b>{bill.words}</b><small>{bill.day}</small></span>
+            <span className="end pair">
+              <button className="chip" disabled={busy} onClick={() => look(bill.id)}>{say("bill_see")}</button>
+              <button className="chip" disabled={busy} onClick={() => void run(async () => { await api.forgetBill(bill.id); setSeen(undefined); await kept.reload(); })}>{say("remove")}</button>
+            </span>
+            {seen && seen.id === bill.id && (seen.pdf
+              ? <a className="button wide" href={seen.url} target="_blank" rel="noreferrer"><Icon name="file" />{say("bill_open_pdf")}</a>
+              : <img className="paper" src={seen.url} alt={bill.words} />)}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

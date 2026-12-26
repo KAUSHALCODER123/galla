@@ -92,10 +92,15 @@ class DailyCallChange(_In):
 class PersonChange(_In):
     detail: Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)]
     dont_remind: bool
+    dont_remind_until: date | None = None  # its last day; empty means until they say so
 
 
 class OrderChange(_In):
     status: Literal["ordered", "removed"]
+
+
+class OrderQuantity(_In):
+    quantity: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
 
 
 class Erase(_In):
@@ -244,6 +249,7 @@ class PersonOut(BaseModel):
     detail: str | None
     balance: int
     dont_remind: bool
+    dont_remind_until: date | None
 
 
 class EntryOut(BaseModel):
@@ -271,10 +277,24 @@ class PersonPage(BaseModel):
     entries: list[EntryOut]
 
 
+class Suggested(BaseModel):
+    quantity: str
+    say: str
+
+
 class OrderOut(BaseModel):
     id: UUID
     name: str
     quantity: str | None
+    suggest: Suggested | None  # only while no quantity is written
+
+
+class Original(BaseModel):
+    """A bill's photo or PDF the shopkeeper asked to keep."""
+
+    id: UUID
+    words: str
+    day: str
 
 
 class ItemInsight(BaseModel):

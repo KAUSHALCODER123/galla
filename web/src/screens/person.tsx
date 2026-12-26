@@ -9,10 +9,11 @@ import { hush, playBack } from "../voice";
 import { Balance, Loaded, Page, Problem, useAction, useLoad } from "../ui";
 
 export function PersonScreen({ id }: { id: string }) {
-  const { say, money, me } = useApp();
+  const { say, me } = useApp();
   const page = useLoad(() => api.person(id));
   const { busy, error, run } = useAction();
   const [, go] = useLocation();
+  const dueDone = (due: string) => void run(async () => { await api.dueDone(due); await page.reload(); });
   return (
     <Page title={page.data?.person.name ?? say("khata")} back={() => go("/khata")}>
       <Problem code={error} />
@@ -27,17 +28,10 @@ export function PersonScreen({ id }: { id: string }) {
           {dues.length > 0 && (
             <section>
               <h2>{say("dues")}</h2>
-              <ul className="list">
-                {dues.map((due) => (
-                  <li key={due.id}>
-                    <span><b>{due.day ?? say("no_day")}</b><small>{say(due.to_pay ? "you_owe" : "they_owe")}</small></span>
-                    <span className="end">
-                      <b>{money(due.amount)}</b>
-                      <button className="chip" disabled={busy} onClick={() => void run(async () => { await api.dueDone(due.id); await page.reload(); })}>{say("due_done")}</button>
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <Dues dues={dues.slice(0, FIRST_DUES)} busy={busy} onDone={dueDone} />
+              {dues.length > FIRST_DUES && (
+                <details><summary>{say("more_dues")} ({dues.length - FIRST_DUES})</summary><Dues dues={dues.slice(FIRST_DUES)} busy={busy} onDone={dueDone} /></details>
+              )}
             </section>
           )}
           <section>
@@ -55,6 +49,25 @@ export function PersonScreen({ id }: { id: string }) {
         </>
       )}</Loaded>
     </Page>
+  );
+}
+
+const FIRST_DUES = 4; // a loan can have sixty
+
+function Dues({ dues, busy, onDone }: { dues: PersonPage["dues"]; busy: boolean; onDone: (id: string) => void }) {
+  const { say, money } = useApp();
+  return (
+    <ul className="list">
+      {dues.map((due) => (
+        <li key={due.id}>
+          <span><b>{due.day ?? say("no_day")}</b><small>{say(due.to_pay ? "you_owe" : "they_owe")}</small></span>
+          <span className="end">
+            <b>{money(due.amount)}</b>
+            <button className="chip" disabled={busy} onClick={() => onDone(due.id)}>{say("due_done")}</button>
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -145,11 +158,12 @@ function About({ person, onSaved }: { person: Person; onSaved: () => Promise<voi
   const { busy, error, run } = useAction();
   const [detail, setDetail] = useState(person.detail ?? "");
   const [quiet, setQuiet] = useState(person.dont_remind);
+  const [until, setUntil] = useState(person.dont_remind ? person.dont_remind_until ?? "" : "");
   const [saved, setSaved] = useState(false);
   const save = (event: FormEvent) => {
     event.preventDefault();
     void run(async () => {
-      await api.changePerson(person.id, { detail, dont_remind: quiet });
+      await api.changePerson(person.id, { detail, dont_remind: quiet, dont_remind_until: (quiet && until) || null });
       await onSaved();
       setSaved(true);
     });
@@ -158,6 +172,7 @@ function About({ person, onSaved }: { person: Person; onSaved: () => Promise<voi
     <form className="fields" onSubmit={save} onChange={() => setSaved(false)}>
       <label>{say("detail")}<input value={detail} onChange={(e) => setDetail(e.target.value)} maxLength={60} /></label>
       <label className="tick"><input type="checkbox" checked={quiet} onChange={(e) => setQuiet(e.target.checked)} />{say("dont_remind")}</label>
+      {quiet && <label>{say("dont_remind_until")}<input type="date" value={until} onChange={(e) => setUntil(e.target.value)} /></label>}
       <Problem code={error} />
       <button className="button" disabled={busy}>{say(saved ? "saved" : "save")}</button>
     </form>
