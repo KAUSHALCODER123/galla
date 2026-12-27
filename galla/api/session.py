@@ -136,11 +136,14 @@ def services(request: Request) -> Services:
 ServicesDep = Annotated[Services, Depends(services)]
 
 
-def signed_in(use: ServicesDep, galla_session: Annotated[str | None, Cookie()] = None) -> Shop:
+def signed_in(request: Request, use: ServicesDep, galla_session: Annotated[str | None, Cookie()] = None) -> Shop:
     row = None
-    if galla_session:
+    # A trial uses an in-memory session in this tab, never the regular shop cookie.
+    trial = request.headers.get("X-Galla-Trial")
+    token = trial if trial is not None else galla_session
+    if token:
         with use.db.accounts() as accounts:
-            row = accounts.session(galla_session, use.now())
+            row = accounts.session(token, use.now(), trial=trial is not None)
     if row is None:
         raise DeskError("signed_out")
     return Shop(row["shop_id"], row["user_id"], row["shop"], row["owner"], Lang(row["language"]), row["is_demo"], use)

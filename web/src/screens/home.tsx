@@ -14,7 +14,7 @@ import { reviewOrder } from "./cards";
 const TILES = [["/bill", "camera", "bill"], ["/call", "chat", "talk_to_galla"], ["/khata", "khata", "khata"], ["/stock", "stock", "stock"], ["/money", "money", "money"], ["/day", "mic", "day"]] as const;
 
 export function HomeScreen() {
-  const { say, me, hidden, setHidden } = useApp();
+  const { say, me, hidden, setHidden, trial } = useApp();
   const home = useLoad(api.home);
   const talk = useAction();
   // What the whole-day screen had to say on its way back here.
@@ -33,6 +33,7 @@ export function HomeScreen() {
     setQueue(await waiting());
   }, [reload]);
   useEffect(() => {
+    if (trial) return;
     const quietly = () => void flush().catch(() => {});
     quietly();
     window.addEventListener("online", quietly);
@@ -41,7 +42,7 @@ export function HomeScreen() {
       window.removeEventListener("online", quietly);
       clearInterval(timer);
     };
-  }, [flush]);
+  }, [flush, trial]);
 
   const hear = (what: Pick<Note, "words" | "audio">) => void talk.run(() => hearNow(what));
   const hearNow = async (what: Pick<Note, "words" | "audio">, spoken = !!what.audio) => {
@@ -52,7 +53,7 @@ export function HomeScreen() {
     try {
       heard = await deliver(note);
     } catch (error) {
-      if (!canWait(error)) throw error;
+      if (trial || !canWait(error)) throw error;
       await keep(note);
       setQueue(await waiting());
       if (error instanceof ApiError && error.code === "offline") return;
@@ -95,7 +96,7 @@ export function HomeScreen() {
         <button className="square" onClick={() => setHidden(!hidden)} aria-label={say(hidden ? "unhide" : "hide")}>
           <Icon name={hidden ? "eye_off" : "eye"} />
         </button>
-        <Link className="square" href="/settings" aria-label={say("settings")}><Icon name="settings" /></Link>
+        {!trial && <Link className="square" href="/settings" aria-label={say("settings")}><Icon name="settings" /></Link>}
       </>
     }>
       <Problem code={talk.error ?? bar.error} />
@@ -118,7 +119,7 @@ export function HomeScreen() {
           </nav>
         </>
       )}</Loaded>
-      {!card && <p className="small">{say("example")}</p>}
+      {!trial && !card && <p className="small">{say("example")}</p>}
       {card
         ? <TalkBar key={card.id} busy={busy} hint="reply_here"
             onWords={(words) => { voiceReply.current = false; bar.onWords(words); }}

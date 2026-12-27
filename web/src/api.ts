@@ -27,13 +27,23 @@ export class ApiError extends Error {
   }
 }
 
+export type TrialAction = S["TrialAction"];
+export type TrialFeedback = S["TrialFeedback"];
+
+// Only this tab holds the demo session. Reloading /try starts again at consent.
+let trialToken: string | undefined;
+
 async function send(method: string, path: string, body?: unknown): Promise<Response> {
   const form = body instanceof FormData;
   let response: Response;
   try {
     response = await fetch(`/api${path}`, {
       method,
-      headers: body && !form ? { "Content-Type": "application/json" } : {},
+      credentials: trialToken || path === "/try" ? "omit" : "same-origin",
+      headers: {
+        ...(!!body && !form && { "Content-Type": "application/json" }),
+        ...(trialToken && { "X-Galla-Trial": trialToken }),
+      },
       body: form ? body : body ? JSON.stringify(body) : null,
     });
   } catch {
@@ -61,6 +71,13 @@ function audioForm(audio: Blob, more: Record<string, string> = {}): FormData {
 }
 
 export const api = {
+  startTrial: async (test: boolean) => {
+    const session = await json<S["TrialSession"]>("POST", "/try", { consent: true, test });
+    trialToken = session.token;
+    return { test: session.test, me: await api.me() };
+  },
+  task: (body: TrialAction) => json<S["TrialStatus"]>("POST", "/try/task", body),
+  feedback: (body: TrialFeedback) => done("POST", "/try/feedback", body),
   me: () => json<Me>("GET", "/me"),
   demo: (language: Lang, empty: boolean) => json<Me>("POST", "/demo", { language, empty }),
   login: (phone: string, pin: string) => json<Me>("POST", "/login", { phone, pin }),

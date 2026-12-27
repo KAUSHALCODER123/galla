@@ -122,3 +122,13 @@ summary { min-height: 48px; display: flex; align-items: center; color: var(--blu
 .loading { display: grid; gap: 14px; padding: 12px 0; } .loading i { height: 72px; border-radius: var(--radius); background: var(--paper-2); } .loading i:first-child { height: 180px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none; } }
 .month dl { margin: 8px 0 0; } .month dl div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; } .month dd { margin: 0; font-weight: 700; }
+
+.trial-intro { padding-top: 20px; gap: 18px; }
+.trial-intro .fields { gap: 24px; }
+.trial-intro .choice { margin-top: 10px; }
+.trial-task { position: sticky; top: 0; z-index: 1; padding: 10px max(var(--space), calc(50% - 264px)); background: var(--mint-soft); border-bottom: 1px solid var(--rule); }
+.trial-task b { color: var(--lena); font-weight: 800; margin-right: 6px; }
+.trial-task form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+.trial-task form button { font-size: 1rem; white-space: nowrap; padding: 4px 9px; }
+.trial-task input:not([type="checkbox"]) { min-width: 62px; width: 22vw; max-width: 112px; min-height: 44px; padding: 4px 8px; }
+@media (max-height: 580px) { .trial-task { position: static; } }

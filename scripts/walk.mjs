@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { chromium } from "playwright-core";
 import { python } from "./python.mjs";
 import { mobileFlow } from "../tests/mobile-flow.mjs";
+import { trialFlow } from "../tests/trial-flow.mjs";
 
 const PORT = Number(process.env.GALLA_WALK_PORT ?? 8013);
 const url = `http://127.0.0.1:${PORT}`;
@@ -51,6 +52,7 @@ try {
   await open("/report");
   console.log(`${tiles.length + 2} screens opened`);
   await mobileFlow(browser, url);
+  await trialFlow(browser, url);
 } catch (error) {
   bad.push(error.message);
 } finally {

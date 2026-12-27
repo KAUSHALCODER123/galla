@@ -210,6 +210,16 @@ The voice test speaks the 186 sentences in [tests/voice_set.txt](tests/voice_set
 .venv/Scripts/python -X utf8 scripts/voice_test.py
 ```
 
+## First-time trials
+
+Send [the three tasks](https://galla-oht34plyjq-el.a.run.app/try) to first-time visitors. For our own checks use [test mode](https://galla-oht34plyjq-el.a.run.app/try?test=1). Mock servers and automated browser checks always mark runs as tests. Each consent opens a fresh demo. Reloading starts over.
+
+Run `.venv/Scripts/python -m galla try-results` against the intended database using the server's `DATABASE_URL`. The command prints Markdown and excludes tests. Review any comments for personal details before publishing. No answers are preselected. Runs are not unique people.
+
+Time runs from the start of a task until the participant submits a verified result or skips it. “Main atak gaya” records the screen even if they continue. Leaving early keeps the current task unfinished.
+
+The page records no video. If filming separately, ask before recording and wait for a clear yes. “Kya main ye video record kar sakta hoon? Ye video main Sarvam hackathon mein bhejunga. Theek hai na?” Consent on the page only covers the demo and its results.
+
 ## Not tested yet
 
 - Real shopkeepers' voices and noisy shops. Every language was tested live, but with computer-made speech

@@ -55,7 +55,7 @@ def test_no_voice_without_permission(visit: Visit) -> None:
     assert say(client, "hello")["reply"]
 
 
-OPEN_TO_ALL = {"/api/agent/turn", "/api/shops", "/api/demo", "/api/login", "/api/logout", "/api/health"}
+OPEN_TO_ALL = {"/api/agent/turn", "/api/shops", "/api/demo", "/api/try", "/api/login", "/api/logout", "/api/health"}
 
 
 def test_every_other_route_needs_a_session(visit: Visit) -> None:

@@ -26,6 +26,14 @@ class Accounts:
     def __init__(self, conn: Connection[DictRow]) -> None:
         self._conn = conn
 
+    def trial_results(self) -> list[dict[str, Any]]:
+        """For the private results command only. Never expose this through a shop route."""
+        return self._conn.execute(
+            """SELECT t.shop_id, t.role, t.feedback, t.daily, t.finished_at, a.task, a.done, a.seconds, a.stuck
+               FROM trials t JOIN trial_tasks a USING (shop_id)
+               WHERE t.kind = 'participant' ORDER BY t.consented_at, t.shop_id, a.task"""
+        ).fetchall()
+
     def create_shop(
         self, *, shop: str, owner: str, phone: str | None, pin_hash: str | None, language: str, demo: bool = False
     ) -> tuple[UUID, UUID]:
@@ -69,12 +77,13 @@ class Accounts:
         )
         return token
 
-    def session(self, token: str, now: datetime) -> dict[str, Any] | None:
+    def session(self, token: str, now: datetime, *, trial: bool = False) -> dict[str, Any] | None:
         return self._conn.execute(
             """SELECT s.shop_id, s.user_id, u.name AS owner, h.name AS shop, h.language, h.is_demo
                FROM sessions s JOIN users u ON u.id = s.user_id JOIN shops h ON h.id = s.shop_id
-               WHERE s.token_hash = %s AND s.expires_at > %s""",
-            (hash_token(token), now),
+               WHERE s.token_hash = %s AND s.expires_at > %s
+               AND EXISTS (SELECT 1 FROM trials t WHERE t.shop_id = s.shop_id) = %s""",
+            (hash_token(token), now, trial),
         ).fetchone()
 
     def call_by_pass(self, call_pass: str, since: datetime) -> dict[str, Any] | None:

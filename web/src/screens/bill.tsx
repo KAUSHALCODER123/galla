@@ -22,7 +22,7 @@ async function sample(path: string): Promise<Blob> {
 }
 
 export function BillScreen() {
-  const { say, me } = useApp();
+  const { say, me, trial } = useApp();
   const [, go] = useLocation();
   const reading = useAction();
   const [paper, setPaper] = useState<Paper>();
@@ -79,7 +79,9 @@ export function BillScreen() {
     paste(String(new FormData(event.currentTarget).get("message") ?? ""));
   };
   // Something shared to Galla from another app.
-  useEffect(() => void takeShared().then((got) => (typeof got === "string" ? paste(got) : got && take(got))), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!trial) void takeShared().then((got) => (typeof got === "string" ? paste(got) : got && take(got)));
+  }, [trial]); // eslint-disable-line react-hooks/exhaustive-deps
   const picked = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = ""; // so the same photo can be picked again

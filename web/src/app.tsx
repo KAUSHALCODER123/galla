@@ -1,5 +1,6 @@
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useState } from "react";
-import { Route, Switch, useLocation } from "wouter";
+import { Route, Router, Switch, useLocation } from "wouter";
+import { useHashLocation } from "wouter/use-hash-location";
 import { api, ApiError, type Lang, type Me } from "./api";
 import { BillScreen } from "./screens/bill";
 import { Call } from "./screens/call";
@@ -17,9 +18,11 @@ import { Ring } from "./ring";
 import { Failed, Loading } from "./ui";
 import { problem, rupees, speak, webCode, type Say } from "./words";
 
+const Trial = lazy(() => import("./screens/trial"));
 const ReportScreen = lazy(() => import("./screens/report"));
 
 type App = {
+  trial?: boolean;
   me: Me;
   say: Say;
   hidden: boolean;
@@ -28,7 +31,7 @@ type App = {
   /** Loads the shop again, or shows the start screen after signing out. */
   refresh: () => Promise<void>;
 };
-const AppContext = createContext<App | null>(null);
+export const AppContext = createContext<App | null>(null);
 export function useApp(): App {
   const app = useContext(AppContext);
   if (!app) throw new Error("useApp works only inside a signed-in screen");
@@ -38,6 +41,13 @@ export function useApp(): App {
 const read = (key: string) => localStorage.getItem(key);
 
 export function Root() {
+  if (/^\/try\/?$/.test(location.pathname)) {
+    return <Router hook={useHashLocation}><Suspense fallback={<Loading />}><Trial /></Suspense></Router>;
+  }
+  return <RegularApp />;
+}
+
+function RegularApp() {
   const [me, setMe] = useState<Me | null>();
   const [failed, setFailed] = useState<string>();
   const [lang, setLang] = useState<Lang>((read("lang") as Lang | null) ?? "hi-Latn");
@@ -80,23 +90,30 @@ export function Root() {
     localStorage.setItem("hidden", next ? "yes" : "no");
     setHiddenState(next);
   };
-  const app: App = { me, say, hidden, setHidden, refresh, money: (paise) => (hidden ? "₹ •••" : rupees(paise)) };
+  const app: App = { me, say, hidden, setHidden, refresh, money: (paise) => (hidden ? "Ã¢â€šÂ¹ Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢" : rupees(paise)) };
   return (
     <AppContext value={app}>
-      <Switch>
-        <Route path="/call"><Call /></Route>
-        <Route path="/bill"><BillScreen /></Route>
-        <Route path="/daily"><DailyScreen /></Route>
-        <Route path="/day"><DayScreen /></Route>
-        <Route path="/khata/:id?">{({ id }) => <Khata id={id} />}</Route>
-        <Route path="/stock"><Stock /></Route>
-        <Route path="/money"><MoneyScreen /></Route>
-        <Route path="/howto"><HowToScreen /></Route>
-        <Route path="/setup"><SetupScreen /></Route>
-        <Route path="/settings"><SettingsScreen /></Route>
-        <Route><HomeScreen /></Route>
-      </Switch>
+      <ShopScreens />
       <Ring me={me} say={say} refresh={refresh} />
     </AppContext>
+  );
+}
+
+export function ShopScreens() {
+  const { trial } = useApp();
+  return (
+    <Switch>
+      <Route path="/call"><Call /></Route>
+      <Route path="/bill"><BillScreen /></Route>
+      <Route path="/daily"><DailyScreen /></Route>
+      <Route path="/day"><DayScreen /></Route>
+      <Route path="/khata/:id?">{({ id }) => <Khata id={id} />}</Route>
+      <Route path="/stock"><Stock /></Route>
+      <Route path="/money"><MoneyScreen /></Route>
+      <Route path="/howto"><HowToScreen /></Route>
+      {!trial && <Route path="/setup"><SetupScreen /></Route>}
+      {!trial && <Route path="/settings"><SettingsScreen /></Route>}
+      <Route><HomeScreen /></Route>
+    </Switch>
   );
 }

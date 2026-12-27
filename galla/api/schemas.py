@@ -40,6 +40,33 @@ class DemoStart(_In):
     empty: bool = False
 
 
+class TrialStart(_In):
+    consent: Annotated[bool, Field(strict=True)]
+    test: bool
+
+
+class TrialSession(BaseModel):
+    token: str
+    test: bool
+
+
+class TrialAction(_In):
+    task: Literal[1, 2, 3]
+    action: Literal["check", "stuck", "skip"]
+    screen: Literal["home", "plan", "card", "question", "khata", "person", "money", "stock", "call", "day", "bill", "daily"]
+    rupees: Annotated[int, Field(strict=True, ge=0, le=99999999)] | None = None
+
+
+class TrialStatus(BaseModel):
+    done: bool | None
+
+
+class TrialFeedback(_In):
+    role: Literal["dukaandaar", "dost", "ghar se"] | None
+    feedback: Words | None
+    daily: Literal["haan", "nahi", "pata nahi"] | None
+
+
 class Say(_In):
     words: Words
     client_id: ClientId

@@ -10,7 +10,7 @@ import { record, sayAloud } from "../voice";
 const LONGEST_SECONDS = 5 * 60;
 
 export function DayScreen() {
-  const { say, me } = useApp();
+  const { say, me, trial } = useApp();
   const [, go] = useLocation();
   const work = useAction();
   const [recording, setRecording] = useState<{ stop: () => void }>();
@@ -41,7 +41,7 @@ export function DayScreen() {
       if (reply) void sayAloud(reply, me.language);
       go("/", { replace: true, state: { said: reply, first: cards.map((c) => c.id) } }); // the cards wait there
     } catch (error) {
-      if (!canWait(error)) throw error;
+      if (trial || !canWait(error)) throw error;
       await keep(what); // five minutes of talking must not be lost; home sends it when the network is back
       go("/");
     }

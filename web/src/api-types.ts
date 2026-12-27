@@ -37,6 +37,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/try": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Trial */
+        post: operations["start_trial_api_try_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/try/task": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Trial Task */
+        post: operations["trial_task_api_try_task_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/try/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Trial Feedback */
+        post: operations["trial_feedback_api_try_feedback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/login": {
         parameters: {
             query?: never;
@@ -1519,6 +1570,54 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** TrialAction */
+        TrialAction: {
+            /**
+             * Task
+             * @enum {integer}
+             */
+            task: 1 | 2 | 3;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "check" | "stuck" | "skip";
+            /**
+             * Screen
+             * @enum {string}
+             */
+            screen: "home" | "plan" | "card" | "question" | "khata" | "person" | "money" | "stock" | "call" | "day" | "bill" | "daily";
+            /** Rupees */
+            rupees?: number | null;
+        };
+        /** TrialFeedback */
+        TrialFeedback: {
+            /** Role */
+            role: ("dukaandaar" | "dost" | "ghar se") | null;
+            /** Feedback */
+            feedback: string | null;
+            /** Daily */
+            daily: ("haan" | "nahi" | "pata nahi") | null;
+        };
+        /** TrialSession */
+        TrialSession: {
+            /** Token */
+            token: string;
+            /** Test */
+            test: boolean;
+        };
+        /** TrialStart */
+        TrialStart: {
+            /** Consent */
+            consent: boolean;
+            /** Test */
+            test: boolean;
+        };
+        /** TrialStatus */
+        TrialStatus: {
+            /** Done */
+            done: boolean | null;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -1619,6 +1718,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_trial_api_try_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrialStart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrialSession"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trial_task_api_try_task_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                galla_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrialAction"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrialStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trial_feedback_api_try_feedback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                galla_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrialFeedback"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

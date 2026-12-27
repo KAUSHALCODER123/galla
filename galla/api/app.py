@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from .. import desk as desks
 from ..core.dates import shop_day
+from ..core.entries import EntryType
 from ..core.phrase import Phrase, phrase
 from ..core.plan import Plan, still_open
 from ..core.stock import Insight, Signal, insight, order_like_last_time, sold_at_a_festival, wanted_count
@@ -95,6 +96,65 @@ def start_demo(body: s.DemoStart, request: Request, response: Response, use: Ser
             fill(store, user_id, use.now())
     set_session(response, use, shop_id, user_id)
     return me(Shop(shop_id, user_id, name, owner, body.language, True, use))
+
+
+@post("/api/try")
+def start_trial(body: s.TrialStart, request: Request, use: ServicesDep) -> s.TrialSession:
+    if not body.consent:
+        raise DeskError("consent_required")
+    use.new_shops.check(visitor(request))
+    test = body.test or use.config.mock_sarvam
+    with use.db.accounts() as accounts:
+        shop_id, user_id = accounts.create_shop(
+            shop="Sharma General Store", owner="Sharma", phone=None, pin_hash=None, language=Lang.HINGLISH, demo=True,
+        )
+    with use.db.shop(shop_id) as store:
+        store.add_consent(user_id, "data_use", CONSENT_VERSION)
+        store.add_consent(user_id, "voice_recording", CONSENT_VERSION)
+        fill(store, user_id, use.now())
+        store.begin_trial("test" if test else "participant", "try-v1", use.now())
+    with use.db.accounts() as accounts:
+        token = accounts.start_session(shop_id, user_id, use.now())
+    return s.TrialSession(token=token, test=test)
+
+
+@post("/api/try/task")
+def trial_task(body: s.TrialAction, shop: ShopDep) -> s.TrialStatus:
+    with shop.open() as store:
+        store.lock()
+        current = store.trial_task(body.task)
+        if current is None:
+            raise DeskError("not_found")
+        if current["done"] is not None:
+            return s.TrialStatus(done=current["done"])
+        if body.action == "stuck":
+            store.stuck_on(body.task, body.screen)
+            return s.TrialStatus(done=None)
+        now = shop.services.now()
+        if body.action == "skip" and body.task == 2:
+            done = False
+        elif body.task == 2:
+            done = body.rupees is not None and body.rupees * 100 == desks.plan(store, now).gap
+        elif body.task == 1:
+            done = store.trial_entry(1, "Ramesh", EntryType.CREDIT_SALE, 50000)
+        else:
+            done = store.trial_entry(3, "Sunita", EntryType.PAYMENT_RECEIVED, 30000)
+        if not done and body.action == "check":
+            return s.TrialStatus(done=None)
+        seconds = max(0, round((now - current["started_at"]).total_seconds()))
+        store.finish_task(body.task, done, seconds)
+        if body.task < 3:
+            store.start_task(body.task + 1, now)
+        return s.TrialStatus(done=done)
+
+
+@post("/api/try/feedback")
+def trial_feedback(body: s.TrialFeedback, shop: ShopDep) -> None:
+    with shop.open() as store:
+        last = store.trial_task(3)
+        if last is None or last["done"] is None:
+            raise DeskError("not_found")
+        store.finish_trial(body.role, body.feedback or None, body.daily, shop.services.now())
 
 
 @post("/api/login")

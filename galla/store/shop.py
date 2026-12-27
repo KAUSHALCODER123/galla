@@ -49,6 +49,57 @@ class ShopStore:
     def _run(self, sql: Any, **values: Any) -> int:
         return self._conn.execute(sql, {"shop": self.shop_id, **values}).rowcount
 
+    def begin_trial(self, kind: str, version: str, now: datetime) -> None:
+        self._run(
+            """INSERT INTO trials (shop_id, kind, consent_version, consented_at)
+               VALUES (%(shop)s, %(kind)s, %(version)s, %(now)s)""",
+            kind=kind, version=version, now=now,
+        )
+        self.start_task(1, now)
+
+    def start_task(self, task: int, now: datetime) -> None:
+        self._run(
+            "INSERT INTO trial_tasks (shop_id, task, started_at) VALUES (%(shop)s, %(task)s, %(now)s)",
+            task=task, now=now,
+        )
+
+    def trial_task(self, task: int) -> Row | None:
+        return self._one(
+            "SELECT started_at, done FROM trial_tasks WHERE shop_id = %(shop)s AND task = %(task)s FOR UPDATE",
+            task=task,
+        )
+
+    def stuck_on(self, task: int, screen: str) -> None:
+        self._run(
+            """UPDATE trial_tasks SET stuck = array_append(stuck, %(screen)s)
+               WHERE shop_id = %(shop)s AND task = %(task)s AND NOT (%(screen)s = ANY(stuck))""",
+            task=task, screen=screen,
+        )
+
+    def trial_entry(self, task: int, name: str, kind: EntryType, amount: int) -> bool:
+        return self._one(
+            """SELECT e.id FROM entries e JOIN parties p ON p.shop_id = e.shop_id AND p.id = e.party_id
+               JOIN trial_tasks t ON t.shop_id = e.shop_id AND t.task = %(task)s
+               WHERE e.shop_id = %(shop)s AND e.created_at >= t.entry_cutoff AND p.name = %(name)s
+               AND e.type = %(kind)s AND e.amount_paise = %(amount)s AND e.reverses_entry_id IS NULL
+               AND NOT EXISTS (SELECT 1 FROM entries r WHERE r.shop_id = e.shop_id AND r.reverses_entry_id = e.id)""",
+            task=task, name=name, kind=kind.value, amount=amount,
+        ) is not None
+
+    def finish_task(self, task: int, done: bool, seconds: int) -> None:
+        self._run(
+            """UPDATE trial_tasks SET done = %(done)s, seconds = %(seconds)s
+               WHERE shop_id = %(shop)s AND task = %(task)s""",
+            task=task, done=done, seconds=seconds,
+        )
+
+    def finish_trial(self, role: str | None, feedback: str | None, daily: str | None, now: datetime) -> None:
+        self._run(
+            """UPDATE trials SET role = %(role)s, feedback = %(feedback)s, daily = %(daily)s, finished_at = %(now)s
+               WHERE shop_id = %(shop)s AND finished_at IS NULL""",
+            role=role, feedback=feedback, daily=daily, now=now,
+        )
+
     # --- shop ---
 
     def lock(self) -> None:

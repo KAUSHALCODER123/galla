@@ -83,11 +83,23 @@ def main() -> None:
     say = commands.add_parser("say", help="show how a sentence is understood, without a model or database")
     say.add_argument("words")
     say.add_argument("--party", action="append", default=[], help="a known person, as Name:rupees they owe")
+    commands.add_parser("try-results", help="print first-time trial results for the README, excluding tests")
     commands.add_parser("openapi", help="print the API description")
     commands.add_parser("live", help="run every Sarvam call once with the key in .env (costs about Rs 2)")
     commands.add_parser("month-agent", help="create or update the monthly summary agent at Sarvam and deploy it")
     args = parser.parse_args()
 
+    if args.command == "try-results":
+        from .store.db import Database
+        from .trials import report
+
+        db = Database(load().database_url)
+        try:
+            with db.accounts() as accounts:
+                print(report(accounts.trial_results()))
+        finally:
+            db.close()
+        return
     if args.command == "openapi":
         print(json.dumps(app_routes.openapi(), indent=1))
         return

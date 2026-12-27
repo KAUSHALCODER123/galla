@@ -19,7 +19,8 @@ export function ConfirmCard({ card, aloud, missed, pending, onChange, onClosed, 
     element.focus({ preventScroll: true });
     const available = document.querySelector(".talk")?.getBoundingClientRect().top ?? innerHeight;
     const { top, bottom, height } = element.getBoundingClientRect();
-    if (top < 0 || height + 24 > available) window.scrollBy(0, top - 12);
+    const inset = Math.max(0, document.querySelector(".trial-task")?.getBoundingClientRect().bottom ?? 0);
+    if (top < inset || height + 24 > available - inset) window.scrollBy(0, top - inset - 12);
     else if (bottom + 12 > available) window.scrollBy(0, bottom + 12 - available);
   }, [card.id, card.version]);
   const [lost, setLost] = useState(false);
