@@ -1,6 +1,7 @@
 # Galla and Sarvam Cowork
 
-Galla uses Cowork in two separate ways.
+Galla uses Cowork in two separate ways. For the monthly page there is also a button in Settings, **Mahine ka hisaab banao**, which runs
+the same agent through [Sarvam Managed Agents](../README.md#the-monthly-page). The steps here are the backup for it.
 
 | Part | Where it stands |
 |---|---|
@@ -18,7 +19,8 @@ the file.
 3. Attach the file and write the name of the month.
 4. Check the page yourself before you give it to anyone.
 
-**The file has your customers' names and what they owe. When you attach it, it goes to Sarvam.** Galla does not send it.
+**The file has your customers' names and what they owe. When you attach it, it goes to Sarvam.** In these steps you send it
+yourself. The button in Settings sends it for you, after asking.
 
 We ran it on [the demo shop's file](../cowork/sample/galla-khata.csv). The first run missed the daily sales. We
 fixed the instructions, and it then made [this page](../cowork/sample/galla-summary-december-2026.pdf), with these totals

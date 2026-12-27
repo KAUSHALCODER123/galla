@@ -35,6 +35,7 @@ galla/store/       All SQL. ShopStore holds the shop_id so callers can't forget 
 galla/say.py       Every sentence Galla says, in Hinglish, Hindi and English
 galla/desk.py      propose, answer, confirm, reject, reverse. Every channel goes through here
 galla/evening.py   The evening call script, on top of desk
+galla/month.py     The monthly page: sends the file, checks the PDF against our own totals
 galla/api/         FastAPI routes. Thin: validate, call desk, return
 web/               React app (Vite, TypeScript). Talks to the API only through src/api.ts
 ```
@@ -51,6 +52,9 @@ web/               React app (Vite, TypeScript). Talks to the API only through s
 
 Two checkouts at once: give the second its own ports, or their tests delete each other's databases. Set `GALLA_PG_PORT=54331`,
 `GALLA_WALK_PORT=8014` and `DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54331/galla`, and keep `npm run db` running.
+
+After a change to `cowork/agent.md` or `galla/providers/month_agent.py`, `python -m galla month-agent` updates the agent at Sarvam.
+That is the one the live app uses.
 
 On macOS and Linux the Python path is `.venv/bin/python`.
 

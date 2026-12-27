@@ -77,7 +77,8 @@ We have not measured how much a real shop saves. That needs real shopkeepers usi
 | **Content Studio Dubbing API** | The voice in two how-to videos, dubbed from Hindi into ten languages: how Galla works, and how to fix a wrong amount by saying "150 nahi 180". [Files below](#what-content-studio-made) | [content_studio/dubbing_api.py](content_studio/dubbing_api.py), [web/public/howto/](web/public/howto) |
 | Voice Agents | Holds the evening check as a live call: hears the shopkeeper and says Galla's reply about a second later. [How it is kept honest](#the-live-call) | [galla/providers/agent.py](galla/providers/agent.py), [web/src/live.ts](web/src/live.ts) |
 | Sarvam Translate | "Apni bhasha mein padhein" shows a pasted bank or bill message in the shopkeeper's language. It is only for reading, and it is not shown if an amount or date in it differs. [Ten messages tried live](docs/STATUS.md#reading-a-message-in-your-own-language) | `translate` in [galla/providers/sarvam.py](galla/providers/sarvam.py), [galla/understand/reading.py](galla/understand/reading.py) |
-| Sarvam Cowork, "Galla hisaab" | An agent reads the file from **Khata download karein** and makes a one-page summary of the month for the accountant or bank. **Run in Cowork on 27 December 2026, with demo data.** The first run missed the daily sales. We fixed its instructions, and then the totals were right. [The page it made](cowork/sample/galla-summary-december-2026.pdf). [Its instructions and the file it read](docs/cowork.md#galla-hisaab-one-page-for-the-accountant-or-bank) | [cowork/agent.md](cowork/agent.md), [tests/test_cowork_sample.py](tests/test_cowork_sample.py) |
+| **Sarvam Cowork, with Managed Agents** | The button "Mahine ka hisaab banao" in Settings sends the khata file to our agent "Galla hisaab", which runs code on it and makes a one-page PDF for the accountant or bank. Galla shows the PDF only when every amount matches its own totals. **Ran on the live app on 27 December 2026, with demo data.** [What ran and what failed](#the-monthly-page) | [galla/providers/month_agent.py](galla/providers/month_agent.py), [galla/month.py](galla/month.py) |
+| Sarvam Cowork, "Galla hisaab" by hand | The backup for the button. An agent reads the file from **Khata download karein** and makes a one-page summary of the month for the accountant or bank. **Run in Cowork on 27 December 2026, with demo data.** The first run missed the daily sales. We fixed its instructions, and then the totals were right. [The page it made](cowork/sample/galla-summary-december-2026.pdf). [Its instructions and the file it read](docs/cowork.md#galla-hisaab-one-page-for-the-accountant-or-bank) | [cowork/agent.md](cowork/agent.md), [tests/test_cowork_sample.py](tests/test_cowork_sample.py) |
 | Sarvam Cowork, email bills | **Connected, waiting for Sarvam's review. Not run in Cowork yet.** Galla has a small MCP server at `/mcp` with two tools: read tomorrow's plan, and send a bill message that becomes a card. It has no tool that saves. [How to connect it](docs/cowork.md#email-bills) | [galla/api/mcp.py](galla/api/mcp.py), [tests/test_mcp.py](tests/test_mcp.py) |
 | Sarvam Prism | Second opinion on whether money came in or went out. When the kind of entry is still unsure, it chooses between seven kinds. [Did it help?](#did-prism-help) | `movements` and `entry_types` in [galla/providers/sarvam.py](galla/providers/sarvam.py), [galla/understand/second_opinion.py](galla/understand/second_opinion.py) |
 | Bulbul v4 Flash | Reads cards and answers aloud, with a voice for each language | `speak` in [galla/providers/sarvam.py](galla/providers/sarvam.py) |
@@ -108,6 +109,28 @@ So far it has not helped. Prism was asked 9 times. It was at least 95% sure twic
 - To use your own agent, fill in the `VOICE_AGENTS_` lines in `.env`. [docs/voice-agent.md](docs/voice-agent.md) has the settings to copy
 
 Code: [web/src/live.ts](web/src/live.ts), [galla/providers/agent.py](galla/providers/agent.py), and the evening call part of [galla/api/app.py](galla/api/app.py)
+
+### The monthly page
+
+The agent is made once from [cowork/agent.md](cowork/agent.md), the same instructions we use in Cowork, plus a page layout and an
+answer as data. It has a sandbox to run code in. It has no connectors and no web search.
+
+- Galla first says that the file has customers' names and goes to Sarvam. Nothing is sent without a yes.
+- Galla's own code works out the same totals. It compares them with the agent's data, name by name, and then reads the amounts off the PDF. If one differs, there is no PDF. The shopkeeper sees Galla's totals and is told that the PDF could not be made.
+- It writes nothing in the khata. Each shop gets 3 runs a day, and the cost counts in the daily limit. At Sarvam's listed token prices a run is about ₹0.70. Sarvam reported no cost for our runs, and we found no price for the sandbox.
+- When a run ends, Galla deletes the file and the session at Sarvam. If the shopkeeper closes the app before that, they are deleted the next time Settings is opened. Galla keeps the PDF only for that day.
+
+What ran on 27 December 2026:
+
+| Run | Result |
+|---|---|
+| Live app, one demo shop | [This PDF](cowork/sample/galla-hisaab-managed-agents.pdf) in 20 seconds, all totals right |
+| 7 test runs of the final agent, demo file and a harder made-up one | 7 of 7 right, in 18 to 28 seconds |
+| 4 test runs of the same agent on Sarvam 105B | 1 of 4 right, so we use the platform's default model, `deepseekv4.1-flash-1017` |
+
+The harder file had Hindi and Tamil names, paise, an undone entry and a transfer. Not tried: a real shop's khata, or one with many names.
+
+<img src="docs/managed-agents-hisaab.png" width="300" alt="Settings in the live app: the PDF is ready, with money in 16,000, money out 1,050, left 14,950, udhaar given 4,840, to get 5,140 and to pay 18,000">
 
 ### What our Cowork agent made
 

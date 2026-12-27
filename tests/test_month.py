@@ -4,6 +4,7 @@ import io
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import date
+from pathlib import Path
 from typing import Any
 from uuid import UUID
 
@@ -13,7 +14,7 @@ from fastapi.testclient import TestClient
 
 from galla.api.session import Services
 from galla.core.month import MonthRow, MonthTotals, month_totals, page_agrees
-from galla.month import khata_file, our_totals
+from galla.month import can_be_shown, khata_file, our_totals
 from galla.providers.base import MonthMade, MonthRun, ProviderDown
 from galla.providers.mock import MockMonthAgent, sample_page
 from galla.providers.month_agent import MonthAgent
@@ -156,6 +157,19 @@ def test_two_people_with_one_name_stay_two_in_the_file(agent: Agent, demo: TestC
     assert len(set(names)) == 3 and "Ramesh (Gali 4)" in names
     ours = our_totals(rows, "2026-12")
     assert (ours.owed_to_shop, ours.shop_owes) == (70_000, 30_000)
+
+
+def test_the_real_page_from_the_live_link_passes_the_check() -> None:
+    """Made by Sarvam's agent for a demo shop on 27 December 2026."""
+    pdf = (Path(__file__).parents[1] / "cowork/sample/galla-hisaab-managed-agents.pdf").read_bytes()
+    ours = MonthTotals(
+        **DEMO, who_owes_shop=(("Imran", 64_000), ("Ramesh", 250_000), ("Sunita", 200_000)),
+        whom_shop_owes=(("Gupta Traders", 800_000), ("Suresh", 1_000_000)),
+    )
+    assert can_be_shown(MonthMade(ours, pdf), ours, "2026-12")
+    assert not can_be_shown(MonthMade(ours, pdf), ours, "2026-11")
+    more = replace(ours, money_in=ours.money_in + 100)
+    assert not can_be_shown(MonthMade(more, pdf), more, "2026-12")
 
 
 def test_undo_transfer_and_later_months() -> None:
