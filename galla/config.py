@@ -25,6 +25,7 @@ class Config:
     daily_spend_limit_paise: int
     secure_cookies: bool
     live_calls: LiveCalls | None = None
+    month_agent: str = ""  # the id that `python -m galla month-agent` prints
 
 
 def _read_env_file(path: Path) -> None:
@@ -55,4 +56,5 @@ def load() -> Config:
         daily_spend_limit_paise=int(os.environ.get("DAILY_SPEND_LIMIT_RUPEES") or 100) * 100,
         secure_cookies=os.environ.get("COOKIE_SECURE", "").lower() == "true",
         live_calls=None if mock else _live_calls(),
+        month_agent=os.environ.get("MONTH_AGENT_ID", ""),
     )

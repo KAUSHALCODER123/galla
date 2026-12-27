@@ -65,6 +65,16 @@ export async function mobileFlow(browser, url) {
   await page.locator(".said").nth(1).waitFor();
   assert.equal(await page.locator(".card").count(), 0);
 
+  // The monthly page: asked first, then made, then checked. The mock makes it here.
+  await page.goto(`${url}/settings`);
+  const make = page.getByRole("button", { name: "Mahine ka hisaab banao" });
+  await make.click();
+  assert.match(await page.locator(".note.warn").first().innerText(), /customers ke naam/);
+  await page.getByRole("button", { name: "Haan, file bhejo" }).click();
+  await page.locator(".month a[href='/api/month/page']").waitFor({ timeout: 12000 });
+  const [pdf] = await Promise.all([page.waitForEvent("download"), page.locator(".month a").click()]);
+  assert.equal(pdf.suggestedFilename(), "galla-hisaab.pdf");
+
   // The month guide copies the same instructions that are in the repo.
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: url });
   await page.goto(`${url}/settings`);

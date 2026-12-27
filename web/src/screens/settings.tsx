@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation } from "wouter";
-import { api, type Lang } from "../api";
+import { api, type Lang, type MonthPage } from "../api";
 import instructions from "../../../cowork/agent.md?raw";
 import { useApp } from "../app";
 import { Icon } from "../icons";
@@ -54,6 +54,7 @@ export function SettingsScreen() {
         <Link className="button wide" href="/daily"><Icon name="clock" />{say("daily")}</Link>
         <Link className="button wide" href="/howto">{say("howto")}</Link>
         <a className="button wide" href="/api/export" download>{say("export")}</a>
+        {me.month_page && <MakeMonth />}
         <MonthGuide />
         <button className="button wide" disabled={busy} onClick={() => leave(api.logout)}>{say("sign_out")}</button>
         {!erasing ? <button className="plain danger" onClick={() => setErasing(true)}>{say("erase")}</button> : (
@@ -66,6 +67,60 @@ export function SettingsScreen() {
         )}
       </div>
     </Page>
+  );
+}
+
+const LOOK_AGAIN = 2500;
+
+/** Asks Sarvam for the one-page PDF. The numbers shown here are always Galla's own. */
+function MakeMonth() {
+  const { say, money } = useApp();
+  const { busy, error, run } = useAction();
+  const [asking, setAsking] = useState(false);
+  const [page, setPage] = useState<MonthPage | null>(null);
+  const working = page?.state === "working";
+
+  // A page that was started earlier today is still here when the shopkeeper comes back.
+  useEffect(() => void api.month().then((found) => setPage((now) => now ?? found)).catch(() => {}), []);
+  useEffect(() => {
+    if (!working) return;
+    let timer: ReturnType<typeof setTimeout>;
+    let left = false;
+    const look = async () => {
+      const next = await api.month().catch(() => undefined); // no network for a moment: ask again
+      if (left) return;
+      if (next !== undefined) setPage(next);
+      if (next === undefined || next?.state === "working") timer = setTimeout(() => void look(), LOOK_AGAIN);
+    };
+    timer = setTimeout(() => void look(), LOOK_AGAIN);
+    return () => { left = true; clearTimeout(timer); };
+  }, [working]);
+
+  const make = () => void run(async () => { setAsking(false); setPage(await api.makeMonth()); });
+  return (
+    <>
+      {!asking ? <button className="button wide" disabled={busy || working} onClick={() => setAsking(true)}>{say("page_make")}</button> : (
+        <div className="note warn">
+          <p>{say("page_ask")}</p>
+          <button className="button" onClick={make}>{say("page_yes")}</button>
+          <button className="plain" onClick={() => setAsking(false)}>{say("cancel")}</button>
+        </div>
+      )}
+      <Problem code={error} />
+      {(busy || working) && <p className="note" role="status">{say("page_busy")}</p>}
+      {page && !working && !busy && (
+        <div className={`note ${page.state === "done" ? "said" : "bad"} month`}>
+          <p role="status">{say(page.state === "done" ? "page_done" : page.state === "wrong" ? "page_wrong" : "page_down")}</p>
+          <dl>
+            {([["money_in", page.money_in], ["money_out", page.money_out], ["page_left", page.left], ["money_udhaar", page.udhaar_given],
+              ["page_owed", page.owed_to_shop], ["page_owes", page.shop_owes]] as const).map(([name, paise]) => (
+              <div key={name}><dt>{say(name)}</dt><dd>{money(paise)}</dd></div>
+            ))}
+          </dl>
+          {page.state === "done" && <a className="button" href="/api/month/page" download>{say("page_open")}</a>}
+        </div>
+      )}
+    </>
   );
 }
 

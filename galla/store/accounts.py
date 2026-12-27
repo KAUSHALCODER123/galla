@@ -105,6 +105,10 @@ class Accounts:
         """Every shop's recordings that are past their 30 days."""
         self._conn.execute("DELETE FROM voice_notes WHERE delete_after <= %s", (now,))
 
+    def delete_old_month_pages(self, before: date) -> None:
+        """Every shop's monthly PDF from an earlier day."""
+        self._conn.execute("UPDATE month_runs SET pdf = NULL WHERE pdf IS NOT NULL AND shop_day < %s", (before,))
+
     def ping(self) -> None:
         self._conn.execute("SELECT 1")
 

@@ -147,6 +147,7 @@ class Me(BaseModel):
     keep_voice: bool
     mock: bool
     live_calls: bool
+    month_page: bool  # Galla can ask Sarvam for the one-page monthly summary
     rings_in: int | None  # seconds until Galla calls, so a wrong clock on the phone does not matter
     keep_aside_rupees: int
 
@@ -198,6 +199,19 @@ class HelperKey(BaseModel):
     """`key` is shown once and can't be read again. None: the helper is off."""
 
     key: str | None
+
+
+class MonthOut(BaseModel):
+    """The numbers are always Galla's own, in paise. There is a PDF only when `state` is done."""
+
+    state: Literal["working", "done", "wrong", "down"]
+    month: str  # 2026-12
+    money_in: int
+    money_out: int
+    left: int
+    udhaar_given: int
+    owed_to_shop: int
+    shop_owes: int
 
 
 class MyLanguage(BaseModel):

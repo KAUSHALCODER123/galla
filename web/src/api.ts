@@ -17,6 +17,7 @@ export type WeekPage = S["WeekPage"];
 export type Insight = S["ItemInsight"];
 export type CallTurn = S["CallTurn"];
 export type LiveCall = S["LiveCall"];
+export type MonthPage = S["MonthOut"];
 export type DailyCall = S["DailyCall"];
 
 /** `code` is one of the server's codes, or "offline" when it could not be reached. */
@@ -117,6 +118,8 @@ export const api = {
   deleteVoice: (entryId: string) => done("DELETE", `/entries/${entryId}/voice`),
   keepVoice: (keep: boolean) => done("PUT", "/settings/voice", { keep }),
   helper: (on: boolean) => json<S["HelperKey"]>("PUT", "/settings/helper", { on }),
+  month: () => json<MonthPage | null>("GET", "/month"),
+  makeMonth: () => json<MonthPage>("POST", "/month"),
   dueDone: (id: string) => done("POST", `/dues/${id}/done`),
   week: () => json<WeekPage>("GET", "/week"),
   putTipAway: () => json<void>("POST", "/tip/put-away"),

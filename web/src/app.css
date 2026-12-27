@@ -121,3 +121,4 @@ summary { min-height: 48px; display: flex; align-items: center; color: var(--blu
 .start { padding-top: 20px; } .brand { font-size: var(--gap-size); line-height: 1; margin-top: 28px; } .pitch { font-size: var(--title); line-height: 1.35; margin-bottom: 8px; }
 .loading { display: grid; gap: 14px; padding: 12px 0; } .loading i { height: 72px; border-radius: var(--radius); background: var(--paper-2); } .loading i:first-child { height: 180px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none; } }
+.month dl { margin: 8px 0 0; } .month dl div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; } .month dd { margin: 0; font-weight: 700; }

@@ -5,8 +5,9 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from galla.api.app import _safe_cell, app_routes
+from galla.api.app import app_routes
 from galla.api.session import RateLimit, Services
+from galla.month import _safe_cell
 
 from .conftest import Clock
 from .helpers import confirm, only_card, person_id, say, write

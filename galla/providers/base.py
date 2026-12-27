@@ -1,6 +1,8 @@
 """What Galla needs from an AI provider. sarvam.py is the real one, mock.py runs without keys."""
+from dataclasses import dataclass
 from typing import Protocol
 
+from ..core.month import MonthTotals
 from ..understand.bill import Bill
 from ..understand.heard import Heard
 from ..understand.message import Message
@@ -18,6 +20,34 @@ class LiveLine(Protocol):
     def more_minutes(self, minutes: int) -> None:
         """The call went on. Counts the minutes after the first."""
         ...
+
+
+@dataclass(frozen=True)
+class MonthRun:
+    """One run of the monthly summary at Sarvam."""
+
+    session: str
+    turn: str
+
+
+@dataclass(frozen=True)
+class MonthMade:
+    """What the agent says its totals are, and its page. Neither is trusted until our own totals agree."""
+
+    totals: MonthTotals
+    pdf: bytes
+
+
+class MonthMaker(Protocol):
+    def start(self, khata: bytes, shop: str, month: str) -> MonthRun:
+        """Sends the khata file. Takes a few seconds. The page itself takes a minute or more."""
+        ...
+
+    def look(self, run: MonthRun) -> MonthMade | None:
+        """None: still working."""
+        ...
+
+    def forget(self, run: MonthRun) -> None: ...
 
 
 class Provider(Protocol):

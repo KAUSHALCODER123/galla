@@ -3,6 +3,7 @@
   python -m galla say "Ramesh ko dhai hazaar ka saman diya" [--party "Ramesh:500"]
   python -m galla openapi
   python -m galla live
+  python -m galla month-agent
 """
 import argparse
 import io
@@ -19,6 +20,7 @@ from .config import load
 from .core.dates import shop_day
 from .providers.base import ProviderDown
 from .providers.mock import SAMPLE_BILL
+from .providers.month_agent import deploy
 from .providers.sarvam import BACKUP_MODEL, Sarvam
 from .say import Lang, show
 from .understand.lines import to_drafts
@@ -83,10 +85,15 @@ def main() -> None:
     say.add_argument("--party", action="append", default=[], help="a known person, as Name:rupees they owe")
     commands.add_parser("openapi", help="print the API description")
     commands.add_parser("live", help="run every Sarvam call once with the key in .env (costs about Rs 2)")
+    commands.add_parser("month-agent", help="create or update the monthly summary agent at Sarvam and deploy it")
     args = parser.parse_args()
 
     if args.command == "openapi":
         print(json.dumps(app_routes.openapi(), indent=1))
+        return
+    if args.command == "month-agent":
+        agent = deploy(load().sarvam_api_key, Path("cowork/agent.md").read_text(encoding="utf-8"))
+        print(f"Deployed. Put this in .env: MONTH_AGENT_ID={agent}")
         return
     if args.command == "live":
         live()

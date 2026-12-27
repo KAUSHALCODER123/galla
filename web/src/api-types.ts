@@ -783,6 +783,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/month": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Month */
+        get: operations["month_api_month_get"];
+        put?: never;
+        /**
+         * Make Month
+         * @description Sends the khata file to Sarvam's agent. The screen has asked the shopkeeper first. Writes nothing in the khata.
+         */
+        post: operations["make_month_api_month_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/month/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Month Page */
+        get: operations["month_page_api_month_page_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shop": {
         parameters: {
             query?: never;
@@ -1187,6 +1225,8 @@ export interface components {
             mock: boolean;
             /** Live Calls */
             live_calls: boolean;
+            /** Month Page */
+            month_page: boolean;
             /** Rings In */
             rings_in: number | null;
             /** Keep Aside Rupees */
@@ -1198,6 +1238,31 @@ export interface components {
             text: string;
             /** Client Id */
             client_id: string;
+        };
+        /**
+         * MonthOut
+         * @description The numbers are always Galla's own, in paise. There is a PDF only when `state` is done.
+         */
+        MonthOut: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "working" | "done" | "wrong" | "down";
+            /** Month */
+            month: string;
+            /** Money In */
+            money_in: number;
+            /** Money Out */
+            money_out: number;
+            /** Left */
+            left: number;
+            /** Udhaar Given */
+            udhaar_given: number;
+            /** Owed To Shop */
+            owed_to_shop: number;
+            /** Shop Owes */
+            shop_owes: number;
         };
         /**
          * MyLanguage
@@ -3059,6 +3124,97 @@ export interface operations {
         };
     };
     export_api_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                galla_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    month_api_month_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                galla_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_month_api_month_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                galla_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    month_page_api_month_page_get: {
         parameters: {
             query?: never;
             header?: never;

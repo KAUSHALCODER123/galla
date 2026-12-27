@@ -1,5 +1,4 @@
 """The web server: API routes, and the built web app from the same address."""
-import csv
 import gzip
 import io
 from datetime import time, timedelta
@@ -22,6 +21,7 @@ from ..core.stock import Insight, Signal, insight, order_like_last_time, sold_at
 from ..demo import fill
 from ..desk import DeskError, Reaction
 from ..evening import CallState, EveningCall, Step
+from ..month import MonthPage, khata_file
 from ..providers.base import ProviderDown
 from ..say import Lang, Spoken, show, show_date
 from ..store.accounts import PhoneTaken, hash_token
@@ -50,6 +50,7 @@ STATUS = {
     "only_undo": 409, "nothing_changed": 409,
     "no_voice_consent": 403, "voice_down": 503, "bad_audio": 415, "call_ended": 409,
     "bill_down": 503, "translate_down": 503, "bad_bill": 415, "bill_too_long": 413, "bill_locked": 415, "too_many_kept": 409,
+    "month_down": 503, "month_too_many": 429, "month_empty": 409,
 }
 
 app_routes = FastAPI(title="Galla", docs_url=None, redoc_url=None)
@@ -129,6 +130,7 @@ def logout(request: Request, response: Response, use: ServicesDep) -> None:
 def me(shop: ShopDep) -> s.Me:
     with shop.services.db.accounts() as accounts:
         accounts.delete_old_voice(shop.services.now())
+        accounts.delete_old_month_pages(shop_day(shop.services.now()))
     with shop.open() as store:
         settings, voice_ok = store.settings(), store.has_consent("voice_recording")
         keep_voice, helper_on = store.has_consent("keep_voice"), store.has_helper_key()
@@ -137,7 +139,8 @@ def me(shop: ShopDep) -> s.Me:
     return s.Me(
         shop=shop.name, owner=shop.owner, language=Lang(settings["language"]), is_demo=shop.is_demo, voice_ok=voice_ok,
         keep_voice=keep_voice, helper_on=helper_on, mock=shop.services.config.mock_sarvam,
-        live_calls=shop.services.agent is not None, rings_in=max(0, ceil((ring - now).total_seconds())) if ring else None,
+        live_calls=shop.services.agent is not None, month_page=shop.services.month is not None,
+        rings_in=max(0, ceil((ring - now).total_seconds())) if ring else None,
         keep_aside_rupees=settings["keep_aside_paise"] // 100,
     )
 
@@ -709,26 +712,44 @@ def set_helper(body: s.HelperChange, shop: ShopDep) -> s.HelperKey:
     return s.HelperKey(key=key)
 
 
-def _safe_cell(value: str) -> str:
-    """Spreadsheets run cells that start like a formula, so make them plain text."""
-    return f"'{value}" if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
+FILE_OF_KHATA = {"Content-Disposition": 'attachment; filename="galla-khata.csv"'}
 
 
 @get("/api/export", response_class=Response)
 def export(shop: ShopDep) -> Response:
     with shop.open() as store:
         rows = store.entries(limit=1_000_000)
-    out = io.StringIO()
-    writer = csv.writer(out)
-    writer.writerow(["day", "type", "name", "amount_rupees", "cash_change", "bank_change", "balance_change", "undo"])
-    for r in reversed(rows):
-        money = [f"{r[k] / 100:.2f}" for k in ("amount", "cash", "bank", "balance")]
-        writer.writerow([r["shop_day"], r["type"], _safe_cell(r["name"] or ""), *money, "yes" if r["reverses"] else ""])
-    # The BOM lets Excel show Hindi names correctly.
-    return Response(
-        "\ufeff" + out.getvalue(), media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": 'attachment; filename="galla-khata.csv"'},
-    )
+    return Response(khata_file(rows), media_type="text/csv; charset=utf-8", headers=FILE_OF_KHATA)
+
+
+def _month_out(page: MonthPage) -> s.MonthOut:
+    return s.MonthOut.model_validate({"state": page.state, "month": page.month, **page.totals})
+
+
+@post("/api/month")
+def make_month(shop: ShopDep, request: Request) -> s.MonthOut:
+    """Sends the khata file to Sarvam's agent. The screen has asked the shopkeeper first. Writes nothing in the khata."""
+    desk = shop.month()
+    if desk is None:
+        raise DeskError("month_down")
+    shop.services.months.check(visitor(request))
+    return _month_out(desk.start(shop.name))
+
+
+@get("/api/month")
+def month(shop: ShopDep) -> s.MonthOut | None:
+    desk = shop.month()
+    page = desk.latest() if desk else None
+    return _month_out(page) if page else None
+
+
+@get("/api/month/page", response_class=Response)
+def month_page(shop: ShopDep) -> Response:
+    with shop.open() as store:
+        pdf = store.month_page(shop_day(shop.services.now()))
+    if pdf is None:
+        raise DeskError("not_found")
+    return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": 'attachment; filename="galla-hisaab.pdf"'})
 
 
 @delete("/api/shop", status_code=204)
@@ -737,6 +758,8 @@ def erase(body: s.Erase, shop: ShopDep, response: Response) -> None:
         pin_hash = accounts.shop_of(shop.user_id)["pin_hash"]
     if pin_hash and not pin_matches(pin_hash, body.pin or ""):
         raise DeskError("wrong_pin")
+    if desk := shop.month():
+        desk.forget_old(open_too=True)
     with shop.open() as store:
         store.erase()
     response.delete_cookie(COOKIE)

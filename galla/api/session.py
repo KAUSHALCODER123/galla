@@ -17,7 +17,8 @@ from fastapi import Cookie, Depends, Request, Response
 
 from ..config import Config
 from ..desk import Desk, DeskError
-from ..providers.base import LiveLine, Provider
+from ..month import MonthDesk
+from ..providers.base import LiveLine, MonthMaker, Provider
 from ..say import Lang
 from ..store.db import Database
 from ..store.shop import ShopStore
@@ -79,11 +80,13 @@ class Services:
     provider: Provider
     now: Callable[[], datetime] = utc_now
     agent: LiveLine | None = None  # without it, the evening check runs in the app
+    month: MonthMaker | None = None  # without it, Settings shows only the guide for Cowork
     new_shops: RateLimit = field(default_factory=lambda: RateLimit(20, 3600))
     bills: RateLimit = field(default_factory=lambda: RateLimit(20, 3600))
     reading: RateLimit = field(default_factory=lambda: RateLimit(20, 3600))
     helpers: RateLimit = field(default_factory=lambda: RateLimit(60, 3600))  # for each shop's helper
     wrong_keys: RateLimit = field(default_factory=lambda: RateLimit(30, 3600))
+    months: RateLimit = field(default_factory=lambda: RateLimit(6, 3600))
     voice: RateLimit = field(default_factory=lambda: RateLimit(30, 60))
 
     def __post_init__(self) -> None:
@@ -118,6 +121,11 @@ class Shop:
 
     def desk(self) -> Desk:
         return Desk(self.open, self.services.provider, self.user_id, self.services.now)
+
+
+    def month(self) -> MonthDesk | None:
+        use = self.services
+        return MonthDesk(self.open, use.month, use.now) if use.month else None
 
 
 def services(request: Request) -> Services:

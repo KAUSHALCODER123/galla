@@ -89,7 +89,7 @@ class ShopStore:
         """Delete everything about this shop. The only path that may delete entries."""
         self._one("SELECT set_config('galla.erase_shop', %(id)s, true)", id=str(self.shop_id))
         for table in (
-            "tips_put_away", "calls", "unanswered_questions", "order_items",
+            "month_runs", "tips_put_away", "calls", "unanswered_questions", "order_items",
             "stock_events", "items", "cash_counts", "asks", "dues", "voice_notes", "originals",
         ):
             self._run(f"DELETE FROM {table} WHERE shop_id = %(shop)s")
@@ -354,8 +354,9 @@ class ShopStore:
         )
         return entry_id
 
-    _ENTRY = """SELECT e.id, e.draft_id, e.type, e.party_id, p.name, e.amount_paise AS amount, e.cash_change_paise AS cash,
-                  e.bank_change_paise AS bank, e.balance_change_paise AS balance, e.happened_at, e.shop_day,
+    _ENTRY = """SELECT e.id, e.draft_id, e.type, e.party_id, p.name, p.detail,
+                  e.amount_paise AS amount, e.cash_change_paise AS cash, e.bank_change_paise AS bank,
+                  e.balance_change_paise AS balance, e.happened_at, e.shop_day,
                   e.reverses_entry_id AS reverses, r.id AS reversed_by, e.created_at,
                   EXISTS (SELECT 1 FROM drafts d JOIN voice_notes v ON v.shop_id = d.shop_id AND v.utterance_id = d.utterance_id
                           WHERE d.shop_id = e.shop_id AND d.id = e.draft_id) AS voice,
@@ -666,6 +667,63 @@ class ShopStore:
                WHERE shop_id = %(shop)s AND (NOT answered OR jsonb_array_length(turns) > 1)
                ORDER BY started_at DESC LIMIT 30"""
         )
+
+    # --- the monthly summary ---
+
+    def add_month_run(self, month: str, totals: Row, at: datetime, day: date) -> UUID:
+        """Keeps no page but the newest."""
+        self._run("UPDATE month_runs SET pdf = NULL WHERE shop_id = %(shop)s")
+        run_id = uuid4()
+        self._run(
+            """INSERT INTO month_runs (id, shop_id, month, totals, started_at, shop_day)
+               VALUES (%(id)s, %(shop)s, %(month)s, %(totals)s, %(at)s, %(day)s)""",
+            id=run_id, month=month, totals=Jsonb(totals), at=at, day=day,
+        )
+        return run_id
+
+    def month_runs_on(self, day: date) -> int:
+        row = self._one("SELECT count(*) AS runs FROM month_runs WHERE shop_id = %(shop)s AND shop_day = %(day)s", day=day)
+        return int(row["runs"]) if row else 0
+
+    def last_month_run(self) -> Row | None:
+        return self._one(
+            """SELECT id, month, totals, state, session, turn, started_at, shop_day FROM month_runs
+               WHERE shop_id = %(shop)s ORDER BY started_at DESC LIMIT 1"""
+        )
+
+    def month_page(self, day: date) -> bytes | None:
+        row = self._one(
+            """SELECT pdf FROM month_runs WHERE shop_id = %(shop)s AND shop_day = %(day)s AND state = 'done' AND pdf IS NOT NULL
+               ORDER BY started_at DESC LIMIT 1""",
+            day=day,
+        )
+        return bytes(row["pdf"]) if row else None
+
+    def month_run_started(self, run_id: UUID, session: str, turn: str) -> None:
+        self._run(
+            "UPDATE month_runs SET session = %(session)s, turn = %(turn)s WHERE shop_id = %(shop)s AND id = %(id)s",
+            id=run_id, session=session, turn=turn,
+        )
+
+    def end_month_run(self, run_id: UUID, state: str, pdf: bytes | None) -> None:
+        self._run(
+            """UPDATE month_runs SET state = %(state)s, pdf = %(pdf)s
+               WHERE shop_id = %(shop)s AND id = %(id)s AND state = 'working'""",
+            id=run_id, state=state, pdf=pdf,
+        )
+
+    def drop_month_run(self, run_id: UUID) -> None:
+        self._run("DELETE FROM month_runs WHERE shop_id = %(shop)s AND id = %(id)s", id=run_id)
+
+    def month_runs_to_forget(self, *, open_too: bool) -> list[Row]:
+        return self._all(
+            """SELECT id, session, turn FROM month_runs
+               WHERE shop_id = %(shop)s AND session IS NOT NULL AND (%(open_too)s OR state <> 'working')""",
+            open_too=open_too,
+        )
+
+    def month_run_forgotten(self, run_id: UUID) -> None:
+        self._run("UPDATE month_runs SET session = NULL, turn = NULL WHERE shop_id = %(shop)s AND id = %(id)s", id=run_id)
 
     def add_unanswered(self, words: str) -> None:
         self._run(
