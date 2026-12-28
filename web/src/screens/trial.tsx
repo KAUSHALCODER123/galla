@@ -3,7 +3,7 @@ import { useLocation } from "wouter";
 import { api, type Me, type TrialAction, type TrialFeedback } from "../api";
 import { AppContext, ShopScreens } from "../app";
 import { useAction } from "../ui";
-import { rupees, speak } from "../words";
+import { moneyDisplay, speak } from "../words";
 
 const tasks = {
   1: "Ramesh ne 500 ka saman udhaar liya. Isme likho.",
@@ -71,7 +71,7 @@ export default function Trial() {
   return (
     <AppContext value={{
       me: session.me, say: speak("hi-Latn"), hidden, setHidden, refresh, trial: true,
-      money: (paise) => hidden ? "₹ •••" : rupees(paise),
+      money: moneyDisplay(hidden),
     }}>
       <Task key={task} task={task} test={session.test} next={() => {
         go("/", { replace: true });

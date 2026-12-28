@@ -290,3 +290,5 @@ export const clock = (at: string): string => clockFace.format(new Date(at));
 
 /** Paise to "₹4,000". Amounts arrive as whole paise and are only formatted here. */
 export const rupees = (paise: number): string => `₹${inr.format(paise / 100)}`;
+
+export const moneyDisplay = (hidden: boolean) => (paise: number) => hidden ? "₹ •••" : rupees(paise);

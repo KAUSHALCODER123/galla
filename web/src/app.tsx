@@ -16,7 +16,7 @@ import { Start } from "./screens/start";
 import { Stock } from "./screens/stock";
 import { Ring } from "./ring";
 import { Failed, Loading } from "./ui";
-import { problem, rupees, speak, webCode, type Say } from "./words";
+import { moneyDisplay, problem, speak, webCode, type Say } from "./words";
 
 const Trial = lazy(() => import("./screens/trial"));
 const ReportScreen = lazy(() => import("./screens/report"));
@@ -90,7 +90,7 @@ function RegularApp() {
     localStorage.setItem("hidden", next ? "yes" : "no");
     setHiddenState(next);
   };
-  const app: App = { me, say, hidden, setHidden, refresh, money: (paise) => (hidden ? "Ã¢â€šÂ¹ Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢" : rupees(paise)) };
+  const app: App = { me, say, hidden, setHidden, refresh, money: moneyDisplay(hidden) };
   return (
     <AppContext value={app}>
       <ShopScreens />

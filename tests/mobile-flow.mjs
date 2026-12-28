@@ -14,6 +14,13 @@ export async function mobileFlow(browser, url) {
   await page.goto(url);
   await at(".start .stack button").click();
   await at(".talk .small").waitFor(); // mock voice notice
+  await page.getByRole("button", { name: "Paisa chhupayein" }).click();
+  await type("Aaj ki bikri 7000");
+  assert.equal(await at(".card .amount").innerText(), "₹ •••");
+  await page.getByRole("button", { name: "Paisa dikhayein" }).click();
+  assert.equal(await at(".card .amount").innerText(), "₹7,000");
+  await page.getByRole("button", { name: "Nahi, rehne do" }).click();
+  await at(".plan").waitFor();
   await at('a[href="/bill"]').click();
   await at(".inbox li:nth-child(2) button").click();
   await at(".card").waitFor();
